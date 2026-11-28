@@ -205,6 +205,7 @@ symbols:
     - count_pyramid_50
     - count_linear_30
     - fixed_20_80
+    - dyn_300_boost
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -290,6 +291,26 @@ symbols:
             ratio: 0.04
           - upper: 999
             ratio: 0
+      - key: dyn_300_boost
+        label: '[510300] 动态保证金率 24%→0%（比例×1.2）'
+        note: 参数网格扫描：当前档位比例×1.2，收益+26.18%/卡玛4.35，回撤几乎不变；验证新标的底档比例上界
+        params:
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.24
+          - upper: 3.5
+            ratio: 0.192
+          - upper: 4.0
+            ratio: 0.096
+          - upper: 4.5
+            ratio: 0.036
+          - upper: 5.0
+            ratio: 0.012
+          - upper: 999
+            ratio: 0.0
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+        role: sensitivity
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
@@ -373,6 +394,8 @@ symbols:
     - count_pyramid_50
     - count_linear_30
     - fixed_20_80
+    - count_500_35
+    - count_500_25
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -504,6 +527,40 @@ symbols:
           - upper: 8.5
             count: 15
           - upper: 999
+            count: 0
+      - key: count_500_35
+        label: '[510500] 倒金字塔分档 35→0（调优）'
+        role: sensitivity
+        note: 参数扫描：底档35张收益+40.71%/卡玛2.36，修正50张灾难
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 5.5
+            count: 35
+          - upper: 6.5
+            count: 15
+          - upper: 7.5
+            count: 7
+          - upper: 8.5
+            count: 3
+          - upper: 999.0
+            count: 0
+      - key: count_500_25
+        label: '[510500] 倒金字塔分档 25→0（调优）'
+        role: sensitivity
+        note: 参数扫描：底档25张卡玛2.65（回撤仅-2.69%），风险收益最佳
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 5.5
+            count: 25
+          - upper: 6.5
+            count: 11
+          - upper: 7.5
+            count: 5
+          - upper: 8.5
+            count: 2
+          - upper: 999.0
             count: 0
     - key: fixed_ratio
       label: 固定比例区间

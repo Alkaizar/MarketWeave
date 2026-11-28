@@ -674,92 +674,243 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 """
 
 
+def _sparkline(values: list[float], width: int = 260, height: int = 56) -> str:
+    """内联 SVG 迷你曲线（不依赖 JS，汇总页保持轻量）。"""
+    if not values:
+        return ""
+    lo, hi = min(values), max(values)
+    span = hi - lo or 1.0
+    step = width / max(1, len(values) - 1)
+    pts = " ".join(
+        f"{i * step:.1f},{height - 4 - (v - lo) / span * (height - 8):.1f}"
+        for i, v in enumerate(values)
+    )
+    color = "#c0392b" if values[-1] >= values[0] else "#16855a"
+    return (
+        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
+        f'preserveAspectRatio="none"><polyline fill="none" stroke="{color}" '
+        f'stroke-width="1.6" points="{pts}"/></svg>'
+    )
+
+
 def build_overview_html(kind: str) -> str:
-    """生成汇总页或组合详情页（结构简化，与详情页通过导航互链）。"""
+    """生成汇总页或组合详情页：数据驱动、标的数不硬编码。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     symbols = list(data["symbols"])
     nav = build_nav("汇总" if kind == "summary" else "组合", symbols)
     today = str(date.today())
+    pf = data.get("portfolio", {})
     css = """
 body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2937; }
 .container { max-width:1180px; margin:0 auto; padding:32px 24px 60px; }
 .topnav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:14px; border-bottom:1px solid #e5e7eb; }
 .nav-item { display:inline-block; padding:7px 15px; border-radius:6px; background:#fff; border:1px solid #e5e7eb; color:#4b5563; text-decoration:none; font-size:13px; font-weight:500; }
+.nav-item:hover { border-color:#185FA5; color:#185FA5; }
 .nav-item.active { background:#185FA5; border-color:#185FA5; color:#fff; }
 h1 { font-size:26px; font-weight:600; margin:0 0 8px; }
 h2 { font-size:18px; font-weight:600; margin:32px 0 14px; padding-bottom:8px; border-bottom:2px solid #e5e7eb; }
 .subtitle { color:#6b7280; font-size:13px; margin-bottom:24px; }
 .panel { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:18px; margin-bottom:20px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:24px; }
+.card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:16px; }
+.card .label { font-size:12px; color:#6b7280; margin-bottom:8px; }
+.card .value { font-size:22px; font-weight:600; }
+.up { color:#c0392b; } .down { color:#16855a; }
 table { width:100%; border-collapse:collapse; background:#fff; font-size:13px; }
-th,td { border:1px solid #e5e7eb; padding:10px 12px; text-align:left; }
+th,td { border:1px solid #e5e7eb; padding:9px 11px; text-align:left; }
 th { background:#f3f4f6; font-weight:600; }
 td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+td.pos { color:#c0392b; } td.neg { color:#16855a; }
 .note { font-size:13px; color:#4b5563; line-height:1.8; }
+.spark { display:flex; gap:20px; flex-wrap:wrap; }
+.spark-item { flex:1; min-width:240px; }
+.spark-item .cap { font-size:12px; color:#6b7280; margin-bottom:6px; }
 .footer { margin-top:30px; font-size:12px; color:#9ca3af; text-align:center; }
-.up { color:#c0392b; } .down { color:#16855a; }
 """
+
     if kind == "summary":
-        title = "三标的卖沽移仓回测 · 汇总"
-        subtitle = f"Short Put Rolling Backtest · 汇总对比 · 生成于 {today}"
+        title = f"{len(symbols)} 标的卖沽移仓回测 · 汇总"
+        subtitle = f"Short Put Rolling Backtest · 横向对比 · 生成于 {today}"
+        primaries = {
+            sym: data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]
+            for sym in symbols
+        }
+        rets = [primaries[s]["perf"]["total_return"] for s in symbols]
+        avg_ret = sum(rets) / len(rets)
+        best = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
+        pf_perf = pf.get("perf")
+        cards = "".join([
+            f'<div class="card"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div></div>',
+            f'<div class="card"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div></div>',
+            f'<div class="card"><div class="label">收益最优标的</div><div class="value">{best}</div></div>',
+            f'<div class="card"><div class="label">组合卡玛</div><div class="value">{_fmt_ratio(pf_perf.get("calmar_ratio")) if pf_perf else "—"}</div></div>',
+        ])
+        # 主方案对比表
         rows = []
         for sym in symbols:
-            p = data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]["perf"]
+            p = primaries[sym]["perf"]
+            trades = primaries[sym]["trades"]
+            net_pos = sum(1 for t in trades if float(t.get("net_roll_cash_flow") or 0) > 0)
+            max_cnt = max(int(t.get("contracts_count") or 0) for t in trades)
             dates = data["symbols"][sym]["equity"]["dates"]
             rows.append(
                 f"<tr><td><a href='report_{sym}.html'>{sym}</a></td>"
                 f"<td class='num'>{_fmt_pct(p['total_return'])}</td>"
                 f"<td class='num'>{_fmt_pct(p['max_drawdown'])}</td>"
                 f"<td class='num'>{_fmt_ratio(p.get('calmar_ratio'))}</td>"
-                f"<td>{dates[0]} ~ {dates[-1]}</td></tr>"
+                f"<td class='num'>{net_pos}/{len(trades)}</td>"
+                f"<td class='num'>{max_cnt}</td>"
+                f"<td>{dates[0]}~{dates[-1]}</td></tr>"
             )
-        pf = data.get("portfolio", {}).get("perf")
-        if pf:
+        if pf_perf:
             rows.append(
                 f"<tr><td><a href='report_portfolio.html'>组合</a></td>"
-                f"<td class='num'>{_fmt_pct(pf['total_return'])}</td>"
-                f"<td class='num'>{_fmt_pct(pf['max_drawdown'])}</td>"
-                f"<td class='num'>{_fmt_ratio(pf.get('calmar_ratio'))}</td>"
-                f"<td>2022-09-19 ~ 2026-11-27（共同区间）</td></tr>"
+                f"<td class='num'>{_fmt_pct(pf_perf['total_return'])}</td>"
+                f"<td class='num'>{_fmt_pct(pf_perf['max_drawdown'])}</td>"
+                f"<td class='num'>{_fmt_ratio(pf_perf.get('calmar_ratio'))}</td>"
+                f"<td class='num'>—</td><td class='num'>—</td>"
+                f"<td>共同区间（共享池）</td></tr>"
             )
+        # 策略族稳健性矩阵：所有标的都有的参数组
+        common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
+        matrix_rows = []
+        for key in sorted(common_keys):
+            cells = []
+            for sym in symbols:
+                v = data["symbols"][sym]["variants"][key]
+                r = v["perf"]["total_return"]
+                cls = "pos" if r >= 0 else "neg"
+                cells.append(f"<td class='num {cls}'>{_fmt_pct(r)}</td>")
+            matrix_rows.append(
+                f"<tr><td>{data['symbols'][symbols[0]]['variants'][key]['label'].replace('['+symbols[0]+'] ','')}</td>"
+                + "".join(cells) + "</tr>"
+            )
+        matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
+        # sparkline：共同区间截取主方案
+        if pf.get("dates"):
+            start_date, end_date = pf["dates"][0], pf["dates"][-1]
+            sparks = []
+            for sym in symbols:
+                eq = data["symbols"][sym]["equity"]
+                pairs = [(d, v) for d, v in zip(eq["dates"], eq["values"], strict=False) if start_date <= d <= end_date]
+                vals = [v for _, v in pairs]
+                label = primaries[sym]["perf"]["total_return"]
+                sparks.append(
+                    f"<div class='spark-item'><div class='cap'>{sym} · 共同区间 {_fmt_pct(label)}</div>"
+                    f"{_sparkline(vals if vals else eq['values'][:len(pf['combined'])])}</div>"
+                )
+            sparks.append(
+                f"<div class='spark-item'><div class='cap'>组合 · 共享池 {_fmt_pct(pf_perf['total_return']) if pf_perf else ''}</div>"
+                f"{_sparkline(pf['combined'])}</div>"
+            )
+            spark_html = "<div class='spark'>" + "".join(sparks) + "</div>"
+        else:
+            spark_html = ""
+        # 关键发现（数据驱动）
+        findings = []
+        best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
+        worst_dd = max(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
+        all_positive = all(primaries[s]["perf"]["total_return"] > 0 for s in symbols)
+        findings.append(
+            f"<li>主方案在 <strong>{'全部标的' if all_positive else '部分标的'}</strong>取得正收益；"
+            f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。</li>"
+        )
+        findings.append(
+            f"<li>回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
+            f"组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown']) if pf_perf else '—'}（资金竞争下的真实结果）。</li>"
+        )
+        # 找出同参数组内跨标的差异最大的方案
+        if common_keys:
+            diffs = []
+            for key in common_keys:
+                rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
+                diffs.append((max(rs) - min(rs), key, rs))
+            spread, key, rs = max(diffs)
+            if spread > 0.2:
+                findings.append(
+                    f"<li>跨标的差异最大的参数组：{key}，收益从 {_fmt_pct(min(rs))} 到 {_fmt_pct(max(rs))}——"
+                    "<strong>档位不可跨标的套用</strong>，需按价格带独立设计。</li>"
+                )
+        # 各标的专属调优参数组（非公共组）
+        all_keys = set().union(*(set(data["symbols"][s]["variants"]) for s in symbols))
+        extras = all_keys - common_keys
+        if extras:
+            detail = "；".join(
+                f"{sym}: {data['symbols'][sym]['variants'][k]['label']} "
+                f"{_fmt_pct(data['symbols'][sym]['variants'][k]['perf']['total_return'])}"
+                for k in sorted(extras)
+                for sym in symbols
+                if k in data["symbols"][sym]["variants"]
+            )
+            findings.append(f"<li><strong>标的专属参数调优</strong>：{detail}。参数扫描结论见各详情页与实验记录。</li>")
+        findings.append(
+            "<li>权益曲线在持仓期间不反映浮亏；滑点 0、成交价用结算价代理。详见 docs/engineering_notes.md。</li>"
+        )
         body = f"""
+<div class="cards">{cards}</div>
 <h2>主方案横向对比</h2>
 <div class="panel"><table>
-<thead><tr><th>标的</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛比率</th><th>回测区间</th></tr></thead>
+<thead><tr><th>标的</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th class="num">净贷记笔数</th><th class="num">最大张数</th><th>区间</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
-<h2>怎么看这份汇总</h2>
+<h2>共同区间权益走势</h2>
+<div class="panel">{spark_html}</div>
+<h2>策略族稳健性矩阵（收益）</h2>
+<div class="panel"><table>
+<thead><tr><th>参数组</th>{matrix_head}</tr></thead>
+<tbody>{''.join(matrix_rows)}</tbody></table>
+<p class="note">同一参数组在不同标的上的收益差异——检验"哪个策略族普适"。完整参数见各详情页。</p></div>
+<h2>组合表现</h2>
 <div class="panel"><ul class="note">
-<li>每个标的用各自的绝对价格档位，主方案定义见对应详情页；<strong>档位不可跨标的套用</strong>。</li>
-<li>回测区间不同：510300 期权自 2019-12 起，159915/510500 自 2022-09 起；组合页取共同区间。</li>
-<li>组合为三标的独立资金池等权合成，非共享资金池，无资金竞争。</li>
-<li>权益曲线在持仓期间不反映浮亏；滑点设为 0。详见 docs/engineering_notes.md。</li>
+<li>共享资金池、先到先得：总担保 ≤ 组合权益 80%，单标的 ≤ 30%。</li>
+<li>组合收益 <strong>{_fmt_pct(pf_perf['total_return']) if pf_perf else '—'}</strong>、回撤 {_fmt_pct(pf_perf['max_drawdown']) if pf_perf else '—'}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}。</li>
+<li><a href="report_portfolio.html">进入组合详情页 →</a></li>
 </ul></div>
+<h2>关键发现</h2>
+<div class="panel"><ul class="note">{''.join(findings)}</ul></div>
 """
     else:
-        pf = data.get("portfolio")
         if not pf:
             raise ValueError("数据中无 portfolio 段，请先运行 scripts/build_portfolio_data.py")
         p = pf["perf"]
-        title = "三标的卖沽移仓组合 · 详情页"
-        subtitle = f"三标的独立资金池等权合成 · 共同区间 {pf['start']} 起 · 生成于 {today}"
-        rows = "".join(
+        title = f"{len(symbols)} 标的卖沽移仓组合 · 详情页"
+        subtitle = f"引擎级共享资金池 · 共同区间 {pf['start']} 起 · 生成于 {today}"
+        cards = "".join([
+            f'<div class="card"><div class="label">累计收益</div><div class="value up">{_fmt_pct(p["total_return"])}</div></div>',
+            f'<div class="card"><div class="label">最大回撤</div><div class="value down">{_fmt_pct(p["max_drawdown"])}</div></div>',
+            f'<div class="card"><div class="label">卡玛比率</div><div class="value">{_fmt_ratio(p.get("calmar_ratio"))}</div></div>',
+            f'<div class="card"><div class="label">成员标的</div><div class="value">{len(pf["symbols"])}</div></div>',
+        ])
+        # 组合权益曲线 + 担保占比曲线
+        equity_spark = _sparkline(pf["combined"], width=520, height=90)
+        coll = pf.get("collateral", [])
+        coll_pct = [c / e * 100 for c, e in zip(coll, pf["combined"], strict=False)] if coll else []
+        coll_spark = _sparkline(coll_pct, width=520, height=90) if coll_pct else ""
+        # 成员表：笔数 + 各自详情页链接
+        member_rows = "".join(
             f"<tr><td><a href='report_{sym}.html'>{sym}</a></td>"
-            f"<td class='num'>{_fmt_pct(v['perf']['total_return'])}</td>"
-            f"<td class='num'>{_fmt_pct(v['perf']['max_drawdown'])}</td>"
-            f"<td class='num'>{_fmt_ratio(v['perf'].get('calmar_ratio'))}</td></tr>"
-            for sym, v in pf["per_symbol"].items()
+            f"<td class='num'>{info['trades_count']}</td></tr>"
+            for sym, info in pf["per_symbol"].items()
         )
+        # 约束执行摘要
+        max_ratio = max((c / e for c, e in zip(coll, pf["combined"], strict=False)), default=0)
         body = f"""
+<div class="cards">{cards}</div>
 <h2>回测结论</h2>
 <div class="panel"><ul class="note">
-<li><strong>方法</strong>：三标的在共同区间（{pf['start'][:4]}-{pf['start'][4:6]}-{pf['start'][6:]} 起）各自独立跑主方案，权益曲线按日期对齐后等权合成。</li>
-<li><strong>组合表现</strong>：累计收益 <strong>{_fmt_pct(p['total_return'])}</strong>、最大回撤 {_fmt_pct(p['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(p.get('calmar_ratio'))}</strong>。</li>
-<li><strong>口径</strong>：{pf['method']}。合成后资金规模等于单标的资金（各标的出 1/3）。</li>
+<li><strong>方法</strong>：{pf['method']}。</li>
+<li><strong>区间</strong>：共同区间 {pf['start'][:4]}-{pf['start'][4:6]}-{pf['start'][6:]} 起，避免早期只有一个标的的失真。</li>
+<li><strong>差异</strong>：与"各标的独立资金池等权合成"相比，共享池反映真实资金竞争——一个标的满仓时其他标的可用资金减少。</li>
 </ul></div>
-<h2>成员标的表现（共同区间）</h2>
+<h2>组合权益曲线</h2>
+<div class="panel"><div class="cap" style="font-size:12px;color:#6b7280">组合权益（初始 ¥1,000,000）</div>{equity_spark}</div>
+<h2>资金占用</h2>
+<div class="panel"><div class="cap" style="font-size:12px;color:#6b7280">担保占组合权益比例（峰值 {max_ratio:.1%}，上限 80%；单标的上限 30%）</div>{coll_spark}</div>
+<h2>成员标的</h2>
 <div class="panel"><table>
-<thead><tr><th>标的</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛比率</th></tr></thead>
-<tbody>{rows}</tbody></table></div>
+<thead><tr><th>标的</th><th class="num">组合内交易笔数</th></tr></thead>
+<tbody>{member_rows}</tbody></table>
+<p class="note">共享池下成员标的的独立绩效不可拆分——资金竞争使归因失去意义。各标的独立表现见对应详情页。</p></div>
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
