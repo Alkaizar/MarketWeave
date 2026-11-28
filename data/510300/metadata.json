@@ -7,7 +7,7 @@
   "option_opt_code": "OP510300.SH",
   "start_date": "20191223",
   "end_date": "20261127",
-  "etf_daily_rows": 1680,
+  "etf_daily_rows": 3525,
   "option_contract_rows": 2998,
   "option_daily_rows": 201560,
   "api_endpoints": [
@@ -15,5 +15,7 @@
     "opt_basic",
     "opt_daily"
   ],
-  "last_incremental_at": "2026-11-28T18:31:09"
+  "last_incremental_at": "2026-11-28T18:31:09",
+  "etf_first_date": "20120528",
+  "last_full_refresh_at": "2026-11-28T19:06:30"
 }

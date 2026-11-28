@@ -1,0 +1,19 @@
+{
+  "source": "Tushare Pro official REST API",
+  "underlying": "159901",
+  "etf_ts_code": "159901.SZ",
+  "option_exchange": "SZSE",
+  "option_opt_code": "OP159901.SZ",
+  "api_endpoints": [
+    "fund_daily",
+    "opt_basic",
+    "opt_daily"
+  ],
+  "start_date": "20221212",
+  "end_date": "20261127",
+  "etf_daily_rows": 960,
+  "option_contract_rows": 1818,
+  "option_daily_rows": 122210,
+  "etf_first_date": "20221212",
+  "last_full_refresh_at": "2026-11-28T19:06:40"
+}

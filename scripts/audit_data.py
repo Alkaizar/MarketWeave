@@ -75,15 +75,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="审计期权日线覆盖")
     parser.add_argument("--config", default=None)
     parser.add_argument("--output", default="data/data_audit.json")
+    parser.add_argument(
+        "--symbols",
+        nargs="+",
+        default=None,
+        help="覆盖配置中的标的列表，用于审计全部 ETF 期权标的",
+    )
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    symbols = args.symbols or [item.symbol for item in config.underlyings]
     report: dict[str, object] = {}
-    for item in config.underlyings:
-        report[item.symbol] = audit_symbol(
-            load_underlying(config, item.symbol),
-            load_option_contracts(config, item.symbol),
-            load_option_daily(config, item.symbol),
+    for symbol in symbols:
+        report[symbol] = audit_symbol(
+            load_underlying(config, symbol),
+            load_option_contracts(config, symbol),
+            load_option_daily(config, symbol),
         )
     output = Path(args.output)
     if not output.is_absolute():
