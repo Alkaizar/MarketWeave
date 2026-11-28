@@ -255,7 +255,7 @@ tr:hover td {{ background: #fafafa; }}
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr><th>指标 Metric</th><th>净贷记滚仓 (30/80)<br><span class="en">Net Credit Roll</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
+<tr><th>指标 Metric</th><th>净贷记滚仓 (20/80)<br><span class="en">Net Credit Roll</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
 <tr><td>累计收益 Total Return</td><td>{_fmt_pct(perf_main['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
 <tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_main['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
 <tr><td>最大回撤 Max Drawdown</td><td>{_fmt_pct(perf_main['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
