@@ -137,16 +137,22 @@ def _sign_class_ratio(value: float | None) -> str:
     return _sign_class(value)
 
 
+def _num_td(value: str, cls: str = "") -> str:
+    """数值单元格：统一带 num（右对齐），可叠加颜色类。"""
+    classes = ("num " + cls).strip()
+    return f"<td class='{classes}'>{value}</td>"
+
+
 def _perf_cells(perf: dict) -> str:
-    """绩效表的指标单元格。"""
+    """绩效表的指标单元格（全部右对齐）。"""
     return (
-        f"<td class='{_sign_class(perf['total_return'])}'>{_fmt_pct(perf['total_return'])}</td>"
-        f"<td>{_fmt_pct(perf['annualized_return'])}</td>"
-        f"<td class='down'>{_fmt_pct(perf['max_drawdown'])}</td>"
-        f"<td class='{_sign_class_ratio(perf.get('calmar_ratio'))}'>{_fmt_ratio(perf.get('calmar_ratio'))}</td>"
-        f"<td>{_fmt_pct(perf['win_rate'])}</td>"
-        f"<td class='{_sign_class(perf['realized_pnl'])}'>{_fmt_money(perf['realized_pnl'])}</td>"
-        f"<td class='{_sign_class(perf['net_roll_cash_flow'])}'>{_fmt_money(perf['net_roll_cash_flow'])}</td>"
+        _num_td(_fmt_pct(perf["total_return"]), _sign_class(perf["total_return"]))
+        + _num_td(_fmt_pct(perf["annualized_return"]))
+        + _num_td(_fmt_pct(perf["max_drawdown"]), "down")
+        + _num_td(_fmt_ratio(perf.get("calmar_ratio")), _sign_class_ratio(perf.get("calmar_ratio")))
+        + _num_td(_fmt_pct(perf["win_rate"]))
+        + _num_td(_fmt_money(perf["realized_pnl"]), _sign_class(perf["realized_pnl"]))
+        + _num_td(_fmt_money(perf["net_roll_cash_flow"]), _sign_class(perf["net_roll_cash_flow"]))
     )
 
 
@@ -225,13 +231,13 @@ def build_html(symbol: str) -> str:
             _perf_cells(b["perf"])
             if bkey == "atm_roll"
             else (
-                f"<td class='{_sign_class(b['perf']['total_return'])}'>{_fmt_pct(b['perf']['total_return'])}</td>"
-                f"<td>{_fmt_pct(b['perf']['annualized_return'])}</td>"
-                f"<td class='down'>{_fmt_pct(b['perf']['max_drawdown'])}</td>"
-                f"<td class='{_sign_class_ratio(b['perf'].get('calmar_ratio'))}'>{_fmt_ratio(b['perf'].get('calmar_ratio'))}</td>"
-                "<td>—</td>"
-                f"<td class='{_sign_class(b['perf']['realized_pnl'])}'>{_fmt_money(b['perf']['realized_pnl'])}</td>"
-                "<td>—</td>"
+                _num_td(_fmt_pct(b["perf"]["total_return"]), _sign_class(b["perf"]["total_return"]))
+                + _num_td(_fmt_pct(b["perf"]["annualized_return"]))
+                + _num_td(_fmt_pct(b["perf"]["max_drawdown"]), "down")
+                + _num_td(_fmt_ratio(b["perf"].get("calmar_ratio")), _sign_class_ratio(b["perf"].get("calmar_ratio")))
+                + _num_td("—")
+                + _num_td(_fmt_money(b["perf"]["realized_pnl"]), _sign_class(b["perf"]["realized_pnl"]))
+                + _num_td("—")
             )
         )
         perf_rows.append(
