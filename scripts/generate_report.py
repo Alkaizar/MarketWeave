@@ -58,27 +58,31 @@ def build_html() -> str:
         data = json.load(handle)
     perf_nc = data["perf_nc"]
     perf_bl = data["perf_bl"]
+    perf_bh = data["perf_bh"]
     trades = data["trades"]
     equity = data["equity"]
 
     dates_json = json.dumps(equity["dates"])
     values_json = json.dumps(equity["values"])
-    baseline_json = json.dumps(equity["baseline"])
+    atm_json = json.dumps(equity["baseline"])
+    buyhold_json = json.dumps(equity["buyhold"])
 
     script = f"""
 const dates = {dates_json};
 const ncValues = {values_json};
-const blValues = {baseline_json};
+const atmValues = {atm_json};
+const bhValues = {buyhold_json};
 const chart = echarts.init(document.getElementById('equityChart'));
 chart.setOption({{
   tooltip: {{ trigger: 'axis' }},
-  legend: {{ data: ['净贷记滚仓 Net Credit Roll', '基线 Baseline'] }},
+  legend: {{ data: ['净贷记滚仓 Net Credit Roll', 'ATM 移仓(无净贷记)', 'ETF 买入持有 Buy & Hold'] }},
   grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
   xAxis: {{ type: 'category', data: dates }},
   yAxis: {{ type: 'value', scale: true, axisLabel: {{ formatter: '{{value}}' }} }},
   series: [
     {{ name: '净贷记滚仓 Net Credit Roll', type: 'line', data: ncValues, showSymbol: false, lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
-    {{ name: '基线 Baseline', type: 'line', data: blValues, showSymbol: false, lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#7f8c8d' }} }}
+    {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: atmValues, showSymbol: false, lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
+    {{ name: 'ETF 买入持有 Buy & Hold', type: 'line', data: bhValues, showSymbol: false, lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#7f8c8d' }} }}
   ]
 }});
 window.addEventListener('resize', function () {{ chart.resize(); }});
@@ -120,7 +124,7 @@ tr:hover td {{ background: #fafafa; }}
 .down {{ color: #16855a; }}
 .tag {{ font-size: 11px; color: #6b7280; }}
 .table-wrap {{ overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }}
-.compare {{ width: 100%; max-width: 620px; }}
+.compare {{ width: 100%; max-width: 820px; }}
 .compare td, .compare th {{ padding: 10px 12px; }}
 .note {{ font-size: 13px; color: #4b5563; line-height: 1.8; }}
 .note li {{ margin-bottom: 6px; }}
@@ -134,7 +138,8 @@ tr:hover td {{ background: #fafafa; }}
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流，但累计收益（{_fmt_pct(perf_nc['total_return'])}）低于基线（{_fmt_pct(perf_bl['total_return'])}），最大回撤则从 {_fmt_pct(perf_bl['max_drawdown'])} 收窄至 {_fmt_pct(perf_nc['max_drawdown'])}。</p>
+<p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流，但累计收益（{_fmt_pct(perf_nc['total_return'])}）低于另一种策略"ATM 移仓(无净贷记)"（{_fmt_pct(perf_bl['total_return'])}），最大回撤则从 {_fmt_pct(perf_bl['max_drawdown'])} 收窄至 {_fmt_pct(perf_nc['max_drawdown'])}。</p>
+<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，两种卖沽策略都以大幅放弃上行为代价，换取显著更小的回撤。</p>
 <p>原因：大跌后为提高权利金而提高行权价（Roll Up）或向下展期（Roll Down）并加张数，牺牲了反弹时的上行收益，换取更平滑的权益曲线。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
 </div>
@@ -151,13 +156,13 @@ tr:hover td {{ background: #fafafa; }}
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr><th>指标 Metric</th><th>净贷记滚仓 Net Credit Roll</th><th>基线 Baseline</th></tr>
-<tr><td>累计收益 Total Return</td><td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td></tr>
-<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td></tr>
-<tr><td>最大回撤 Max Drawdown</td><td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td></tr>
-<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_nc['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td></tr>
-<tr><td>已实现损益 Realized P&L</td><td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td></tr>
-<tr><td>滚仓净现金流 Net Roll Cash Flow</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td></tr>
+<tr><th>指标 Metric</th><th>净贷记滚仓 Net Credit Roll</th><th>ATM 移仓(无净贷记)</th><th>ETF 买入持有 Buy &amp; Hold</th></tr>
+<tr><td>累计收益 Total Return</td><td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
+<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
+<tr><td>最大回撤 Max Drawdown</td><td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
+<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_nc['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td><td>—</td></tr>
+<tr><td>已实现损益 Realized P&amp;L</td><td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>—</td></tr>
+<tr><td>滚仓净现金流 Net Roll Cash Flow</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td><td>—</td></tr>
 </table>
 </div>
 
