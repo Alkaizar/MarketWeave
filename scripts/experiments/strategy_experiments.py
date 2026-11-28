@@ -127,17 +127,37 @@ def quantile_experiment(
 def trend_experiment(
     ma: int = 60, symbol: str = "159915", return_trades: bool = False
 ):
-    """标的在均线之上才开新仓。"""
+    """移仓日跌破均线则平仓离场，不再新开；站上均线才恢复移仓。
+
+    只在移仓日检查，离场与恢复同一节奏。跌破时复刻引擎的
+    "买回旧仓 + 平仓离场"路径（_finalize_no_roll），不新开仓。
+    """
     etf = load_etf(symbol)
-    orig_open = ShortPutStrategy.open_position
+    orig_roll = ShortPutStrategy.roll_position
 
-    def patch_open(self, trade_date, spot):
+    def patch_roll(self, trade_date, spot):
         hist = etf.close.loc[:trade_date].tail(ma)
-        if len(hist) >= ma and spot < hist.mean():
-            return
-        return orig_open(self, trade_date, spot)
+        if len(hist) < ma or spot >= hist.mean():
+            return orig_roll(self, trade_date, spot)
 
-    return run_experiment(patch_open=patch_open, symbol=symbol, return_trades=return_trades)
+        # 跌破均线：平旧仓离场，不新开
+        from optionlab.backtest.costs import calculate_cost
+
+        pos = self.position
+        if pos is None:
+            return
+        frame = self._available(trade_date)
+        old_row = frame[frame["ts_code"].eq(pos.contract.ts_code)]
+        if old_row.empty:
+            return
+        close_settle = float(old_row["settle"].iloc[0])
+        close_cost = close_settle * pos.contract.multiplier * pos.contracts_count
+        close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
+        # 引擎 _finalize_no_roll 不释放担保（原生路径罕见触发未暴露），这里手动补上
+        self.cash += pos.collateral - close_cost - close_tx_cost.total
+        self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+
+    return run_experiment(patch_roll=patch_roll, symbol=symbol, return_trades=return_trades)
 
 
 # ---------- 实验 E：回撤自适应 ----------

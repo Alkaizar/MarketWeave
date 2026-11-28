@@ -531,8 +531,8 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 
 <h2>回测结论<span class="en">Backtest Conclusion</span></h2>
 <div class="tldr">
-<p><strong>方案方法</strong>：现金担保卖出平值看跌期权，按标的价格分档设定担保比例，价格越低仓位越重（越跌越加），到期前移仓续做，不设止损。</p>
-<p><strong>综合表现最优的方案</strong>「{primary['label']}」累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>（次高）、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>（全场最高）。</p>
+<p><strong>整体思路</strong>：本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。</p>
+<p><strong>综合表现最优的方案</strong>「{primary['label']}」按标的价格分档设定担保比例，价格越低仓位越重（越跌越加）；累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>（次高）、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>（全场最高）。</p>
 <p>同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
 <p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
 <p><strong>风险</strong>：低价档可能开 100~260 张，尾部敞口高于张数封顶方案。</p>
