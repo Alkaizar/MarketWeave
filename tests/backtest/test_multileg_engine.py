@@ -1,0 +1,62 @@
+"""多腿策略引擎单测：现金流、权益口径与 pnl 恒等式。"""
+
+from __future__ import annotations
+
+import pytest
+
+from optionlab.backtest.config import load_backtest_config
+from optionlab.backtest.multileg_engine import (
+    LegSpec,
+    MultiLegConfig,
+    run_multileg_backtest,
+)
+
+
+def _cfg(symbol: str = "510500"):
+    cfg = load_backtest_config()
+    cfg.backtest.symbol = symbol
+    return cfg
+
+
+@pytest.mark.parametrize(
+    "name,legs,hold",
+    [
+        ("双卖", [LegSpec("P", "OTM1", "short"), LegSpec("C", "OTM1", "short")], False),
+        ("铁鹰", [LegSpec("P", "OTM1", "short"), LegSpec("P", "OTM2", "long"),
+                 LegSpec("C", "OTM1", "short"), LegSpec("C", "OTM2", "long")], False),
+        ("买入跨式", [LegSpec("P", "ATM", "long"), LegSpec("C", "ATM", "long")], False),
+        ("备兑", [LegSpec("C", "OTM1", "short")], True),
+    ],
+)
+def test_pnl_identity(name, legs, hold) -> None:
+    """逐笔 pnl 之和 = 期末权益 − 初始资金（所有策略族）。"""
+    strat = MultiLegConfig(name=name, legs=legs, hold_underlying=hold, capital_ratio=0.4)
+    result = run_multileg_backtest(_cfg(), strat, start="20220919")
+    equity_change = result.equity_curve["equity"].iloc[-1] - 1_000_000.0
+    assert equity_change == pytest.approx(result.trades["pnl"].sum(), abs=1.0)
+
+
+def test_long_option_premium_not_lost_at_entry() -> None:
+    """买入跨式：开仓支付的权利金以持仓市值计入权益，首日权益不塌陷。"""
+    strat = MultiLegConfig(
+        name="long_straddle",
+        legs=[LegSpec("P", "ATM", "long"), LegSpec("C", "ATM", "long")],
+        capital_ratio=0.4,
+    )
+    result = run_multileg_backtest(_cfg(), strat, start="20220919")
+    first_equity = result.equity_curve["equity"].iloc[0]
+    assert 900_000 < first_equity < 1_100_000  # 不应从 100 万掉到 20 万
+
+
+def test_covered_call_underlying_financing() -> None:
+    """备兑：首日现金不为负——张数按现货资金定，不按期权担保。"""
+    strat = MultiLegConfig(
+        name="covered_call",
+        legs=[LegSpec("C", "OTM1", "short")],
+        hold_underlying=True,
+        capital_ratio=0.8,
+    )
+    result = run_multileg_backtest(_cfg(), strat, start="20220919")
+    first_cash = result.equity_curve["cash"].iloc[0]
+    assert first_cash > 0
+    assert result.equity_curve["equity"].iloc[0] > 0

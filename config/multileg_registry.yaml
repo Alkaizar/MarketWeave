@@ -1,0 +1,265 @@
+strategies:
+- key: covered_call
+  label: 备兑看涨 Covered Call
+  description: 持有 ETF 现货，按月卖出虚一档认购收取权利金；上涨让渡上行、下跌权利金缓冲
+  source: 富途期权组合简介 / 瑞达期货《期权市场策略回顾与效果评估》（一手方法论）
+  variants:
+  - key: cc_otm1
+    label: 备兑·虚一档
+    legs:
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    hold_underlying: true
+    capital_ratio: 0.8
+  - key: cc_otm2
+    label: 备兑·虚二档
+    legs:
+    - call_put: C
+      moneyness: OTM2
+      direction: short
+      weight: 1
+    hold_underlying: true
+    capital_ratio: 0.8
+  - key: cc_atm
+    label: 备兑·平值
+    legs:
+    - call_put: C
+      moneyness: ATM
+      direction: short
+      weight: 1
+    hold_underlying: true
+    capital_ratio: 0.8
+- key: short_strangle
+  label: 卖出宽跨式 Short Strangle
+  description: 同时卖出虚一档认沽与认购，赚取 Theta；风险无限，需关注极端波动
+  source: 富途期权组合简介 / 雪球《这一个月双卖》（实测参考）
+  variants:
+  - key: ss_otm1
+    label: 双卖·虚一档
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    capital_ratio: 0.8
+  - key: ss_otm2
+    label: 双卖·虚二档
+    legs:
+    - call_put: P
+      moneyness: OTM2
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM2
+      direction: short
+      weight: 1
+    capital_ratio: 0.8
+  - key: ss_half
+    label: 双卖·半仓
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    capital_ratio: 0.4
+- key: iron_condor
+  label: 铁鹰 Iron Condor
+  description: 卖虚一档 P/C、买虚二档 P/C 作保护，风险有限的权利金策略
+  source: 富途期权组合简介 / 雪球《期权卖方移仓有用吗》（实测参考）
+  variants:
+  - key: ic_1_2
+    label: 铁鹰·虚一/虚二
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: ic_atm_otm1
+    label: 铁鹰·平值/虚一
+    legs:
+    - call_put: P
+      moneyness: ATM
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    - call_put: C
+      moneyness: ATM
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: ic_wide
+    label: 铁鹰·宽保护
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM2
+      direction: long
+      weight: 2
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM2
+      direction: long
+      weight: 2
+    capital_ratio: 0.8
+- key: bull_put_spread
+  label: 牛市看跌价差 Bull Put Spread
+  description: 卖虚一档认沽、买虚二档认沽，看不跌赚净权利金，风险有限
+  source: 富途期权组合简介 / Hypercall 期权交易类型速查表
+  variants:
+  - key: bps_1_2
+    label: 牛价差·虚一/虚二
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: bps_atm_otm1
+    label: 牛价差·平值/虚一
+    legs:
+    - call_put: P
+      moneyness: ATM
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: bps_half
+    label: 牛价差·半仓
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: P
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    capital_ratio: 0.4
+- key: bear_call_spread
+  label: 熊市看涨价差 Bear Call Spread
+  description: 卖虚一档认购、买虚二档认购，看不涨赚净权利金，风险有限
+  source: 富途期权组合简介 / Hypercall 期权交易类型速查表
+  variants:
+  - key: bcs_1_2
+    label: 熊价差·虚一/虚二
+    legs:
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: bcs_atm_otm1
+    label: 熊价差·平值/虚一
+    legs:
+    - call_put: C
+      moneyness: ATM
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    capital_ratio: 0.8
+  - key: bcs_half
+    label: 熊价差·半仓
+    legs:
+    - call_put: C
+      moneyness: OTM1
+      direction: short
+      weight: 1
+    - call_put: C
+      moneyness: OTM2
+      direction: long
+      weight: 1
+    capital_ratio: 0.4
+- key: long_straddle
+  label: 买入跨式 Long Straddle
+  description: 同时买入平值认沽与认购，做多波动率；作为卖方策略的对照组
+  source: 富途期权组合简介 / 瑞达期货《期权市场策略回顾与效果评估》
+  variants:
+  - key: ls_atm
+    label: 买入跨式·平值
+    legs:
+    - call_put: P
+      moneyness: ATM
+      direction: long
+      weight: 1
+    - call_put: C
+      moneyness: ATM
+      direction: long
+      weight: 1
+    capital_ratio: 0.1
+    note: 买方策略仅用小比例资金买权利金（实务惯例），避免全额投入导致复利归零
+  - key: ls_otm1
+    label: 买入宽跨·虚一
+    legs:
+    - call_put: P
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    - call_put: C
+      moneyness: OTM1
+      direction: long
+      weight: 1
+    capital_ratio: 0.05
+    note: 买方策略仅用小比例资金买权利金（实务惯例），避免全额投入导致复利归零
+  - key: ls_half
+    label: 买入跨式·半仓
+    legs:
+    - call_put: P
+      moneyness: ATM
+      direction: long
+      weight: 1
+    - call_put: C
+      moneyness: ATM
+      direction: long
+      weight: 1
+    capital_ratio: 0.02
+    note: 买方策略仅用小比例资金买权利金（实务惯例），避免全额投入导致复利归零

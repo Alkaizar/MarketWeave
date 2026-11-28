@@ -207,7 +207,11 @@ def build_nav(active: str, symbols: list[str], style: str = "float") -> str:
     style="cover"：封面页内的横向导航条
     """
     items = [(s, f"report_{s}.html") for s in symbols]
-    items += [("组合", "report_portfolio.html"), ("汇总", "report.html")]
+    items += [
+        ("组合", "report_portfolio.html"),
+        ("多策略", "report_multileg.html"),
+        ("汇总", "report.html"),
+    ]
     links = "".join(
         f'<a class="nav-item{" active" if label == active else ""}" href="{href}">{label}</a>'
         for label, href in items
@@ -512,7 +516,7 @@ def build_html(symbol: str) -> str:
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
         if is_portfolio else
-        f"综合表现最优的方案「{primary['label']}」{mechanism}；累计收益 "
+        f"主方案「{primary['label']}」{mechanism}（按「收益达全组最高 70% 以上、再取卡玛最优」规则选取）；累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"

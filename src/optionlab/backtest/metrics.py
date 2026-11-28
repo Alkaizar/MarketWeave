@@ -75,7 +75,13 @@ def compute_performance(
 
     days = max((equity_curve["date"].iloc[-1] - equity_curve["date"].iloc[0]).days, 1)
     years = days / 365.0
-    annualized = (1.0 + total_return) ** (1.0 / years) - 1.0 if years > 0 else 0.0
+    if years <= 0:
+        annualized = 0.0
+    elif final_equity <= 0:
+        # 权益归零/为负：年化收益无定义，保守取 -100%（避免负底数开方得复数）
+        annualized = -1.0
+    else:
+        annualized = (1.0 + total_return) ** (1.0 / years) - 1.0
 
     peak = np.maximum.accumulate(equity)
     drawdown = (equity - peak) / peak

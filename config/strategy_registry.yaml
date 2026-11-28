@@ -1,6 +1,7 @@
 # 回测方案注册表（数据与报告的唯一方案来源）
 #
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
+# 主方案选择规则：收益门槛（全组最高收益×70%）内选卡玛最高——兼顾绝对收益与风险调整。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用（见 docs/backtest_report.md「新增标的 SOP」）。
 # 新标的：在 symbols 下追加一段，档位必须落在该标的价格带内。
 # 调参：在对应 family 下追加 variant，写清 note；结果摘要自动回填。
@@ -23,7 +24,7 @@ symbols:
       - key: dyn_pyramid_20_04
         label: 动态保证金率 20%→0%（衰减0.4）
         role: primary
-        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
+        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优；按收益门槛+卡玛规则选为主方案
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -198,7 +199,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: dyn_300_boost
+    primary: count_linear_30
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -293,7 +294,7 @@ symbols:
             ratio: 0
       - key: dyn_300_boost
         label: '[510300] 动态保证金率 24%→0%（主方案）'
-        note: 参数网格扫描：底档比例×1.2，收益+26.18%/卡玛4.35（全场最高），回撤仅-0.78%；作为510300主方案
+        note: 参数扫描调优组，收益+26.18%/卡玛4.35；收益门槛规则下未达门槛(44.38%)，降为对照
         params:
           strategy.dynamic_floor.bands:
           - upper: 3.0
@@ -310,7 +311,7 @@ symbols:
             ratio: 0.0
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
-        role: primary
+        role: sensitivity
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
@@ -350,9 +351,9 @@ symbols:
           - upper: 999
             count: 0
       - key: count_linear_30
-        label: '[510300] 等差分档 30→0'
-        role: sensitivity
-        note: 等差递减对照，验证金字塔结构是否优于等差
+        label: '[510300] 等差分档 30→0（主方案）'
+        role: primary
+        note: 收益门槛规则：收益+63.40%(全组最高)、卡玛1.94，达门槛且卡玛合格；510300主方案
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
@@ -548,7 +549,7 @@ symbols:
       - key: count_500_25
         label: '[510500] 倒金字塔分档 25→0（主方案）'
         role: primary
-        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档为主方案
+        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档为主方案；按收益门槛+卡玛规则选为主方案
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
