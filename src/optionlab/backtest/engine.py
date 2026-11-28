@@ -62,15 +62,6 @@ def _roll_dates(
     return result
 
 
-def _openable_dates(etf: pd.DataFrame, roll_dates: set[pd.Timestamp]) -> list[pd.Timestamp]:
-    """可开仓日 = 交易日序列中，每个到期月首次出现日。"""
-    dates = sorted(etf["date"].dropna().unique())
-    if not dates:
-        return []
-    # 首个可开仓日：第一个交易日（若无持仓则开仓）
-    return [pd.Timestamp(d) for d in dates]
-
-
 def _spot_on(etf: pd.DataFrame, date: pd.Timestamp) -> float | None:
     """取当日标的收盘价。"""
     row = etf.loc[etf["date"].eq(pd.Timestamp(date)), "close"]
@@ -175,14 +166,18 @@ def run_backtest(
                 cfg.filters.min_open_interest, etf=etf,
             )
             row = frame_exp[frame_exp["ts_code"].eq(strategy.position.contract.ts_code)]
+            pos = strategy.position
             if not row.empty:
                 settle = float(row["settle"].iloc[0])
-                pos = strategy.position
+            else:
+                # 到期日合约被流动性过滤：按最近已知结算价兜底，不可放任持仓过期
+                settle = strategy._settle_fallback(pos.contract.ts_code, current)
+            if settle is not None:
                 close_cost = settle * pos.contract.multiplier * pos.contracts_count
                 tx = calculate_cost(close_cost, pos.contracts_count, cfg.costs)
                 # 到期强平：_finalize_no_roll 不释放担保，此处补释放
                 strategy.cash += pos.collateral - close_cost - tx.total
-                strategy._finalize_no_roll(pos, current, close_cost, tx.total)
+                strategy._finalize_no_roll(pos, current, close_cost, tx)
 
         # 移仓优先（Roll Out）：仅当今天是当前持仓到期日对应的移仓日
         should_roll = (

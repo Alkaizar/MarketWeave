@@ -7,6 +7,7 @@ import pytest
 from tests.backtest.test_engine import _config
 
 from optionlab.backtest.contracts import available_contracts
+from optionlab.backtest.costs import TradeCost
 from optionlab.backtest.strategies.short_put import Contract, Position, ShortPutStrategy
 
 
@@ -37,10 +38,11 @@ def test_no_candidates_releases_collateral_exactly_once() -> None:
     pos = _position()
     strategy.position = pos
     strategy.cash = 800000.0
-    close_cost, tx_cost = 50000.0, 20.0
+    close_cost = 50000.0
+    tx_cost = TradeCost(fee=20.0, slippage=0.0)
 
     # 模拟 roll_position 里已释放担保、无候选合约后调用 finalize
-    strategy.cash += pos.collateral - close_cost - tx_cost
+    strategy.cash += pos.collateral - close_cost - tx_cost.total
     strategy._finalize_no_roll(pos, pd.Timestamp("2026-12-01"), close_cost, tx_cost)
 
     assert strategy.position is None
@@ -57,7 +59,9 @@ def test_finalize_no_roll_itself_does_not_release_collateral() -> None:
     strategy.position = pos
     strategy.cash = 800000.0
 
-    strategy._finalize_no_roll(pos, pd.Timestamp("2026-12-01"), 50000.0, 20.0)
+    strategy._finalize_no_roll(
+        pos, pd.Timestamp("2026-12-01"), 50000.0, TradeCost(fee=20.0, slippage=0.0)
+    )
 
     assert strategy.position is None
     assert strategy.cash == 800000.0  # 未被改动
@@ -100,6 +104,26 @@ def test_open_position_skips_when_all_roll_dates_passed() -> None:
 
     assert strategy.position is None
     assert strategy.cash == cash_before
+
+
+def test_close_final_position_uses_cached_settle_when_row_missing() -> None:
+    """期末平仓时当日行情缺失，按最近结算价兜底而非 0 成本。"""
+    strategy = ShortPutStrategy(_config())
+    pos = _position()
+    strategy.position = pos
+    strategy.cash = 800000.0
+    strategy._last_settle = {"TEST.SZ": 0.05}  # 最近结算价 0.05/份
+
+    # _available 返回空帧（当日无有效行情）
+    strategy._available = lambda date: pd.DataFrame(  # type: ignore[method-assign]
+        columns=["ts_code", "maturity_date", "exercise_price", "settle"]
+    )
+    strategy.close_final_position(pd.Timestamp("2026-12-30"))
+
+    # 兜底 close_cost = 0.05 * 10000 * 1 = 500
+    assert strategy.position is None
+    assert strategy.cash == pytest.approx(800000.0 + 200000.0 - 500.0 - 2.0)
+    assert strategy.trades[0].close_cost == pytest.approx(500.0)
 
 
 def test_realized_pnl_equals_sum_of_trade_pnl() -> None:

@@ -173,7 +173,7 @@ def trend_experiment(
         close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
         # 此处在 orig_roll 之前拦截，担保尚未释放，需先补释放
         self.cash += pos.collateral - close_cost - close_tx_cost.total
-        self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+        self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost)
 
     return run_experiment(patch_roll=patch_roll, symbol=symbol, return_trades=return_trades)
 

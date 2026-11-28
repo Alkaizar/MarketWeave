@@ -31,7 +31,7 @@ from optionlab.backtest.contracts import (
     select_atm,
     select_roll,
 )
-from optionlab.backtest.costs import calculate_cost
+from optionlab.backtest.costs import TradeCost, calculate_cost
 
 
 @dataclass
@@ -95,6 +95,7 @@ class ShortPutStrategy:
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
         self._etf: pd.DataFrame | None = None
+        self._last_settle: dict[str, float] = {}  # 合约 → 最近结算价（平仓兜底用）
         # 由引擎注入：{移仓日: 对应到期日}；用于排除移仓日已过的合约
         self.roll_dates: dict = {}
 
@@ -129,6 +130,13 @@ class ShortPutStrategy:
         self._daily = daily
         self._contracts = contracts
         self._etf = etf
+        # 按日期排序后逐合约记录最后一条有效结算价，供流动性过滤后的平仓兜底
+        if not daily.empty and {"ts_code", "trade_date", "settle"}.issubset(daily.columns):
+            ordered = daily.sort_values("trade_date")
+            for ts_code, group in ordered.groupby("ts_code"):
+                valid = group["settle"].dropna()
+                if not valid.empty:
+                    self._last_settle[ts_code] = float(valid.iloc[-1])
 
     def _floor_ratio(self, spot: float) -> float:
         """当前下限比例：动态开启时按标的价格算，否则用静态配置。"""
@@ -154,6 +162,38 @@ class ShortPutStrategy:
         )
         return min(fixed, cap)
 
+    def _settle_fallback(self, ts_code: str, trade_date: pd.Timestamp) -> float | None:
+        """合约当日无有效结算价时，取最近已知结算价兜底并记 warning。"""
+        price = self._last_settle.get(ts_code)
+        if price is None:
+            print(
+                f"[WARN] {trade_date.date()} {ts_code} 无当日行情且无历史结算价，"
+                "无法兜底平仓成本"
+            )
+        else:
+            print(
+                f"[WARN] {trade_date.date()} {ts_code} 当日无有效行情，"
+                f"按最近结算价 {price:.4f} 平仓"
+            )
+        return price
+
+    def _has_future_roll(self, expiry, trade_date: pd.Timestamp) -> bool:
+        """该到期月是否还有未来移仓日（严格晚于今天）。
+
+        无未来移仓日的合约开仓后永远等不到移仓，会持有到数据末端。
+        引擎未注入 roll_dates 时（如独立单测）不做过滤。
+        """
+        if not self.roll_dates:
+            return True
+        roll_days = [
+            roll_day for roll_day, exp in self.roll_dates.items() if exp == expiry
+        ]
+        if not roll_days:
+            # 到期日不在已加载日历内（如远月季月，数据尚未延伸到那个月）：
+            # 引擎原本就不会为它生成移仓日，属于正常持有到期，不过滤。
+            return True
+        return max(roll_days) > trade_date
+
     def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
         """开仓：严格平值（ATM），现金担保。
 
@@ -162,13 +202,9 @@ class ShortPutStrategy:
         """
         frame = self._available(trade_date)
         if self.roll_dates:
-            # {到期日: 移仓日}，取每个到期月最近的有效移仓日
-            expiry_to_roll: dict = {}
-            for roll_day, expiry in self.roll_dates.items():
-                if expiry not in expiry_to_roll or roll_day > expiry_to_roll[expiry]:
-                    expiry_to_roll[expiry] = roll_day
             valid_expiries = {
-                exp for exp, roll_day in expiry_to_roll.items() if roll_day > trade_date
+                exp for exp in frame["maturity_date"].unique()
+                if self._has_future_roll(exp, trade_date)
             }
             if not valid_expiries:
                 # 所有到期月的移仓日都已过，开仓后永远等不到移仓日
@@ -243,7 +279,7 @@ class ShortPutStrategy:
             if exit_reason:
                 # 出场规则触发时尚未释放担保，此处补释放
                 self.cash += pos.collateral - close_cost - close_tx_cost.total
-                self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+                self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost)
                 return
 
         # 释放旧仓担保，支付平仓成本；旧仓已平，清空持仓
@@ -253,10 +289,13 @@ class ShortPutStrategy:
 
         # 依次尝试更远到期月：下月 → 季月 → 远季月（Roll Out 兜底）
         expiries = sorted(frame["maturity_date"].unique().tolist())
-        candidates = [e for e in expiries if e > pos.contract.maturity_date]
+        candidates = [
+            e for e in expiries
+            if e > pos.contract.maturity_date and self._has_future_roll(e, trade_date)
+        ]
         if not candidates:
             # 担保已在上方释放，此处只记录离场，不再重复释放
-            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost)
             return
         if not self.config.strategy.allow_quarterly_fallback:
             candidates = candidates[:1]  # 只允许下月
@@ -315,7 +354,7 @@ class ShortPutStrategy:
                 roll_note = f"ATM {direction}, net debit accepted"
 
         if new_contract is None or new_count < 1:
-            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost)
             return
 
         new_premium = new_contract.premium_per_contract * new_count
@@ -378,10 +417,10 @@ class ShortPutStrategy:
         pos: Position,
         trade_date: pd.Timestamp,
         close_cost: float,
-        tx_cost: float,
+        tx: TradeCost,
     ) -> None:
         """无可用合约时平旧仓离场。"""
-        realized = pos.entry_premium - close_cost - tx_cost - pos.entry_cost
+        realized = pos.entry_premium - close_cost - tx.total - pos.entry_cost
         self.trades.append(
             TradeRecord(
                 entry_date=pos.entry_date.strftime("%Y-%m-%d"),
@@ -393,8 +432,8 @@ class ShortPutStrategy:
                 close_cost=close_cost,
                 new_premium=0.0,
                 net_roll_cash_flow=-close_cost,
-                fee=tx_cost,
-                slippage=0.0,
+                fee=tx.fee,
+                slippage=tx.slippage,
                 pnl=realized,
                 roll_target="NO ROLL - position closed",
                 spot_at_entry=pos.spot_at_entry,
@@ -414,7 +453,13 @@ class ShortPutStrategy:
         pos = self.position
         frame = self._available(trade_date)
         row = frame[frame["ts_code"].eq(pos.contract.ts_code)]
-        settle = float(row["settle"].iloc[0]) if not row.empty else 0.0
+        if not row.empty:
+            settle = float(row["settle"].iloc[0])
+        else:
+            fallback = self._settle_fallback(pos.contract.ts_code, trade_date)
+            if fallback is None:
+                return  # 无价格可用，保留持仓待下次处理
+            settle = fallback
         close_cost = settle * pos.contract.multiplier * pos.contracts_count
         tx = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
         self.cash += pos.collateral - close_cost - tx.total
