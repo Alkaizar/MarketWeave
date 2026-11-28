@@ -6,13 +6,14 @@
   "option_exchange": "SSE",
   "option_opt_code": "OP510500.SH",
   "start_date": "20220919",
-  "end_date": "20260928",
-  "etf_daily_rows": 976,
-  "option_contract_rows": 1784,
-  "option_daily_rows": 117302,
+  "end_date": "20261127",
+  "etf_daily_rows": 1015,
+  "option_contract_rows": 1868,
+  "option_daily_rows": 122850,
   "api_endpoints": [
     "fund_daily",
     "opt_basic",
     "opt_daily"
-  ]
+  ],
+  "last_incremental_at": "2026-11-28T18:32:32"
 }
