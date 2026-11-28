@@ -319,17 +319,24 @@ def build_html(symbol: str) -> str:
     series_js_text = ", ".join(series_js)
 
     # 明细表：主方案 + 跨策略对照 + ATM
+    short_names = {
+        "primary": "主方案 · 动态保证金率",
+        "atm": "基准 · ATM 移仓",
+        "count_pyramid_50": "对照 · 倒金字塔分档",
+        "count_linear_30": "对照 · 等差分档",
+    }
     detail_specs = [
-        ("primary", primary["label"], primary["trades"]),
-        ("atm", "ATM 移仓(无净贷记)", benchmarks["atm_roll"]["trades"]),
+        ("primary", short_names["primary"], primary["trades"]),
+        ("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]),
     ]
     for key in peer_keys:
-        detail_specs.append((key, variants[key]["label"], variants[key]["trades"]))
+        detail_specs.append((key, short_names.get(key, variants[key]["label"]), variants[key]["trades"]))
     detail_rows = "\n".join(
         _build_trade_rows(trades, variant=key) for key, _, trades in detail_specs
     )
     detail_buttons = "\n".join(
-        f"<button class='btn {'active' if i == 0 else ''}' data-variant='{key}'>{label}</button>"
+        f"<button class='btn {'active' if i == 0 else ''}' data-variant='{key}'>"
+        f"<span class='dot'></span>{label}</button>"
         for i, (key, label, _) in enumerate(detail_specs)
     )
 
@@ -412,10 +419,12 @@ tr:hover td {{ background: #fafafa; }}
 .code {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }}
 .sub {{ color: #9ca3af; font-size: 10px; }}
 .table-wrap {{ overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }}
-.btn-group {{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }}
-.btn {{ padding: 6px 12px; font-size: 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #4b5563; cursor: pointer; }}
-.btn:hover {{ background: #f3f4f6; }}
-.btn.active {{ background: #185FA5; color: #fff; border-color: #185FA5; }}
+.btn-group {{ display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; padding: 4px; background: #eef0f3; border-radius: 10px; }}
+.btn {{ display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 12.5px; font-weight: 500; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #6b7280; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }}
+.btn:hover {{ background: #fff; color: #374151; }}
+.btn.active {{ background: #fff; color: #185FA5; border-color: #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,.08); }}
+.btn .dot {{ width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; }}
+.btn.active .dot {{ background: #185FA5; }}
 details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding: 10px 0; }}
 .note {{ font-size: 13px; color: #4b5563; line-height: 1.8; }}
 .note li {{ margin-bottom: 6px; }}
