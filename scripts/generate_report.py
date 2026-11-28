@@ -220,14 +220,22 @@ def build_html(symbol: str) -> str:
         )
     for bkey in ("atm_roll", "buy_hold"):
         b = benchmarks[bkey]
+        # ATM 移仓有完整逐笔记录，用统一渲染；买入持有无逐笔交易，后三列留空
+        cells = (
+            _perf_cells(b["perf"])
+            if bkey == "atm_roll"
+            else (
+                f"<td class='{_sign_class(b['perf']['total_return'])}'>{_fmt_pct(b['perf']['total_return'])}</td>"
+                f"<td>{_fmt_pct(b['perf']['annualized_return'])}</td>"
+                f"<td class='down'>{_fmt_pct(b['perf']['max_drawdown'])}</td>"
+                f"<td class='{_sign_class_ratio(b['perf'].get('calmar_ratio'))}'>{_fmt_ratio(b['perf'].get('calmar_ratio'))}</td>"
+                "<td>—</td><td>—</td><td>—</td>"
+            )
+        )
         perf_rows.append(
             "<tr>"
             f"<td><strong>{b['label']}</strong><br><span class='en'>基准 Benchmark</span></td>"
-            f"<td class='{_sign_class(b['perf']['total_return'])}'>{_fmt_pct(b['perf']['total_return'])}</td>"
-            f"<td>{_fmt_pct(b['perf']['annualized_return'])}</td>"
-            f"<td class='down'>{_fmt_pct(b['perf']['max_drawdown'])}</td>"
-            f"<td class='{_sign_class_ratio(b['perf'].get('calmar_ratio'))}'>{_fmt_ratio(b['perf'].get('calmar_ratio'))}</td>"
-            "<td>—</td><td>—</td><td>—</td></tr>"
+            + cells + "</tr>"
         )
     perf_table = "\n".join(perf_rows)
 
@@ -421,7 +429,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 {perf_table}
 </table>
 </div>
-<p class="hint">Calmar = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。</p>
+<p class="hint">Calmar = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有无逐笔交易，故胜率/已实现损益/滚仓现金流不适用（—）。</p>
 <div class="risk">⚠ 风险提示：动态比例方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于按绝对张数封顶的方案。</div>
 </div>
 
