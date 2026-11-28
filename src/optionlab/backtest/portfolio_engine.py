@@ -42,6 +42,7 @@ def run_portfolio_backtest(
     configs: list[BacktestConfig],
     start: str | None = None,
     end: str | None = None,
+    net_credit_enabled: bool | None = None,
 ) -> PortfolioResult:
     """多标的共享资金池回测。
 
@@ -59,6 +60,8 @@ def run_portfolio_backtest(
 
     for cfg in configs:
         c = cfg.model_copy(deep=True)
+        if net_credit_enabled is not None:
+            c.strategy.net_credit_roll.enabled = net_credit_enabled
         symbol = c.backtest.symbol
         if symbol in strategies:
             raise ValueError(f"组合中标的重复: {symbol}")

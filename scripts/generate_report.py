@@ -215,10 +215,17 @@ def build_html(symbol: str) -> str:
     """生成单个标的的完整 HTML。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
-    if symbol not in data["symbols"]:
+    if symbol == "组合":
+        if "portfolio" not in data:
+            raise ValueError("数据中无 portfolio 段，请先运行 scripts/build_portfolio_data.py")
+        s = data["portfolio"]
+        nav_label = "组合"
+    elif symbol in data["symbols"]:
+        s = data["symbols"][symbol]
+        nav_label = symbol
+    else:
         raise ValueError(f"数据中无标的 {symbol}，可用: {list(data['symbols'])}")
-    s = data["symbols"][symbol]
-    nav = build_nav(symbol, list(data["symbols"]))
+    nav = build_nav(nav_label, list(data["symbols"]))
     variants = s["variants"]
     primary_key = s["primary"]
     primary = variants[primary_key]
@@ -457,6 +464,27 @@ def build_html(symbol: str) -> str:
     calmar_note = "（全场最高）" if calmar_rank == 1 else f"（排名第{calmar_rank}）"
     max_count = max(int(t.get("contracts_count") or 0) for t in primary["trades"])
     min_count = min(int(t.get("contracts_count") or 0) for t in primary["trades"])
+    is_portfolio = symbol == "组合"
+    page_title = "多标的组合卖沽移仓回测报告" if is_portfolio else f"{symbol} ETF 卖沽移仓回测报告"
+    idea_text = (
+        "多标的共享同一资金池、先到先得：总担保 ≤ 组合权益 80%、单标的 ≤ 30%。"
+        "各标的按自己的绝对价格档位卖沽并滚动移仓。"
+        if is_portfolio else
+        "本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，"
+        "临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。"
+    )
+    optimal_text = (
+        f"组合主方案「{primary['label']}」共享资金池下累计收益 "
+        f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
+        f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
+        f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
+        if is_portfolio else
+        f"综合表现最优的方案「{primary['label']}」按标的价格分档设定担保比例，"
+        f"价格越低仓位越重（越跌越加）；累计收益 "
+        f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
+        f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
+        f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
+    )
     script = f"""
 function showVariant(v) {{
   document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{
@@ -551,14 +579,14 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <body>
 <div class="container">
 {nav}
-<h1>{symbol} ETF 卖沽移仓回测报告</h1>
+<h1>{page_title}</h1>
 <div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
 <h2>回测结论<span class="en">Backtest Conclusion</span></h2>
 <div class="tldr">
-<p><strong>整体思路</strong>：本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。</p>
-<p><strong>综合表现最优的方案</strong>「{primary['label']}」按标的价格分档设定担保比例，价格越低仓位越重（越跌越加）；累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。</p>
-<p>同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
+<p><strong>整体思路</strong>：{idea_text}</p>
+<p>{optimal_text}</p>
+<p>同期{'标的等权' if is_portfolio else 'ETF '}买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
 <p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
 <p><strong>风险</strong>：低价档可能开 {min_count}~{max_count} 张，尾部敞口高于张数封顶方案。</p>
 </div>
@@ -739,7 +767,7 @@ td.pos { color:#c0392b; } td.neg { color:#16855a; }
         rets = [primaries[s]["perf"]["total_return"] for s in symbols]
         avg_ret = sum(rets) / len(rets)
         best = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
-        pf_perf = pf.get("perf")
+        pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
         cards = "".join([
             f'<div class="card"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div></div>',
             f'<div class="card"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div></div>',
@@ -788,8 +816,8 @@ td.pos { color:#c0392b; } td.neg { color:#16855a; }
             )
         matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
         # sparkline：共同区间截取主方案
-        if pf.get("dates"):
-            start_date, end_date = pf["dates"][0], pf["dates"][-1]
+        if pf.get("equity", {}).get("dates"):
+            start_date, end_date = pf["equity"]["dates"][0], pf["equity"]["dates"][-1]
             sparks = []
             for sym in symbols:
                 eq = data["symbols"][sym]["equity"]
@@ -798,11 +826,11 @@ td.pos { color:#c0392b; } td.neg { color:#16855a; }
                 label = primaries[sym]["perf"]["total_return"]
                 sparks.append(
                     f"<div class='spark-item'><div class='cap'>{sym} · 共同区间 {_fmt_pct(label)}</div>"
-                    f"{_sparkline(vals if vals else eq['values'][:len(pf['combined'])])}</div>"
+                    f"{_sparkline(vals if vals else eq['values'][:len(pf['equity']['values'])])}</div>"
                 )
             sparks.append(
                 f"<div class='spark-item'><div class='cap'>组合 · 共享池 {_fmt_pct(pf_perf['total_return']) if pf_perf else ''}</div>"
-                f"{_sparkline(pf['combined'])}</div>"
+                f"{_sparkline(pf['equity']['values'])}</div>"
             )
             spark_html = "<div class='spark'>" + "".join(sparks) + "</div>"
         else:
@@ -869,49 +897,6 @@ td.pos { color:#c0392b; } td.neg { color:#16855a; }
 <h2>关键发现</h2>
 <div class="panel"><ul class="note">{''.join(findings)}</ul></div>
 """
-    else:
-        if not pf:
-            raise ValueError("数据中无 portfolio 段，请先运行 scripts/build_portfolio_data.py")
-        p = pf["perf"]
-        title = f"{len(symbols)} 标的卖沽移仓组合 · 详情页"
-        subtitle = f"引擎级共享资金池 · 共同区间 {pf['start']} 起 · 生成于 {today}"
-        cards = "".join([
-            f'<div class="card"><div class="label">累计收益</div><div class="value up">{_fmt_pct(p["total_return"])}</div></div>',
-            f'<div class="card"><div class="label">最大回撤</div><div class="value down">{_fmt_pct(p["max_drawdown"])}</div></div>',
-            f'<div class="card"><div class="label">卡玛比率</div><div class="value">{_fmt_ratio(p.get("calmar_ratio"))}</div></div>',
-            f'<div class="card"><div class="label">成员标的</div><div class="value">{len(pf["symbols"])}</div></div>',
-        ])
-        # 组合权益曲线 + 担保占比曲线
-        equity_spark = _sparkline(pf["combined"], width=520, height=90)
-        coll = pf.get("collateral", [])
-        coll_pct = [c / e * 100 for c, e in zip(coll, pf["combined"], strict=False)] if coll else []
-        coll_spark = _sparkline(coll_pct, width=520, height=90) if coll_pct else ""
-        # 成员表：笔数 + 各自详情页链接
-        member_rows = "".join(
-            f"<tr><td><a href='report_{sym}.html'>{sym}</a></td>"
-            f"<td class='num'>{info['trades_count']}</td></tr>"
-            for sym, info in pf["per_symbol"].items()
-        )
-        # 约束执行摘要
-        max_ratio = max((c / e for c, e in zip(coll, pf["combined"], strict=False)), default=0)
-        body = f"""
-<div class="cards">{cards}</div>
-<h2>回测结论</h2>
-<div class="panel"><ul class="note">
-<li><strong>方法</strong>：{pf['method']}。</li>
-<li><strong>区间</strong>：共同区间 {pf['start'][:4]}-{pf['start'][4:6]}-{pf['start'][6:]} 起，避免早期只有一个标的的失真。</li>
-<li><strong>差异</strong>：与"各标的独立资金池等权合成"相比，共享池反映真实资金竞争——一个标的满仓时其他标的可用资金减少。</li>
-</ul></div>
-<h2>组合权益曲线</h2>
-<div class="panel"><div class="cap" style="font-size:12px;color:#6b7280">组合权益（初始 ¥1,000,000）</div>{equity_spark}</div>
-<h2>资金占用</h2>
-<div class="panel"><div class="cap" style="font-size:12px;color:#6b7280">担保占组合权益比例（峰值 {max_ratio:.1%}，上限 80%；单标的上限 30%）</div>{coll_spark}</div>
-<h2>成员标的</h2>
-<div class="panel"><table>
-<thead><tr><th>标的</th><th class="num">组合内交易笔数</th></tr></thead>
-<tbody>{member_rows}</tbody></table>
-<p class="note">共享池下成员标的的独立绩效不可拆分——资金竞争使归因失去意义。各标的独立表现见对应详情页。</p></div>
-"""
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>{title}</title>
@@ -949,13 +934,21 @@ def main(argv: list[str] | None = None) -> int:
             check_path.write_text(html[start + len("<script>") : end], encoding="utf-8")
         print(f"HTML 报告已生成: {out}")
 
-    # 汇总页与组合页（无内联 JS，不需 node --check）
+    # 组合页：与单标的同一布局（含内联 JS，需校验）
+    if "portfolio" in data:
+        html = build_html("组合")
+        pf_path = OUTPUT_PATH.with_name("report_portfolio.html")
+        pf_path.write_text(html, encoding="utf-8")
+        start, end = html.rfind("<script>"), html.rfind("</script>")
+        if start != -1 and end != -1:
+            (pf_path.parent / "_check_组合.js").write_text(
+                html[start + len("<script>") : end], encoding="utf-8"
+            )
+        print(f"HTML 报告已生成: {pf_path}")
+
+    # 汇总页（无内联 JS）
     OUTPUT_PATH.write_text(build_overview_html("summary"), encoding="utf-8")
     print(f"HTML 报告已生成: {OUTPUT_PATH}")
-    if "portfolio" in data:
-        pf_path = OUTPUT_PATH.with_name("report_portfolio.html")
-        pf_path.write_text(build_overview_html("portfolio"), encoding="utf-8")
-        print(f"HTML 报告已生成: {pf_path}")
     return 0
 
 
