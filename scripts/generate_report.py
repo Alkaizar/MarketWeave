@@ -152,42 +152,51 @@ def build_html() -> str:
     dyn_json = json.dumps(equity["curves"]["dyn_band"])
     atm_json = json.dumps(equity["baseline"])
 
-    # 权益曲线与绩效对比表口径一致：固定最优、动态最优、ATM 移仓、ETF 买入持有
+    # 明细表切换逻辑放最前，避免图表脚本报错时连带失效
     script = f"""
-const dates = {dates_json};
-const chart = echarts.init(document.getElementById('equityChart'));
-chart.setOption({{
-  tooltip: {{ trigger: 'axis' }},
-  legend: {{ data: ['固定最优 20/80', '动态最优 区间', 'ATM 移仓(无净贷记)', 'ETF 买入持有'], top: 0 }},
-  grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
-  xAxis: {{ type: 'category', data: dates }},
-  yAxis: {{ type: 'value', scale: true }},
-  series: [
-    {{ name: '固定最优 20/80', type: 'line', data: {fixed_json}, showSymbol: false,
-      lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
-    {{ name: '动态最优 区间', type: 'line', data: {dyn_json}, showSymbol: false,
-      lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#16855a' }} }},
-    {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: {atm_json}, showSymbol: false,
-      lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
-    {{ name: 'ETF 买入持有', type: 'line', data: {buyhold_json}, showSymbol: false,
-      lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#999' }} }}
-  ]
-}});
-window.addEventListener('resize', function () {{ chart.resize(); }});
-// 明细表按绩效对比中的卖沽方案切换（ETF 买入持有无移仓明细）
+// ===== 明细表切换（独立于图表，确保始终可用）=====
+function showVariant(v) {{
+  document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{
+    b.classList.toggle('active', b.getAttribute('data-variant') === v);
+  }});
+  document.querySelectorAll('.detail-row').forEach(function (row) {{
+    row.style.display = row.getAttribute('data-variant') === v ? '' : 'none';
+  }});
+}}
 document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
   btn.addEventListener('click', function () {{
-    document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{ b.classList.remove('active'); }});
-    btn.classList.add('active');
-    const v = btn.getAttribute('data-variant');
-    document.querySelectorAll('.detail-row').forEach(function (row) {{
-      row.style.display = row.getAttribute('data-variant') === v ? '' : 'none';
-    }});
+    showVariant(btn.getAttribute('data-variant'));
   }});
 }});
-document.querySelectorAll('.detail-row').forEach(function (row) {{
-  row.style.display = row.getAttribute('data-variant') === 'fixed' ? '' : 'none';
-}});
+showVariant('fixed');
+
+// ===== 权益曲线：与绩效对比口径一致 =====
+const dates = {dates_json};
+try {{
+  if (typeof echarts === 'undefined') {{ throw new Error('ECharts 未加载'); }}
+  const chart = echarts.init(document.getElementById('equityChart'));
+  chart.setOption({{
+    tooltip: {{ trigger: 'axis' }},
+    legend: {{ data: ['固定最优 20/80', '动态最优 区间', 'ATM 移仓(无净贷记)', 'ETF 买入持有'], top: 0 }},
+    grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
+    xAxis: {{ type: 'category', data: dates }},
+    yAxis: {{ type: 'value', scale: true }},
+    series: [
+      {{ name: '固定最优 20/80', type: 'line', data: {fixed_json}, showSymbol: false,
+        lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
+      {{ name: '动态最优 区间', type: 'line', data: {dyn_json}, showSymbol: false,
+        lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#16855a' }} }},
+      {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: {atm_json}, showSymbol: false,
+        lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
+      {{ name: 'ETF 买入持有', type: 'line', data: {buyhold_json}, showSymbol: false,
+        lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#999' }} }}
+    ]
+  }});
+  window.addEventListener('resize', function () {{ chart.resize(); }});
+}} catch (e) {{
+  document.getElementById('equityChart').innerHTML =
+    '<div style="padding:40px;text-align:center;color:#9ca3af;font-size:13px;">图表加载失败（需联网加载 ECharts）：' + e.message + '</div>';
+}}
 """
 
     # 明细表三个卖沽方案（与绩效表一致）
