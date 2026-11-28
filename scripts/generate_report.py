@@ -32,8 +32,8 @@ def _build_trade_rows(trades: list[dict]) -> str:
         pnl_class = "up" if pnl > 0 else "down" if pnl < 0 else ""
         net_class = "up" if net > 0 else "down" if net < 0 else ""
         spot = float(t.get("spot_at_roll") or t.get("spot_at_entry") or 0.0)
-        closed_code = str(t.get("closed_ts_code") or "—")
-        opened_code = str(t.get("opened_ts_code") or "—")
+        closed_name = str(t.get("closed_name") or t.get("closed_ts_code") or "—")
+        opened_name = str(t.get("opened_name") or t.get("opened_ts_code") or "—")
         closed_mat = str(t.get("closed_maturity") or "—")
         opened_mat = str(t.get("opened_maturity") or "—")
         rows.append(
@@ -41,8 +41,8 @@ def _build_trade_rows(trades: list[dict]) -> str:
             f"<td>{t['entry_date']}</td>"
             f"<td>{t['exit_date']}</td>"
             f"<td class='num'>{spot:.3f}</td>"
-            f"<td class='code'>{closed_code}<br><span class='sub'>{closed_mat}</span></td>"
-            f"<td class='code'>{opened_code}<br><span class='sub'>{opened_mat}</span></td>"
+            f"<td class='code'>{closed_name}<br><span class='sub'>到期 {closed_mat}</span></td>"
+            f"<td class='code'>{opened_name}<br><span class='sub'>到期 {opened_mat}</span></td>"
             f"<td class='num'>{float(t['entry_strike']):.2f}</td>"
             f"<td class='num'>{float(t['exit_strike']):.2f}</td>"
             f"<td class='num'>{int(t['contracts_count'])}</td>"
@@ -221,6 +221,8 @@ tr:hover td {{ background: #fafafa; }}
 <h2>方法边界 Limitations</h2>
 <div class="panel">
 <ul class="note">
+<li>首月：数据首个交易日（2022-09-19）按严格平值开仓；末月：数据末日（2026-09-24）强制平仓（FINAL CLOSE），因持仓合约到期日在数据范围之外，非策略移仓。</li>
+<li>移仓时平仓与开仓合约属不同到期月：平旧仓（Buy to Close）后，开下月新仓（Sell to Open）。明细表列名后附到期日以便核对。</li>
 <li>成交价用结算价代理（Settlement price proxy），无盘口买卖价（No bid-ask quotes）。</li>
 <li>权益曲线在持仓期间不反映期权浮动盈亏（Equity curve excludes mark-to-market between rolls）。</li>
 <li>滑点设为 0（Slippage = 0），需按券商实际费率调整。</li>

@@ -71,6 +71,8 @@ class TradeRecord:
     spot_at_roll: float = 0.0
     closed_ts_code: str = ""
     opened_ts_code: str = ""
+    closed_name: str = ""
+    opened_name: str = ""
     closed_maturity: str = ""
     opened_maturity: str = ""
 
@@ -266,6 +268,8 @@ class ShortPutStrategy:
                 spot_at_roll=spot,
                 closed_ts_code=pos.contract.ts_code,
                 opened_ts_code=new_contract.ts_code,
+                closed_name=pos.contract.name,
+                opened_name=new_contract.name,
                 closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
                 opened_maturity=new_contract.maturity_date.strftime("%Y-%m-%d"),
             )
@@ -317,6 +321,7 @@ class ShortPutStrategy:
                 roll_target="NO ROLL - position closed",
                 spot_at_entry=pos.spot_at_entry,
                 closed_ts_code=pos.contract.ts_code,
+                closed_name=pos.contract.name,
                 closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )
@@ -351,6 +356,7 @@ class ShortPutStrategy:
                 roll_target="FINAL CLOSE",
                 spot_at_entry=pos.spot_at_entry,
                 closed_ts_code=pos.contract.ts_code,
+                closed_name=pos.contract.name,
                 closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )

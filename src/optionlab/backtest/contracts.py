@@ -48,6 +48,7 @@ class Contract:
     open_interest: float
     is_standard: bool
     call_put: str = "P"
+    name: str = ""  # 合约名称，如"创业板ETF沽10月2300"
 
     @property
     def premium_per_contract(self) -> float:
@@ -96,6 +97,7 @@ def frame_to_contracts(frame: pd.DataFrame, name_column: str = "name") -> list[C
                 open_interest=float(row.oi),
                 is_standard=is_standard(str(name), float(row.opt_multiplier)),
                 call_put=str(row.call_put),
+                name=str(name),
             )
         )
     return sorted(result, key=lambda c: c.exercise_price)
@@ -215,9 +217,13 @@ def select_roll(
 ) -> tuple[Contract | None, int]:
     """净贷记滚仓（Net Credit Roll / Roll Up and Out）。
 
-    从平值开始逐档提高行权价（ATM → ITM），找第一个满足：
-    新仓权利金总额 >= 平旧仓成本 × (1 + buffer)
-    且张数受现金担保（Cash-Secured）预算约束的合约。
+    张数由现金担保（Cash-Secured）预算决定，与开仓一致：
+        N = floor(collateral_budget ÷ K × Multiplier)
+    净贷记只作校验条件：从平值起逐档提高行权价（Roll Up），
+    找第一个"满额张数下权利金 >= 平仓成本 × (1+buffer)"的合约。
+
+    这样上涨时平仓成本极低，满额张数自然满足净贷记，仓位不缩水；
+    下跌时通过提高行权价凑足权利金，仍保持净贷记。
 
     注意：净贷记是滚仓当日现金流，不代表旧仓亏损被修复。
 
@@ -252,15 +258,13 @@ def select_roll(
     required = close_cost * (1.0 + buffer)
     for idx in range(start, min(start + max_steps + 1, len(contracts))):
         contract = contracts[idx]
-        max_contracts = int(collateral_budget // contract.collateral_per_contract)
-        if max_contracts < 1:
+        # 张数由担保预算决定（与开仓一致），不由权利金反推
+        count = int(collateral_budget // contract.collateral_per_contract)
+        if count < 1:
             continue
-        # 满足净贷记所需的最小张数
-        needed = int(
-            -(-required // contract.premium_per_contract)  # ceil division
-        )
-        if 1 <= needed <= max_contracts:
-            return contract, needed
+        # 净贷记只作校验：满额张数下权利金是否覆盖平仓成本
+        if contract.premium_per_contract * count >= required:
+            return contract, count
     return None, 0
 
 
