@@ -1,0 +1,99 @@
+# 数据维护手册
+
+本工程的数据来自 Tushare Pro 官方 REST API。本文说明如何增量补全数据、新增标的、审计完整性。
+令牌只从环境变量 `TUSHARE_TOKEN` 读取，不写入任何文件、日志或提交信息。
+
+## 一、日常增量补全（最常见）
+
+行情每天更新后，把所有标的补到最新交易日：
+
+```bash
+python scripts/fetch_all_etf_options.py --end 20261127
+```
+
+脚本行为：
+
+1. 读 `config/etf_universe.yaml` 的标的清单。
+2. 按 `opt_code` 拉各标的合约表（全量，因 `opt_basic` 按交易所拉有行数上限会漏早期合约）。
+3. 期权日线按交易所拉，**从缓存末日增量**，缓存文件为 `data/_exchange_cache/{SSE|SZSE}_opt_daily.csv`；已覆盖的日期直接跳过，不重复请求。
+4. ETF 日线按标的从现有末日增量。
+5. 合并去重并做重叠校对，输出每个标的的行数与差异。
+
+补完后审计：
+
+```bash
+python scripts/audit_data.py --symbols 510050 510300 510500 588000 588080 159901 159915 159919 159922
+```
+
+审计输出 `data/data_audit.json`，重点看 `duplicate_option_keys`（应为 0）、`unknown_contract_rows`（应为 0）、`missing_active_contract_day_rows`（历史原因的例外见 `data/README.md`）。
+
+## 二、只补部分标的
+
+```bash
+python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
+```
+
+## 三、新增标的
+
+第一步：在 `config/etf_universe.yaml` 的 `universe` 列表追加一项，例如：
+
+```yaml
+- symbol: "510310"
+  etf_code: "510310.SH"
+  exchange: "SSE"
+  opt_code: "OP510310.SH"
+  opt_start: "20200615"   # 该标的期权实际挂牌日
+  etf_start: "20200615"   # ETF 日线起始日；如需更早可填 ETF 上市日
+```
+
+`symbol` 六位代码、`exchange` 为 `SSE`/`SZSE`、`opt_code` 为 `OP` 开头。字段含义见配置文件注释。
+
+第二步：首次建库用 `--full`（强制从 `etf_start` 全量拉 ETF 日线）：
+
+```bash
+python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510310 --full
+```
+
+第三步：把新标的加入 `config/default.yaml` 的 `underlyings`（这样不带 `--symbols` 的审计会包含它），并重跑审计。
+
+注意：如果新标的的交易所缓存起点晚于它的 `opt_start`，脚本会报错提示删除对应缓存文件后重跑——这是为了确保早期数据不被遗漏。
+
+## 四、强制全量重建
+
+当怀疑历史数据有问题、需要从头拉取时：
+
+```bash
+# 1. 删除交易所缓存（强制重拉全量期权日线）
+rm data/_exchange_cache/SSE_opt_daily.csv   # 或 SZSE
+# 2. 带 --full 重跑
+python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 --full
+```
+
+重建会覆盖对应标的的三张表；操作前建议先备份 `data/{symbol}/` 目录。
+
+## 五、脚本定位
+
+| 脚本 | 用途 | 状态 |
+| --- | --- | --- |
+| `scripts/fetch_all_etf_options.py` | 唯一主入口：配置化、增量缓存、支持新增标的 | 维护中 |
+| `scripts/audit_data.py` | 完整性审计，支持 `--symbols` 覆盖标的 | 维护中 |
+| `scripts/fetch_incremental.py` | 旧版增量补数（重叠校对） | 兼容保留，优先用主入口 |
+| `scripts/fetch_data.py` | 旧版单标的全量重建 | 兼容保留，优先用主入口 |
+
+## 六、已知接口陷阱
+
+1. **`opt_daily` 不支持 `opt_code` 参数**：传了会被静默忽略，返回全市场数据。正确做法是 `exchange` + 日期分段，再按合约白名单过滤。
+2. **`opt_basic` 按 `exchange` 拉有行数上限**（约 12000 行），会漏掉早期合约。必须按 `opt_code` 逐个标的拉。
+3. **单次行数上限**：`opt_daily` 15000 行、`fund_daily` 5000 行，所以按日期分段。
+4. **积分不按量扣减**：Tushare 积分是权限门槛（一年有效、不消耗），限制的是单次行数和调用频次，不是总量。详见 Tushare 官方文档。
+5. **深度虚值合约无行情**：Tushare 不返回无成交的交易日，审计的"合约挂牌期内每日应有记录"口径会把这些计为缺失，属预期内例外（见 `data/README.md`）。
+
+## 七、备份
+
+原始数据文件（CSV）不入库。重大补数或重建前，手动备份：
+
+```bash
+cp -r data/510300 /path/to/backup/
+```
+
+令牌绝不写入备份或任何文件。

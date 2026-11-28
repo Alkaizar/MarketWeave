@@ -134,3 +134,5 @@ python scripts/fetch_all_etf_options.py --end 20261127
 - `scripts/fetch_data.py`：单标的全量重建（会覆盖原文件）。
 
 审计用 `python scripts/audit_data.py --symbols ...`；不带 `--symbols` 时只审计配置中的标的。令牌只从 `TUSHARE_TOKEN` 环境变量读取，不写入任何文件。
+
+完整的增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。

@@ -54,9 +54,11 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 字段含义、日期格式差异（`etf_daily.csv` 用 `YYYY-MM-DD`，`option_daily.csv` 用 `YYYYMMDD`）、BOM 与合约乘数等见 `docs/data_dictionary.md` 与 `data/README.md`。完整性审计口径见 `data/data_audit.json`。
 
+增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
+
 ## 可复现约定
 
-- 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_data.py` 重建。
+- 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。
 - 每条研究发现写入 `research/findings/`，并在 `research/registry.csv` 登记：数据 SHA256、截止日期、代码 commit、配置摘要、生成命令。
 - 论文素材统一导出到 `outputs/paper_ready/`，图像为 PDF/SVG 矢量格式，表格为 LaTeX。
 - 提交信息用 Conventional Commits 中文正文；main 稳定，功能开发走 feature 分支；令牌仅用于 git 认证，不出现在输出、日志或提交信息中。
