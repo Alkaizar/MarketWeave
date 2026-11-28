@@ -24,7 +24,7 @@ primary: dyn_pyramid_20_04
 
 # 报告展示的参数组（精简，其余参数组仍保留在注册表供回溯）
 report_variants:
-  - dyn_pyramid_20_04     # 主方案：动态保证金率金字塔式
+  - dyn_pyramid_20_04     # 主方案：动态保证金率（衰减0.4）
   - dyn_pyramid_20_05     # 族内对照：衰减率
   - count_pyramid_50      # 跨族对照：倒金字塔分档
   - count_linear_30       # 跨族对照：等差分档
@@ -36,7 +36,7 @@ families:
     description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
     variants:
       - key: dyn_pyramid_20_04
-        label: 动态保证金率 20%→0%（金字塔式）
+        label: 动态保证金率 20%→0%（衰减0.4）
         role: primary
         note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
         params:
@@ -68,7 +68,7 @@ families:
             - {upper: 4.0, ratio: 0.013}
             - {upper: 999.0, ratio: 0.00}
       - key: dyn_pyramid_12_05
-        label: 动态保证金率 12%→0%（金字塔式）
+        label: 动态保证金率 12%→0%（衰减0.4）
         role: sensitivity
         note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
         params:

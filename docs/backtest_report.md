@@ -35,7 +35,7 @@ outputs/backtest/report.html
 
 ```yaml
 - key: dyn_pyramid_18_04
-  label: 动态保证金率 18%→0%（金字塔式）
+  label: 动态保证金率 18%→0%（衰减0.4）
   role: sensitivity
   note: 底档18%，验证比例敏感性
   params:
