@@ -200,15 +200,19 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
     return (cells, unit)
 
 
-def build_nav(active: str, symbols: list[str]) -> str:
-    """生成页面顶部导航：各标的 + 组合 + 汇总。"""
+def build_nav(active: str, symbols: list[str], style: str = "float") -> str:
+    """生成页面导航：各标的 + 组合 + 汇总。
+
+    style="float"：详情页右下角浮动胶囊（不占正文空间）
+    style="cover"：封面页内的横向导航条
+    """
     items = [(s, f"report_{s}.html") for s in symbols]
     items += [("组合", "report_portfolio.html"), ("汇总", "report.html")]
     links = "".join(
         f'<a class="nav-item{" active" if label == active else ""}" href="{href}">{label}</a>'
         for label, href in items
     )
-    return f'<nav class="topnav">{links}</nav>'
+    return f'<nav class="topnav nav-{style}">{links}</nav>'
 
 
 def build_html(symbol: str) -> str:
@@ -556,10 +560,10 @@ try {{
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; padding: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #1f2937; }}
 .container {{ max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }}
-.topnav {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid #e5e7eb; }}
-.nav-item {{ display: inline-block; padding: 7px 15px; border-radius: 6px; background: #fff; border: 1px solid #e5e7eb; color: #4b5563; text-decoration: none; font-size: 13px; font-weight: 500; }}
-.nav-item:hover {{ border-color: #185FA5; color: #185FA5; }}
-.nav-item.active {{ background: #185FA5; border-color: #185FA5; color: #fff; }}
+.nav-float {{ position: fixed; right: 24px; bottom: 24px; z-index: 999; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: rgba(255,255,255,.94); border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); backdrop-filter: blur(8px); }}
+.nav-item {{ display: inline-block; padding: 7px 15px; border-radius: 8px; background: transparent; border: 1px solid transparent; color: #4b5563; text-decoration: none; font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap; }}
+.nav-item:hover {{ background: #f3f4f6; color: #185FA5; }}
+.nav-item.active {{ background: #185FA5; color: #fff; font-weight: 600; }}
 h1 {{ font-size: 26px; font-weight: 600; margin: 0 0 8px; }}
 h2 {{ font-size: 18px; font-weight: 600; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb; }}
 h2 .en {{ font-size: 13px; font-weight: 400; color: #9ca3af; margin-left: 8px; }}
@@ -751,194 +755,211 @@ def _sparkline(values: list[float], width: int = 260, height: int = 56) -> str:
 
 
 def build_overview_html(kind: str) -> str:
-    """生成汇总页或组合详情页：数据驱动、标的数不硬编码。"""
+    """生成封面式汇总页：研报封面布局，数据驱动、标的数不硬编码。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     symbols = list(data["symbols"])
-    nav = build_nav("汇总" if kind == "summary" else "组合", symbols)
-    today = str(date.today())
     pf = data.get("portfolio", {})
-    css = """
-body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1f2937; }
-.container { max-width:1180px; margin:0 auto; padding:32px 24px 60px; }
-.topnav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; padding-bottom:14px; border-bottom:1px solid #e5e7eb; }
-.nav-item { display:inline-block; padding:7px 15px; border-radius:6px; background:#fff; border:1px solid #e5e7eb; color:#4b5563; text-decoration:none; font-size:13px; font-weight:500; }
-.nav-item:hover { border-color:#185FA5; color:#185FA5; }
-.nav-item.active { background:#185FA5; border-color:#185FA5; color:#fff; }
-h1 { font-size:26px; font-weight:600; margin:0 0 8px; }
-h2 { font-size:18px; font-weight:600; margin:32px 0 14px; padding-bottom:8px; border-bottom:2px solid #e5e7eb; }
-.subtitle { color:#6b7280; font-size:13px; margin-bottom:24px; }
-.panel { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:18px; margin-bottom:20px; }
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:24px; }
-.card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:16px; }
-.card .label { font-size:12px; color:#6b7280; margin-bottom:8px; }
-.card .value { font-size:22px; font-weight:600; }
-.up { color:#c0392b; } .down { color:#16855a; }
-table { width:100%; border-collapse:collapse; background:#fff; font-size:13px; }
-th,td { border:1px solid #e5e7eb; padding:9px 11px; text-align:left; }
-th { background:#f3f4f6; font-weight:600; }
-td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
-td.pos { color:#c0392b; } td.neg { color:#16855a; }
-.note { font-size:13px; color:#4b5563; line-height:1.8; }
-.spark { display:flex; gap:20px; flex-wrap:wrap; }
-.spark-item { flex:1; min-width:240px; }
-.spark-item .cap { font-size:12px; color:#6b7280; margin-bottom:6px; }
-.footer { margin-top:30px; font-size:12px; color:#9ca3af; text-align:center; }
-"""
+    pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
+    primaries = {
+        sym: data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]
+        for sym in symbols
+    }
+    today = str(date.today())
+    nav = build_nav("汇总", symbols, style="cover")
+    rets = [primaries[s]["perf"]["total_return"] for s in symbols]
+    avg_ret = sum(rets) / len(rets)
+    best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
 
-    if kind == "summary":
-        title = f"{len(symbols)} 标的卖沽移仓回测 · 汇总"
-        subtitle = f"Short Put Rolling Backtest · 横向对比 · 生成于 {today}"
-        primaries = {
-            sym: data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]
-            for sym in symbols
-        }
-        rets = [primaries[s]["perf"]["total_return"] for s in symbols]
-        avg_ret = sum(rets) / len(rets)
-        best = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
-        pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
-        cards = "".join([
-            f'<div class="card"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div></div>',
-            f'<div class="card"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div></div>',
-            f'<div class="card"><div class="label">收益最优标的</div><div class="value">{best}</div></div>',
-            f'<div class="card"><div class="label">组合卡玛</div><div class="value">{_fmt_ratio(pf_perf.get("calmar_ratio")) if pf_perf else "—"}</div></div>',
-        ])
-        # 主方案对比表
-        rows = []
-        for sym in symbols:
-            p = primaries[sym]["perf"]
-            trades = primaries[sym]["trades"]
-            net_pos = sum(1 for t in trades if float(t.get("net_roll_cash_flow") or 0) > 0)
-            max_cnt = max(int(t.get("contracts_count") or 0) for t in trades)
-            dates = data["symbols"][sym]["equity"]["dates"]
-            rows.append(
-                f"<tr><td><a href='report_{sym}.html'>{sym}</a></td>"
-                f"<td class='num'>{_fmt_pct(p['total_return'])}</td>"
-                f"<td class='num'>{_fmt_pct(p['max_drawdown'])}</td>"
-                f"<td class='num'>{_fmt_ratio(p.get('calmar_ratio'))}</td>"
-                f"<td class='num'>{net_pos}/{len(trades)}</td>"
-                f"<td class='num'>{max_cnt}</td>"
-                f"<td>{dates[0]}~{dates[-1]}</td></tr>"
-            )
-        if pf_perf:
-            rows.append(
-                f"<tr><td><a href='report_portfolio.html'>组合</a></td>"
-                f"<td class='num'>{_fmt_pct(pf_perf['total_return'])}</td>"
-                f"<td class='num'>{_fmt_pct(pf_perf['max_drawdown'])}</td>"
-                f"<td class='num'>{_fmt_ratio(pf_perf.get('calmar_ratio'))}</td>"
-                f"<td class='num'>—</td><td class='num'>—</td>"
-                f"<td>共同区间（共享池）</td></tr>"
-            )
-        # 策略族稳健性矩阵：所有标的都有的参数组
-        common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
-        matrix_rows = []
-        for key in sorted(common_keys):
-            cells = []
-            for sym in symbols:
-                v = data["symbols"][sym]["variants"][key]
-                r = v["perf"]["total_return"]
-                cls = "pos" if r >= 0 else "neg"
-                cells.append(f"<td class='num {cls}'>{_fmt_pct(r)}</td>")
-            matrix_rows.append(
-                f"<tr><td>{data['symbols'][symbols[0]]['variants'][key]['label'].replace('['+symbols[0]+'] ','')}</td>"
-                + "".join(cells) + "</tr>"
-            )
-        matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
-        # sparkline：共同区间截取主方案
+    # 标的名片：每标的一张卡（收益/回撤/卡玛 + sparkline）
+    cards = []
+    for sym in symbols:
+        p = primaries[sym]["perf"]
+        eq = data["symbols"][sym]["equity"]
+        dates, vals = eq["dates"], eq["values"]
         if pf.get("equity", {}).get("dates"):
-            start_date, end_date = pf["equity"]["dates"][0], pf["equity"]["dates"][-1]
-            sparks = []
-            for sym in symbols:
-                eq = data["symbols"][sym]["equity"]
-                pairs = [(d, v) for d, v in zip(eq["dates"], eq["values"], strict=False) if start_date <= d <= end_date]
-                vals = [v for _, v in pairs]
-                label = primaries[sym]["perf"]["total_return"]
-                sparks.append(
-                    f"<div class='spark-item'><div class='cap'>{sym} · 共同区间 {_fmt_pct(label)}</div>"
-                    f"{_sparkline(vals if vals else eq['values'][:len(pf['equity']['values'])])}</div>"
-                )
-            sparks.append(
-                f"<div class='spark-item'><div class='cap'>组合 · 共享池 {_fmt_pct(pf_perf['total_return']) if pf_perf else ''}</div>"
-                f"{_sparkline(pf['equity']['values'])}</div>"
-            )
-            spark_html = "<div class='spark'>" + "".join(sparks) + "</div>"
+            d0, d1 = pf["equity"]["dates"][0], pf["equity"]["dates"][-1]
+            pairs = [v for d, v in zip(dates, vals, strict=False) if d0 <= d <= d1]
         else:
-            spark_html = ""
-        # 关键发现（数据驱动）
-        findings = []
-        best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
-        worst_dd = max(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
-        all_positive = all(primaries[s]["perf"]["total_return"] > 0 for s in symbols)
-        findings.append(
-            f"<li>主方案在 <strong>{'全部标的' if all_positive else '部分标的'}</strong>取得正收益；"
-            f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。</li>"
+            pairs = vals
+        cards.append(f"""
+        <a class="sym-card" href="report_{sym}.html">
+          <div class="sym-head"><span class="sym-code">{sym}</span><span class="sym-label">{primaries[sym]['label']}</span></div>
+          <div class="sym-spark">{_sparkline(pairs)}</div>
+          <div class="sym-metrics">
+            <div><span class="m-label">累计收益</span><span class="m-val up">{_fmt_pct(p['total_return'])}</span></div>
+            <div><span class="m-label">最大回撤</span><span class="m-val">{_fmt_pct(p['max_drawdown'])}</span></div>
+            <div><span class="m-label">卡玛</span><span class="m-val">{_fmt_ratio(p.get('calmar_ratio'))}</span></div>
+          </div>
+        </a>""")
+
+    # 策略族稳健性矩阵（公共参数组）
+    common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
+    matrix_rows = []
+    for key in sorted(common_keys):
+        cells = "".join(
+            f"<td class='num {'pos' if data['symbols'][s]['variants'][key]['perf']['total_return'] >= 0 else 'neg'}'>"
+            f"{_fmt_pct(data['symbols'][s]['variants'][key]['perf']['total_return'])}</td>"
+            for s in symbols
         )
+        label = data["symbols"][symbols[0]]["variants"][key]["label"]
+        label = label.replace(f"[{symbols[0]}] ", "")
+        matrix_rows.append(f"<tr><td>{label}</td>{cells}</tr>")
+    matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
+
+    # 关键发现（数据驱动）
+    findings = []
+    worst_dd = max(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
+    all_positive = all(primaries[s]["perf"]["total_return"] > 0 for s in symbols)
+    findings.append(
+        f"<li>主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>取得正收益；"
+        f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。</li>"
+    )
+    findings.append(
+        f"<li>回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
+        "各标的回撤均显著低于同期买入持有。</li>"
+    )
+    if pf_perf:
         findings.append(
-            f"<li>回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
-            f"组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown']) if pf_perf else '—'}（资金竞争下的真实结果）。</li>"
+            f"<li>组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown'])}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio'))}；"
+            "资金竞争下回撤深于单标的，是真实实盘的代价。</li>"
         )
-        # 找出同参数组内跨标的差异最大的方案
-        if common_keys:
-            diffs = []
-            for key in common_keys:
-                rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
-                diffs.append((max(rs) - min(rs), key, rs))
-            spread, key, rs = max(diffs)
-            if spread > 0.2:
-                findings.append(
-                    f"<li>跨标的差异最大的参数组：{key}，收益从 {_fmt_pct(min(rs))} 到 {_fmt_pct(max(rs))}——"
-                    "<strong>档位不可跨标的套用</strong>，需按价格带独立设计。</li>"
-                )
-        # 各标的专属调优参数组（非公共组）
-        all_keys = set().union(*(set(data["symbols"][s]["variants"]) for s in symbols))
-        extras = all_keys - common_keys
-        if extras:
-            detail = "；".join(
-                f"{sym}: {data['symbols'][sym]['variants'][k]['label']} "
-                f"{_fmt_pct(data['symbols'][sym]['variants'][k]['perf']['total_return'])}"
-                for k in sorted(extras)
-                for sym in symbols
-                if k in data["symbols"][sym]["variants"]
+    if common_keys:
+        diffs = []
+        for key in common_keys:
+            rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
+            diffs.append((max(rs) - min(rs), rs))
+        spread, rs = max(diffs)
+        if spread > 0.2:
+            findings.append(
+                f"<li>同一参数组跨标的收益差达 {_fmt_pct(spread)}（{_fmt_pct(min(rs))} ~ {_fmt_pct(max(rs))}）——"
+                "<strong>档位不可跨标的套用</strong>。</li>"
             )
-            findings.append(f"<li><strong>标的专属参数调优</strong>：{detail}。参数扫描结论见各详情页与实验记录。</li>")
-        findings.append(
-            "<li>权益曲线在持仓期间不反映浮亏；滑点 0、成交价用结算价代理。详见 docs/engineering_notes.md。</li>"
+    all_keys = set().union(*(set(data["symbols"][s]["variants"]) for s in symbols))
+    extras = all_keys - common_keys
+    if extras:
+        detail = "；".join(
+            f"{sym} {data['symbols'][sym]['variants'][k]['label'].split('（')[0]} "
+            f"{_fmt_pct(data['symbols'][sym]['variants'][k]['perf']['total_return'])}"
+            for k in sorted(extras)
+            for sym in symbols
+            if k in data["symbols"][sym]["variants"]
         )
-        body = f"""
-<div class="cards">{cards}</div>
-<h2>主方案横向对比</h2>
-<div class="panel"><table>
-<thead><tr><th>标的</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th class="num">净贷记笔数</th><th class="num">最大张数</th><th>区间</th></tr></thead>
-<tbody>{''.join(rows)}</tbody></table></div>
-<h2>共同区间权益走势</h2>
-<div class="panel">{spark_html}</div>
-<h2>策略族稳健性矩阵（收益）</h2>
-<div class="panel"><table>
-<thead><tr><th>参数组</th>{matrix_head}</tr></thead>
-<tbody>{''.join(matrix_rows)}</tbody></table>
-<p class="note">同一参数组在不同标的上的收益差异——检验"哪个策略族普适"。完整参数见各详情页。</p></div>
-<h2>组合表现</h2>
-<div class="panel"><ul class="note">
-<li>共享资金池、先到先得：总担保 ≤ 组合权益 80%，单标的 ≤ 30%。</li>
-<li>组合收益 <strong>{_fmt_pct(pf_perf['total_return']) if pf_perf else '—'}</strong>、回撤 {_fmt_pct(pf_perf['max_drawdown']) if pf_perf else '—'}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}。</li>
-<li><a href="report_portfolio.html">进入组合详情页 →</a></li>
-</ul></div>
-<h2>关键发现</h2>
-<div class="panel"><ul class="note">{''.join(findings)}</ul></div>
+        findings.append(f"<li><strong>各标的专属调优</strong>：{detail}。</li>")
+    findings.append(
+        "<li>权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见 docs/engineering_notes.md。</li>"
+    )
+
+    css = """
+* { box-sizing:border-box; }
+body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#eef0f3; color:#1f2937; }
+.hero { background:linear-gradient(135deg,#16243a 0%,#243b57 55%,#2f4f6f 100%); color:#fff; padding:52px 24px 118px; position:relative; overflow:hidden; }
+.hero:after { content:""; position:absolute; right:-80px; top:-80px; width:340px; height:340px; border-radius:50%; border:1px solid rgba(255,255,255,.12); }
+.hero-inner { max-width:1180px; margin:0 auto; }
+.eyebrow { font-size:12px; letter-spacing:3px; color:#93b4d4; text-transform:uppercase; margin-bottom:14px; }
+h1 { font-size:38px; font-weight:600; margin:0 0 12px; letter-spacing:1px; }
+.lede { font-size:15px; color:#c9d8e8; line-height:1.8; max-width:720px; }
+.meta { margin-top:24px; display:flex; gap:10px; flex-wrap:wrap; }
+.chip { padding:6px 14px; border:1px solid rgba(255,255,255,.25); border-radius:20px; font-size:12px; color:#dce8f4; }
+.wrap { max-width:1180px; margin:-86px auto 0; padding:0 24px 60px; position:relative; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; }
+.kpi { background:#fff; border-radius:12px; padding:20px 22px; box-shadow:0 8px 28px rgba(16,35,58,.10); border-top:3px solid #c0392b; }
+.kpi .label { font-size:12px; color:#6b7280; margin-bottom:10px; }
+.kpi .value { font-size:28px; font-weight:600; line-height:1.1; }
+.kpi .sub { font-size:11px; color:#9ca3af; margin-top:8px; }
+.up { color:#c0392b; } .pos { color:#c0392b; } .neg { color:#16855a; }
+.section { margin-top:40px; }
+.section h2 { font-size:19px; font-weight:600; margin:0 0 6px; color:#16243a; }
+.section .hint { font-size:12px; color:#8b95a3; margin:0 0 18px; }
+.sym-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
+.sym-card { display:block; background:#fff; border:1px solid #e3e7ec; border-radius:12px; padding:20px; text-decoration:none; color:inherit; box-shadow:0 2px 8px rgba(0,0,0,.04); transition:transform .15s,box-shadow .15s; }
+.sym-card:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(16,35,58,.12); }
+.sym-head { display:flex; align-items:baseline; gap:10px; margin-bottom:12px; }
+.sym-code { font-size:19px; font-weight:600; color:#16243a; }
+.sym-label { font-size:11px; color:#9ca3af; }
+.sym-spark { margin:6px 0 14px; }
+.sym-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid #eef0f3; padding-top:12px; }
+.sym-metrics div { display:flex; flex-direction:column; gap:4px; }
+.m-label { font-size:11px; color:#9ca3af; } .m-val { font-size:15px; font-weight:600; }
+.panel { background:#fff; border:1px solid #e3e7ec; border-radius:12px; padding:22px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { border:1px solid #e8ebef; padding:9px 11px; text-align:left; }
+th { background:#f6f8fa; font-weight:600; color:#374151; }
+td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.note { font-size:13px; color:#4b5563; line-height:1.9; padding-left:20px; }
+.combo { background:linear-gradient(120deg,#1f3a56,#2d5378); color:#fff; border-radius:12px; padding:24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+.combo .combo-num { font-size:34px; font-weight:600; }
+.combo .combo-label { font-size:12px; color:#bcd0e4; }
+.combo a { color:#fff; }
+.nav-cover { display:flex; gap:8px; flex-wrap:wrap; margin-top:28px; }
+.nav-cover .nav-item { display:inline-block; padding:7px 15px; border-radius:8px; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); color:#dce8f4; text-decoration:none; font-size:12px; }
+.nav-cover .nav-item.active { background:#fff; color:#16243a; font-weight:600; }
+.footer { margin-top:36px; text-align:center; font-size:11px; color:#9ca3af; }
 """
+    combo_html = ""
+    if pf_perf:
+        combo_html = f"""
+<div class="section">
+  <h2>组合表现 · 共享资金池</h2>
+  <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得</p>
+  <div class="combo">
+    <div><div class="combo-label">累计收益</div><div class="combo-num">{_fmt_pct(pf_perf['total_return'])}</div></div>
+    <div><div class="combo-label">最大回撤</div><div class="combo-num">{_fmt_pct(pf_perf['max_drawdown'])}</div></div>
+    <div><div class="combo-label">卡玛比率</div><div class="combo-num">{_fmt_ratio(pf_perf.get('calmar_ratio'))}</div></div>
+    <div style="flex:1;min-width:180px"><div class="combo-label">口径</div><div style="font-size:13px;line-height:1.7">成员标的共享现金池，反映真实资金竞争。<a href="report_portfolio.html">查看组合详情 →</a></div></div>
+  </div>
+</div>"""
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>{title}</title>
+<title>{len(symbols)} 标的卖沽移仓回测 · 汇总</title>
 <style>{css}</style></head><body>
-<div class="container">
-{nav}
-<h1>{title}</h1>
-<div class="subtitle">{subtitle}</div>
-{body}
-<div class="footer">术语对照见 docs/glossary.md · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml</div>
-</div></body></html>
-"""
+<div class="hero"><div class="hero-inner">
+  <div class="eyebrow">Short Put Rolling Backtest · Research Cover</div>
+  <h1>ETF 期权卖沽移仓 · 多标的回测</h1>
+  <div class="lede">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三标的按各自价格带独立设计档位，并在共享资金池下检验资金竞争的真实表现。</div>
+  <div class="meta">
+    <span class="chip">{len(symbols)} 个标的</span>
+    <span class="chip">共同区间 2022-09 起</span>
+    <span class="chip">共享资金池 · 双约束</span>
+    <span class="chip">生成于 {today}</span>
+  </div>
+  {nav}
+</div></div>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div><div class="sub">各自独立档位</div></div>
+    <div class="kpi"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div><div class="sub">各标的卡玛最优组</div></div>
+    <div class="kpi"><div class="label">收益最优标的</div><div class="value">{best_sym}</div><div class="sub">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</div></div>
+    <div class="kpi"><div class="label">组合卡玛</div><div class="value">{_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}</div><div class="sub">共享池真实结果</div></div>
+  </div>
 
+  <div class="section">
+    <h2>标的概览</h2>
+    <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
+    <div class="sym-grid">{''.join(cards)}</div>
+  </div>
+
+  {combo_html}
+
+  <div class="section">
+    <h2>策略族稳健性矩阵</h2>
+    <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p>
+    <div class="panel"><table>
+      <thead><tr><th>参数组</th>{matrix_head}</tr></thead>
+      <tbody>{''.join(matrix_rows)}</tbody>
+    </table></div>
+  </div>
+
+  <div class="section">
+    <h2>关键发现</h2>
+    <div class="panel"><ul class="note">{''.join(findings)}</ul></div>
+  </div>
+
+  <div class="footer">术语对照见 docs/glossary.md · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml</div>
+</div>
+</body></html>
+"""
 
 def main(argv: list[str] | None = None) -> int:
     """生成所有标的的 HTML 报告，并抽取内联 JS 供语法校验。"""

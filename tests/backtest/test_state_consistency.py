@@ -112,7 +112,10 @@ def test_close_final_position_uses_cached_settle_when_row_missing() -> None:
     pos = _position()
     strategy.position = pos
     strategy.cash = 800000.0
-    strategy._last_settle = {"TEST.SZ": 0.05}  # 最近结算价 0.05/份
+    # 历史结算价：0.05/份（截至当日），验证只取过去数据
+    strategy._settle_history = {
+        "TEST.SZ": pd.Series([0.05], index=[pd.Timestamp("2026-12-29")])
+    }
 
     # _available 返回空帧（当日无有效行情）
     strategy._available = lambda date: pd.DataFrame(  # type: ignore[method-assign]
@@ -124,6 +127,19 @@ def test_close_final_position_uses_cached_settle_when_row_missing() -> None:
     assert strategy.position is None
     assert strategy.cash == pytest.approx(800000.0 + 200000.0 - 500.0 - 2.0)
     assert strategy.trades[0].close_cost == pytest.approx(500.0)
+
+
+def test_settle_fallback_never_uses_future_price() -> None:
+    """兜底价不得使用当日之后的价格（前视偏差）。"""
+    strategy = ShortPutStrategy(_config())
+    strategy._settle_history = {
+        "TEST.SZ": pd.Series(
+            [0.03, 0.99],
+            index=[pd.Timestamp("2026-01-01"), pd.Timestamp("2027-01-01")],
+        )
+    }
+    price = strategy._settle_fallback("TEST.SZ", pd.Timestamp("2026-06-01"))
+    assert price == pytest.approx(0.03)  # 不是 0.99（未来价）
 
 
 def test_realized_pnl_equals_sum_of_trade_pnl() -> None:

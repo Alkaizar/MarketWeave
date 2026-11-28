@@ -104,7 +104,7 @@ class ShortPutStrategy:
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
         self._etf: pd.DataFrame | None = None
-        self._last_settle: dict[str, float] = {}  # 合约 → 最近结算价（平仓兜底用）
+        self._settle_history: dict[str, pd.Series] = {}  # 合约 → 日期结算价序列（平仓兜底用）
         # 由引擎注入：{移仓日: 对应到期日}；用于排除移仓日已过的合约
         self.roll_dates: dict = {}
 
@@ -151,13 +151,16 @@ class ShortPutStrategy:
         self._daily = daily
         self._contracts = contracts
         self._etf = etf
-        # 按日期排序后逐合约记录最后一条有效结算价，供流动性过滤后的平仓兜底
+        # 按日期存每合约结算价序列，兜底时只取"当日及之前"的最近价，避免前视偏差
         if not daily.empty and {"ts_code", "trade_date", "settle"}.issubset(daily.columns):
             ordered = daily.sort_values("trade_date")
             for ts_code, group in ordered.groupby("ts_code"):
-                valid = group["settle"].dropna()
+                valid = group.dropna(subset=["settle"])
                 if not valid.empty:
-                    self._last_settle[ts_code] = float(valid.iloc[-1])
+                    self._settle_history[ts_code] = pd.Series(
+                        valid["settle"].to_numpy(),
+                        index=pd.to_datetime(valid["trade_date"]),
+                    )
 
     def _floor_ratio(self, spot: float) -> float:
         """当前下限比例：动态开启时按标的价格算，否则用静态配置。"""
@@ -185,8 +188,13 @@ class ShortPutStrategy:
         return min(fixed, cap)
 
     def _settle_fallback(self, ts_code: str, trade_date: pd.Timestamp) -> float | None:
-        """合约当日无有效结算价时，取最近已知结算价兜底并记 warning。"""
-        price = self._last_settle.get(ts_code)
+        """合约当日无有效结算价时，取"当日及之前"的最近结算价兜底。
+
+        只使用过去的数据，避免用到未来价格（前视偏差）。
+        """
+        series = self._settle_history.get(ts_code)
+        past = series.loc[series.index <= trade_date] if series is not None else None
+        price = float(past.iloc[-1]) if past is not None and not past.empty else None
         if price is None:
             print(
                 f"[WARN] {trade_date.date()} {ts_code} 无当日行情且无历史结算价，"

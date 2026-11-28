@@ -53,6 +53,9 @@ def run_portfolio_backtest(
     """
     if not configs:
         raise ValueError("组合回测至少需要 1 个标的")
+    capitals = {c.backtest.capital for c in configs}
+    if len(capitals) != 1:
+        raise ValueError(f"组合内各标的初始资金必须一致，实际: {capitals}")
     project_config = load_config()
     pool = CashPool(cash=configs[0].backtest.capital)
     strategies: dict[str, ShortPutStrategy] = {}
@@ -92,6 +95,19 @@ def run_portfolio_backtest(
         strategy._cash_pool = pool
         strategy.roll_dates = _roll_dates(etf, contracts, c.strategy.roll_days_before_expiry)
         strategies[symbol] = strategy
+
+        # 波动率开关（与单标的引擎口径一致）：RV 分位低于阈值时不开仓
+        rv_percentile: dict[pd.Timestamp, float] = {}
+        vol_filter = c.strategy.vol_filter
+        if vol_filter.enabled:
+            closes = etf.set_index("date")["close"].sort_index()
+            ret = closes.pct_change()
+            rv = ret.rolling(vol_filter.window).std() * (252 ** 0.5)
+            for d, val in rv.items():
+                hist = rv.loc[:d].dropna()
+                if len(hist) >= 60 and pd.notna(val):
+                    rv_percentile[pd.Timestamp(d)] = float((hist <= val).mean())
+
         contexts[symbol] = {
             "cfg": c,
             "etf": etf,
@@ -99,6 +115,7 @@ def run_portfolio_backtest(
             "contracts": contracts,
             "roll_map": strategy.roll_dates,
             "dates": sorted(etf["date"].dropna().unique()),
+            "rv_percentile": rv_percentile,
         }
 
     # 共同交易日：所有标的都有 ETF 行情的日期（并集内交集，缺行情的当天跳过）
@@ -116,57 +133,71 @@ def run_portfolio_backtest(
 
     for date in all_dates:
         current = pd.Timestamp(date)
-        # 该日有行情的标的
         active = [sym for sym in strategies if current in set(contexts[sym]["dates"])]
         if not active:
             continue
 
-        # 先处理已有持仓（到期强平 / 移仓），再考虑开仓
-        for sym in active:
+        # 阶段一：到期强平（不需要当日 spot——有持仓的标的都必须处理，防止过期）
+        held = [sym for sym in strategies if strategies[sym].position is not None]
+        for sym in held:
             st = strategies[sym]
             ctx = contexts[sym]
-            cfg = ctx["cfg"]
-            etf, daily, contracts = ctx["etf"], ctx["daily"], ctx["contracts"]
-            roll_map = ctx["roll_map"]
-            spot = _spot_on(etf, current)
-            if spot is None:
+            cfg, daily, contracts = ctx["cfg"], ctx["daily"], ctx["contracts"]
+            if current < st.position.contract.maturity_date:
                 continue
-
-            # 到期强平
-            if st.position is not None and current >= st.position.contract.maturity_date:
-                frame_exp = available_contracts(
-                    daily, contracts, current, "P",
-                    cfg.filters.min_settle, cfg.filters.min_volume,
-                    cfg.filters.min_open_interest, etf=etf,
-                )
-                row = frame_exp[frame_exp["ts_code"].eq(st.position.contract.ts_code)]
-                pos = st.position
-                if not row.empty:
-                    settle = float(row["settle"].iloc[0])
-                else:
-                    settle = st._settle_fallback(pos.contract.ts_code, current)
-                if settle is not None:
-                    close_cost = settle * pos.contract.multiplier * pos.contracts_count
-                    tx = calculate_cost(close_cost, pos.contracts_count, cfg.costs)
-                    st.cash += pos.collateral - close_cost - tx.total
-                    st._finalize_no_roll(pos, current, close_cost, tx)
-
-            # 移仓
-            should_roll = (
-                st.position is not None
-                and current in roll_map
-                and roll_map[current] == st.position.contract.maturity_date
+            frame_exp = available_contracts(
+                daily, contracts, current, "P",
+                cfg.filters.min_settle, cfg.filters.min_volume,
+                cfg.filters.min_open_interest, etf=ctx["etf"],
             )
-            if should_roll:
-                # 移仓时旧仓已释放担保，单标的上限 = 组合权益 × 30%
-                st.external_budget = portfolio_equity() * SINGLE_SYMBOL_CAP
-                st.roll_position(current, spot)
+            pos = st.position
+            row = frame_exp[frame_exp["ts_code"].eq(pos.contract.ts_code)]
+            if not row.empty:
+                settle = float(row["settle"].iloc[0])
+            else:
+                settle = st._settle_fallback(pos.contract.ts_code, current)
+            if settle is not None:
+                close_cost = settle * pos.contract.multiplier * pos.contracts_count
+                tx = calculate_cost(close_cost, pos.contracts_count, cfg.costs)
+                st.cash += pos.collateral - close_cost - tx.total
+                st._finalize_no_roll(pos, current, close_cost, tx)
 
-        # 开仓：按标的顺序，先到先得（资金竞争）
+        # 阶段二：移仓（需要当日 spot）。记录因移仓离场的标的，防止同日反手开仓。
+        exited_today: set[str] = set()
         for sym in active:
             st = strategies[sym]
             ctx = contexts[sym]
-            if st.position is not None:
+            spot = _spot_on(ctx["etf"], current)
+            if spot is None or st.position is None:
+                continue
+            if current not in ctx["roll_map"]:
+                continue
+            if ctx["roll_map"][current] != st.position.contract.maturity_date:
+                continue
+            had_position = st.position is not None
+            pe = portfolio_equity()
+            others_tc = total_collateral() - (
+                st.position.collateral if st.position is not None else 0.0
+            )
+            remaining_total = max(0.0, pe * TOTAL_CAP - others_tc)
+            st.external_budget = min(pe * SINGLE_SYMBOL_CAP, remaining_total)
+            st.roll_position(current, spot)
+            if had_position and st.position is None:
+                # 移仓失败/离场规则触发平仓：本日不再开新仓（与单标的 elif 一致）
+                exited_today.add(sym)
+
+        # 阶段三：开仓（先到先得，动态预算）
+        for sym in active:
+            st = strategies[sym]
+            ctx = contexts[sym]
+            if st.position is not None or sym in exited_today:
+                continue
+            vol_filter = ctx["cfg"].strategy.vol_filter
+            if (
+                vol_filter.enabled
+                and current in ctx["rv_percentile"]
+                and ctx["rv_percentile"][current] < vol_filter.min_percentile
+            ):
                 continue
             spot = _spot_on(ctx["etf"], current)
             if spot is None:
@@ -181,7 +212,6 @@ def run_portfolio_backtest(
             pe = portfolio_equity()
             tc = total_collateral()
             remaining_total = max(0.0, pe * TOTAL_CAP - tc)
-            # 单标的上限取：组合权益×30% 与 剩余总预算 的较小者
             st.external_budget = min(pe * SINGLE_SYMBOL_CAP, remaining_total)
             if st.external_budget > 0:
                 st.open_position(current, spot)
@@ -195,12 +225,13 @@ def run_portfolio_backtest(
             }
         )
 
-    # 期末平仓所有标的
+    # 期末平仓：各标的用自己的最后交易日，避免 exit_date 与成交价日期不符
     if all_dates:
-        last = pd.Timestamp(all_dates[-1])
-        for st in strategies.values():
+        for sym, st in strategies.items():
             if st.position is not None:
-                st.close_final_position(last)
+                own_dates = contexts[sym]["dates"]
+                own_last = pd.Timestamp(own_dates[-1]) if own_dates else pd.Timestamp(all_dates[-1])
+                st.close_final_position(own_last)
         if equity_rows:
             equity_rows[-1]["equity"] = portfolio_equity()
             equity_rows[-1]["cash"] = pool.cash
