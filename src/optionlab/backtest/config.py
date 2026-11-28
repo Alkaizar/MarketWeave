@@ -44,6 +44,7 @@ class DynamicFloorParams(BaseModel):
     enabled: bool = False
     mode: str = Field(default="band", pattern=r"^(band|formula)$")
     bands: list[BandParams] = Field(default_factory=list)
+    bands_step10: list[BandParams] = Field(default_factory=list)  # 对照用备选档位
     formula_k: float = Field(default=0.5, gt=0)
 
     @field_validator("bands")

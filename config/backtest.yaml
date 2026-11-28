@@ -26,6 +26,16 @@ strategy:
       - {upper: 3.5, ratio: 0.10}
       - {upper: 4.0, ratio: 0.05}
       - {upper: 999.0, ratio: 0.00}
+    # 备选：10% 级差（50/40/30/20/10/0），对照用，不设为默认
+    bands_step10:
+      - {upper: 1.0, ratio: 0.65}
+      - {upper: 1.5, ratio: 0.60}
+      - {upper: 2.0, ratio: 0.50}
+      - {upper: 2.5, ratio: 0.40}
+      - {upper: 3.0, ratio: 0.30}
+      - {upper: 3.5, ratio: 0.20}
+      - {upper: 4.0, ratio: 0.10}
+      - {upper: 999.0, ratio: 0.00}
     # mode=formula: floor(K / price * 100) / 100
     formula_k: 0.5
   # 开仓：严格平值 (ATM, |K - S| 最小)，等距时取虚值档

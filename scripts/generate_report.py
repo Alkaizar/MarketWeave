@@ -215,10 +215,18 @@ try {{
         "30_80": "30% / 80%（固定）",
         "20_80": "20% / 80%（固定·主方案）",
         "30_70": "30% / 70%（固定）",
-        "dyn_band": "动态区间 25%→0%（每 0.5 档）",
+        "dyn_band": "动态区间 25%→0%（级差 5%）",
         "dyn_formula": "动态公式 K=0.5（33%→12%）",
+        "dyn_step10": "动态区间 50%→0%（级差 10%）",
     }
-    for key in ("30_80", "20_80", "30_70", "dyn_band", "dyn_formula"):
+    for key in (
+        "30_80",
+        "20_80",
+        "30_70",
+        "dyn_band",
+        "dyn_step10",
+        "dyn_formula",
+    ):
         perf = data["variants"][key]["perf"]
         variant_rows.append(
             "<tr>"
@@ -292,8 +300,8 @@ th.num {{ text-align: right; }}
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p>五组参数对照：<strong>固定 20%/80% 收益最高</strong>（{_fmt_pct(data['variants']['20_80']['perf']['total_return'])}，回撤 {_fmt_pct(data['variants']['20_80']['perf']['max_drawdown'])}）；<strong>动态区间（25%→0%，每 0.5 档）回撤最小</strong>（{_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}，收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}）。动态公式 K=0.5 表现最差（{_fmt_pct(data['variants']['dyn_formula']['perf']['total_return'])}）——低位 33% 过激、高位 12% 未撤退。</p>
-<p>核心结论：价格越高下限越低的方向有效，但"高位完全空仓"（动态区间 4.0 以上 0%）比"高位保留底仓"（动态公式 12%）更能压低回撤。</p>
+<p>六组参数对照：<strong>固定 20%/80% 收益最高</strong>（{_fmt_pct(data['variants']['20_80']['perf']['total_return'])}）；<strong>动态区间级差 5% 回撤最小</strong>（{_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}，收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}）。级差加大到 10% 后反而恶化（收益 {_fmt_pct(data['variants']['dyn_step10']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_step10']['perf']['max_drawdown'])}）——低位 50% 下限过重，抵消了高位空仓的优势。</p>
+<p>核心结论：价格越高下限越低的方向有效，但级差不宜过大；5% 级差（25%→0%）在收益与回撤间取得最佳平衡。</p>
 <p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，卖沽策略以放弃上行为代价，换取显著更小的回撤。</p>
 <p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流。季月兜底（下月不满足时展期至季月）已启用，大跌月份通过提高行权价（Roll Up）与区间内加张数凑净贷记，但牺牲反弹时的上行。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
