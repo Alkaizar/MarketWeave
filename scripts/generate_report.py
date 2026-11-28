@@ -148,49 +148,33 @@ def build_html() -> str:
 
     dates_json = json.dumps(equity["dates"])
     buyhold_json = json.dumps(equity["buyhold"])
-    curves_json = json.dumps(equity["curves"])
+    fixed_json = json.dumps(equity["curves"]["20_80"])
+    dyn_json = json.dumps(equity["curves"]["dyn_band"])
+    atm_json = json.dumps(equity["baseline"])
 
+    # 权益曲线与绩效对比表口径一致：固定最优、动态最优、ATM 移仓、ETF 买入持有
     script = f"""
 const dates = {dates_json};
-const curves = {curves_json};
-const bhValues = {buyhold_json};
-const seriesMeta = [
-  {{ key: '30_80', name: '固定 30/80' }},
-  {{ key: '20_80', name: '固定 20/80' }},
-  {{ key: '30_70', name: '固定 30/70' }},
-  {{ key: 'dyn_band', name: '动态区间 25→0' }},
-  {{ key: 'dyn_formula', name: '动态公式 K=0.5' }}
-];
-const colors = ['#7f8c8d', '#c0392b', '#8e44ad', '#16855a', '#d35400'];
 const chart = echarts.init(document.getElementById('equityChart'));
-function renderChart(selectedKeys) {{
-  const series = selectedKeys.map(function (key, i) {{
-    const meta = seriesMeta.find(function (m) {{ return m.key === key; }});
-    return {{ name: meta.name, type: 'line', data: curves[key], showSymbol: false,
-      lineStyle: {{ width: key === '20_80' ? 2 : 1.5 }}, itemStyle: {{ color: colors[seriesMeta.findIndex(function (m) {{ return m.key === key; }})] }} }};
-  }});
-  series.push({{ name: 'ETF 买入持有', type: 'line', data: bhValues, showSymbol: false,
-    lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#999' }} }});
-  chart.setOption({{
-    tooltip: {{ trigger: 'axis' }},
-    legend: {{ data: series.map(function (s) {{ return s.name; }}), top: 0 }},
-    grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
-    xAxis: {{ type: 'category', data: dates }},
-    yAxis: {{ type: 'value', scale: true }},
-    series: series
-  }}, true);
-}}
-document.querySelectorAll('#chartBtns .btn').forEach(function (btn) {{
-  btn.addEventListener('click', function () {{
-    document.querySelectorAll('#chartBtns .btn').forEach(function (b) {{ b.classList.remove('active'); }});
-    btn.classList.add('active');
-    const mode = btn.getAttribute('data-mode');
-    if (mode === 'best') {{ renderChart(['20_80', 'dyn_band']); }}
-    else if (mode === 'fixed') {{ renderChart(['30_80', '20_80', '30_70']); }}
-    else if (mode === 'dynamic') {{ renderChart(['dyn_band', 'dyn_formula']); }}
-    else {{ renderChart(['20_80']); }}
-  }});
+chart.setOption({{
+  tooltip: {{ trigger: 'axis' }},
+  legend: {{ data: ['固定最优 20/80', '动态最优 区间', 'ATM 移仓(无净贷记)', 'ETF 买入持有'], top: 0 }},
+  grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
+  xAxis: {{ type: 'category', data: dates }},
+  yAxis: {{ type: 'value', scale: true }},
+  series: [
+    {{ name: '固定最优 20/80', type: 'line', data: {fixed_json}, showSymbol: false,
+      lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
+    {{ name: '动态最优 区间', type: 'line', data: {dyn_json}, showSymbol: false,
+      lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#16855a' }} }},
+    {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: {atm_json}, showSymbol: false,
+      lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
+    {{ name: 'ETF 买入持有', type: 'line', data: {buyhold_json}, showSymbol: false,
+      lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#999' }} }}
+  ]
 }});
+window.addEventListener('resize', function () {{ chart.resize(); }});
+// 明细表按绩效对比中的卖沽方案切换（ETF 买入持有无移仓明细）
 document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
   btn.addEventListener('click', function () {{
     document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{ b.classList.remove('active'); }});
@@ -201,18 +185,19 @@ document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
     }});
   }});
 }});
-renderChart(['20_80', 'dyn_band']);
-// 明细表默认只显示主方案
 document.querySelectorAll('.detail-row').forEach(function (row) {{
-  row.style.display = row.getAttribute('data-variant') === '20_80' ? '' : 'none';
+  row.style.display = row.getAttribute('data-variant') === 'fixed' ? '' : 'none';
 }});
 """
 
-    # 五组逐日明细（前端可切换）
+    # 明细表三个卖沽方案（与绩效表一致）
     all_trade_rows: list[str] = []
-    for key in ("30_80", "20_80", "30_70", "dyn_band", "dyn_formula"):
-        group_trades = data["variants"][key]["trades"]
-        all_trade_rows.append(_build_trade_rows(group_trades, variant=key))
+    for key, label in (
+        ("fixed", data["trades"]),
+        ("dynamic", data["variants"]["dyn_band"]["trades"]),
+        ("atm", data["trades_bl"]),
+    ):
+        all_trade_rows.append(_build_trade_rows(label, variant=key))
     trade_rows = "\n".join(all_trade_rows)
 
     # 三组参数对照行
@@ -335,22 +320,14 @@ th.num {{ text-align: right; }}
 </table>
 </div>
 
-<h2>权益曲线 Equity Curve</h2>
-<div class="panel">
-<div class="btn-group" id="chartBtns">
-<button class="btn active" data-mode="best">各类最优 Best of Each</button>
-<button class="btn" data-mode="fixed">固定参数 Fixed</button>
-<button class="btn" data-mode="dynamic">动态下限 Dynamic</button>
-<button class="btn" data-mode="single">仅主方案 Main Only</button>
-</div>
-<div id="equityChart"></div>
-</div>
+<h2>权益曲线 Equity Curve（与绩效对比方案一致）</h2>
+<div class="panel"><div id="equityChart"></div></div>
 
 <h2>策略规则 Strategy Rules</h2>
 <div class="panel">
 <ul class="note">
 <li>开仓 Entry：严格平值 ATM（|K−S| 最小，等距取虚值 OTM）</li>
-<li>担保 Collateral：固定比例 40% of equity，张数 = floor(担保额 ÷ K × Contract Multiplier)</li>
+<li>担保 Collateral：下限 20%、上限 80%（主方案），动态下限可按标的价格调整；张数 = floor(担保额 ÷ K × Contract Multiplier)</li>
 <li>移仓 Roll Out：到期前 5 个交易日 / 5 trading days before expiry</li>
 <li>目标月 Target month：下月 Next month，标准合约优先 Prefer standard contracts</li>
 <li>分红 Dividend：持仓期不因分红移仓 Hold through dividend</li>
@@ -359,13 +336,11 @@ th.num {{ text-align: right; }}
 </ul>
 </div>
 
-<h2>逐日移仓明细 Daily Roll Events（可切换参数组）</h2>
+<h2>逐日移仓明细 Daily Roll Events（与绩效对比方案一致）</h2>
 <div class="btn-group" id="detailBtns">
-<button class="btn active" data-variant="20_80">固定 20/80（主方案）</button>
-<button class="btn" data-variant="dyn_band">动态区间</button>
-<button class="btn" data-variant="30_80">固定 30/80</button>
-<button class="btn" data-variant="30_70">固定 30/70</button>
-<button class="btn" data-variant="dyn_formula">动态公式 K=0.5</button>
+<button class="btn active" data-variant="fixed">固定最优 20/80</button>
+<button class="btn" data-variant="dynamic">动态最优 区间</button>
+<button class="btn" data-variant="atm">ATM 移仓(无净贷记)</button>
 </div>
 <div class="table-wrap">
 <table class="daily">
