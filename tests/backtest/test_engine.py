@@ -22,7 +22,8 @@ def _config() -> BacktestConfig:
                 "end": None,
             },
             "strategy": {
-                "collateral_ratio": 0.4,
+                "collateral_ratio": 0.3,
+                "max_collateral_ratio": 0.8,
                 "entry_moneyness": "atm",
                 "tie_break": "otm",
                 "roll_days_before_expiry": 5,

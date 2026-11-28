@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from optionlab.config import PROJECT_ROOT
 
@@ -42,7 +42,8 @@ class StrategyParams(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    collateral_ratio: float = Field(gt=0, le=1)
+    collateral_ratio: float = Field(gt=0, le=1)  # 下限（保底仓位）
+    max_collateral_ratio: float = Field(gt=0, le=1)  # 上限（张数硬顶）
     entry_moneyness: str = Field(pattern=r"^atm$")
     tie_break: str = Field(pattern=r"^(otm|itm)$")
     roll_days_before_expiry: int = Field(gt=0, le=30)
@@ -51,6 +52,15 @@ class StrategyParams(BaseModel):
     prefer_standard_contract: bool = True
     hold_through_dividend: bool = True
     net_credit_roll: NetCreditParams = Field(default_factory=NetCreditParams)
+
+    @field_validator("max_collateral_ratio")
+    @classmethod
+    def _max_ge_min(cls, value: float, info: ValidationInfo) -> float:
+        """上限不得低于下限。"""
+        lower = info.data.get("collateral_ratio")
+        if lower is not None and value < lower:
+            raise ValueError("max_collateral_ratio 不得低于 collateral_ratio")
+        return value
 
 
 class CostParams(BaseModel):

@@ -123,14 +123,14 @@ def test_select_roll_credit_achievable() -> None:
             },
         ]
     )
-    # 平仓成本 30000 元，预算 40 万：K=2.05 每张担保 20500，最多 19 张
-    # 19 × 1828 = 34732 >= 30000，净贷记可达
+    # 平仓成本 30000 元，权益 100 万：K=2.05 每张担保 20500
+    # 下限 30% = 14 张，上限 80% = 39 张；需 17 张（17×1828=31076 ≥ 30000）
     contract, count = select_roll(
-        frame, spot=1.87, close_cost=30000.0, collateral_budget=400000.0
+        frame, spot=1.87, close_cost=30000.0, collateral_budget=1000000.0
     )
     assert contract is not None
     assert contract.exercise_price == 2.05
-    assert count >= 1
+    assert count >= 14
     assert contract.premium_per_contract * count >= 30000.0
 
 

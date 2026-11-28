@@ -8,8 +8,9 @@ backtest:
   end: null
 
 strategy:
-  # 账户基线 A：固定担保比例 (Fixed collateral ratio)
-  collateral_ratio: 0.4         # 担保资金占净值上限
+  # 现金担保区间 (Cash-Secured range)
+  collateral_ratio: 0.3         # 下限：保底仓位，上涨月份不低于此
+  max_collateral_ratio: 0.8     # 上限：张数硬顶，凑净贷记不可超过此
   # 开仓：严格平值 (ATM, |K - S| 最小)，等距时取虚值档
   entry_moneyness: atm
   tie_break: otm

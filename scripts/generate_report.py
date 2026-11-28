@@ -130,7 +130,7 @@ def build_html() -> str:
     """生成完整 HTML 字符串。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
-    perf_nc = data["perf_nc"]
+    perf_main = data["perf_main"]
     perf_bl = data["perf_bl"]
     perf_bh = data["perf_bh"]
     trades = data["trades"]
@@ -163,6 +163,28 @@ window.addEventListener('resize', function () {{ chart.resize(); }});
 """
 
     trade_rows = _build_trade_rows(trades)
+
+    # 三组参数对照行
+    variant_rows: list[str] = []
+    labels = {
+        "30_80": "30% / 80%",
+        "20_80": "20% / 80%",
+        "30_70": "30% / 70%",
+    }
+    for key in ("30_80", "20_80", "30_70"):
+        perf = data["variants"][key]["perf"]
+        variant_rows.append(
+            "<tr>"
+            f"<td><strong>{labels[key]}</strong></td>"
+            f"<td class='{'up' if perf['total_return'] > 0 else 'down'}'>{_fmt_pct(perf['total_return'])}</td>"
+            f"<td>{_fmt_pct(perf['annualized_return'])}</td>"
+            f"<td class='down'>{_fmt_pct(perf['max_drawdown'])}</td>"
+            f"<td>{_fmt_pct(perf['win_rate'])}</td>"
+            f"<td>{_fmt_money(perf['realized_pnl'])}</td>"
+            f"<td>{_fmt_money(perf['net_roll_cash_flow'])}</td>"
+            "</tr>"
+        )
+    variant_table = "\n".join(variant_rows)
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -215,47 +237,39 @@ tr:hover td {{ background: #fafafa; }}
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流，但累计收益（{_fmt_pct(perf_nc['total_return'])}）低于另一种策略"ATM 移仓(无净贷记)"（{_fmt_pct(perf_bl['total_return'])}），最大回撤则从 {_fmt_pct(perf_bl['max_drawdown'])} 收窄至 {_fmt_pct(perf_nc['max_drawdown'])}。</p>
-<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，两种卖沽策略都以大幅放弃上行为代价，换取显著更小的回撤。</p>
-<p>原因：大跌后为提高权利金而提高行权价（Roll Up）或向下展期（Roll Down）并加张数，牺牲了反弹时的上行收益，换取更平滑的权益曲线。</p>
+<p>三组担保区间对照中，<strong>20%/80% 表现最好</strong>（收益 {_fmt_pct(data['variants']['20_80']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['20_80']['perf']['max_drawdown'])}），30%/80% 为 {_fmt_pct(perf_main['total_return'])} / {_fmt_pct(perf_main['max_drawdown'])}，30%/70% 为 {_fmt_pct(data['variants']['30_70']['perf']['total_return'])} / {_fmt_pct(data['variants']['30_70']['perf']['max_drawdown'])}。下限越低，平时仓位越轻，回撤越小。</p>
+<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，卖沽策略以放弃上行为代价，换取显著更小的回撤。</p>
+<p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流。季月兜底（下月不满足时展期至季月）已启用，大跌月份通过提高行权价（Roll Up）与区间内加张数凑净贷记，但牺牲反弹时的上行。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
 </div>
 
 <div class="cards">
-<div class="card"><div class="label">累计收益 Total Return</div><div class="value up">{_fmt_pct(perf_nc['total_return'])}</div></div>
-<div class="card"><div class="label">年化收益 Annualized</div><div class="value up">{_fmt_pct(perf_nc['annualized_return'])}</div></div>
-<div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_nc['max_drawdown'])}</div></div>
-<div class="card"><div class="label">胜率 Win Rate</div><div class="value">{_fmt_pct(perf_nc['win_rate'])}</div></div>
-<div class="card"><div class="label">交易笔数 Trades</div><div class="value">{perf_nc['total_trades']}</div></div>
-<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value up">{_fmt_money(perf_nc['realized_pnl'])}</div></div>
+<div class="card"><div class="label">累计收益 Total Return</div><div class="value up">{_fmt_pct(perf_main['total_return'])}</div></div>
+<div class="card"><div class="label">年化收益 Annualized</div><div class="value up">{_fmt_pct(perf_main['annualized_return'])}</div></div>
+<div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_main['max_drawdown'])}</div></div>
+<div class="card"><div class="label">胜率 Win Rate</div><div class="value">{_fmt_pct(perf_main['win_rate'])}</div></div>
+<div class="card"><div class="label">交易笔数 Trades</div><div class="value">{perf_main['total_trades']}</div></div>
+<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value up">{_fmt_money(perf_main['realized_pnl'])}</div></div>
 </div>
 
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr>
-<th>策略 Strategy</th><th>累计收益<br><span class="en">Total Return</span></th>
-<th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th>
-<th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th>
-<th>滚仓净现金流<br><span class="en">Net Roll CF</span></th>
-</tr>
-<tr>
-<td><strong>净贷记滚仓</strong><br><span class="en">Net Credit Roll</span></td>
-<td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td>
-<td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_nc['win_rate'])}</td>
-<td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td>
-</tr>
-<tr>
-<td><strong>ATM 移仓（无净贷记）</strong><br><span class="en">ATM Roll (no net credit)</span></td>
-<td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td>
-<td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td>
-<td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td>
-</tr>
-<tr>
-<td><strong>ETF 买入持有</strong><br><span class="en">Buy &amp; Hold</span></td>
-<td>{_fmt_pct(perf_bh['total_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td>
-<td>{_fmt_pct(perf_bh['max_drawdown'])}</td><td>—</td><td>—</td><td>—</td>
-</tr>
+<tr><th>指标 Metric</th><th>净贷记滚仓 (30/80)<br><span class="en">Net Credit Roll</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
+<tr><td>累计收益 Total Return</td><td>{_fmt_pct(perf_main['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
+<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_main['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
+<tr><td>最大回撤 Max Drawdown</td><td>{_fmt_pct(perf_main['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
+<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_main['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td><td>—</td></tr>
+<tr><td>已实现损益 Realized P&amp;L</td><td>{_fmt_money(perf_main['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>—</td></tr>
+<tr><td>滚仓净现金流 Net Roll CF</td><td>{_fmt_money(perf_main['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td><td>—</td></tr>
+</table>
+</div>
+
+<h2>参数对照 Parameter Sensitivity（担保下限/上限 Collateral Min/Max）</h2>
+<div class="panel">
+<table class="compare">
+<tr><th>下限/上限 Min/Max</th><th>累计收益<br><span class="en">Total Return</span></th><th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th><th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th><th>滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+{variant_table}
 </table>
 </div>
 

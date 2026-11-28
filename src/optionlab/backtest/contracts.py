@@ -214,16 +214,19 @@ def select_roll(
     prefer_standard: bool = True,
     buffer: float = 0.0,
     max_steps: int = 12,
+    min_collateral_ratio: float = 0.3,
+    max_collateral_ratio: float = 0.8,
 ) -> tuple[Contract | None, int]:
     """净贷记滚仓（Net Credit Roll / Roll Up and Out）。
 
-    张数由现金担保（Cash-Secured）预算决定，与开仓一致：
-        N = floor(collateral_budget ÷ K × Multiplier)
-    净贷记只作校验条件：从平值起逐档提高行权价（Roll Up），
-    找第一个"满额张数下权利金 >= 平仓成本 × (1+buffer)"的合约。
+    张数在现金担保（Cash-Secured）区间内确定：
+        N_min = floor(equity × min_ratio ÷ K × Multiplier)   保底仓位
+        N_max = floor(equity × max_ratio ÷ K × Multiplier)   张数硬顶
+        N_need = ceil(平仓成本 × (1+buffer) ÷ 每张权利金)
+        N = min(max(N_min, N_need), N_max)
 
-    这样上涨时平仓成本极低，满额张数自然满足净贷记，仓位不缩水；
-    下跌时通过提高行权价凑足权利金，仍保持净贷记。
+    上涨时平仓成本极低，N_need 很小，取 N_min 保底仓位；
+    下跌时 N_need 上升，在区间内加张数凑净贷记，不超 N_max。
 
     注意：净贷记是滚仓当日现金流，不代表旧仓亏损被修复。
 
@@ -231,10 +234,12 @@ def select_roll(
         frame: 候选合约表（已限定目标到期月）
         spot: 标的收盘价
         close_cost: 买回旧仓总成本（元）
-        collateral_budget: 可用担保预算（元）
+        collateral_budget: 当前权益（用于计算上下限）
         prefer_standard: 标准合约优先
         buffer: 权利金缓冲比例
         max_steps: 最多向上试多少档
+        min_collateral_ratio: 担保下限比例
+        max_collateral_ratio: 担保上限比例
 
     Returns:
         (选中的合约, 张数)；找不到满足条件的返回 (None, 0)。
@@ -258,12 +263,16 @@ def select_roll(
     required = close_cost * (1.0 + buffer)
     for idx in range(start, min(start + max_steps + 1, len(contracts))):
         contract = contracts[idx]
-        # 张数由担保预算决定（与开仓一致），不由权利金反推
-        count = int(collateral_budget // contract.collateral_per_contract)
-        if count < 1:
+        per_collateral = contract.collateral_per_contract
+        n_min = int(collateral_budget * min_collateral_ratio // per_collateral)
+        n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
+        if n_max < 1:
             continue
-        # 净贷记只作校验：满额张数下权利金是否覆盖平仓成本
-        if contract.premium_per_contract * count >= required:
+        # 凑净贷记所需张数
+        n_need = int(-(-required // contract.premium_per_contract))
+        # 区间内取：保底与所需取大，不超硬顶
+        count = min(max(n_min, n_need), n_max)
+        if count >= 1 and contract.premium_per_contract * count >= required:
             return contract, count
     return None, 0
 

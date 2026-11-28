@@ -28,7 +28,6 @@ from optionlab.backtest.contracts import (
     available_contracts,
     select_atm,
     select_roll,
-    target_expiry,
 )
 from optionlab.backtest.costs import calculate_cost
 
@@ -176,46 +175,50 @@ class ShortPutStrategy:
         close_cost = close_settle * pos.contract.multiplier * pos.contracts_count
         close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
 
-        # 释放旧仓担保，支付平仓成本
+        # 释放旧仓担保，支付平仓成本；旧仓已平，清空持仓
+        # 此后 self.equity == self.cash，作为新仓张数的预算基数（避免重复计入旧担保）
         self.cash += pos.collateral - close_cost - close_tx_cost.total
+        self.position = None
 
-        # 确定目标到期月：下月，必要时季月
+        # 依次尝试更远到期月：下月 → 季月 → 远季月（Roll Out 兜底）
         expiries = sorted(frame["maturity_date"].unique().tolist())
-        target = target_expiry(
-            expiries,
-            pos.contract.maturity_date,
-            self.config.strategy.allow_quarterly_fallback,
-        )
-        if target is None:
+        candidates = [e for e in expiries if e > pos.contract.maturity_date]
+        if not candidates:
             self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
             return
-        target_frame = frame[frame["maturity_date"].eq(target)].copy()
+        if not self.config.strategy.allow_quarterly_fallback:
+            candidates = candidates[:1]  # 只允许下月
 
-        # 净贷记滚仓（Net Credit Roll / Roll Up and Out）
         new_contract: Contract | None = None
         new_count = 0
         roll_note = "Net Debit Roll (credit not achievable)"
         params = self.config.strategy.net_credit_roll
         if params.enabled:
-            budget = self.equity * self.config.strategy.collateral_ratio
-            new_contract, new_count = select_roll(
-                target_frame,
-                spot,
-                close_cost,
-                budget,
-                prefer_standard=self.config.strategy.prefer_standard_contract,
-                buffer=params.buffer,
-                max_steps=params.max_strike_steps,
-            )
-            if new_contract is not None:
-                direction = (
-                    "Roll Up and Out"
-                    if new_contract.exercise_price > pos.contract.exercise_price
-                    else "Roll Down and Out"
-                    if new_contract.exercise_price < pos.contract.exercise_price
-                    else "Roll Out"
+            equity = self.equity
+            for target in candidates:
+                target_frame = frame[frame["maturity_date"].eq(target)].copy()
+                new_contract, new_count = select_roll(
+                    target_frame,
+                    spot,
+                    close_cost,
+                    equity,
+                    prefer_standard=self.config.strategy.prefer_standard_contract,
+                    buffer=params.buffer,
+                    max_steps=params.max_strike_steps,
+                    min_collateral_ratio=self.config.strategy.collateral_ratio,
+                    max_collateral_ratio=self.config.strategy.max_collateral_ratio,
                 )
-                roll_note = f"Net Credit Roll ({direction})"
+                if new_contract is not None:
+                    direction = (
+                        "Roll Up and Out"
+                        if new_contract.exercise_price > pos.contract.exercise_price
+                        else "Roll Down and Out"
+                        if new_contract.exercise_price < pos.contract.exercise_price
+                        else "Roll Out"
+                    )
+                    roll_note = f"Net Credit Roll ({direction})"
+                    break
+        target_frame = frame[frame["maturity_date"].eq(candidates[0])].copy()
 
         # 若净贷记不可达，退化为严格平值（仍受担保约束）
         if new_contract is None:
