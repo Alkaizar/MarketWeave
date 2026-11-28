@@ -311,7 +311,23 @@ def build_html(symbol: str) -> str:
             f"<td>{param_summary(v)}</td>"
             + _perf_cells(v["perf"]) + "</tr>"
         )
+    # 策略实验行：复用同一表头，第二列只放简短标识，详细机制写在表下文字
+    experiment_details: list[str] = []
+    for exp in data.get("experiments", []):
+        collapsed_rows.append(
+            "<tr>"
+            f"<td><strong>实验 · {exp['label']}</strong></td>"
+            f"<td>{exp['param']}</td>"
+            + _perf_cells(exp["perf"]) + "</tr>"
+        )
+        detail = exp.get("group_detail", exp["detail"])
+        if detail not in experiment_details:
+            experiment_details.append(detail)
     collapsed_table = "\n".join(collapsed_rows)
+    # 表下机制说明按实验组去重（A/D/E 各一条，不逐参数重复）
+    experiment_notes = "\n".join(
+        f"<li>{d}</li>" for d in experiment_details
+    ) or "<li>无实验数据</li>"
 
     # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
     # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
@@ -526,12 +542,8 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 {collapsed_table}
 </table>
 </div>
-<p class="hint" style="margin-top:14px;"><strong>策略实验记录</strong>（详见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
-<ul class="note">
-<li><strong>价格分位</strong>：以 ETF 滚动历史分位替代绝对价格档位。window500 最优 +17.97%/卡玛 0.80，仍低于主方案；120 日窗口大亏 −39%。分位法对窗口极敏感。</li>
-<li><strong>趋势过滤</strong>：标的在均线之上才开仓。MA20 最优 +20.75%/卡玛 0.94，低于主方案——低位正是权利金最厚的时候，过滤会错过机会。</li>
-<li><strong>回撤自适应</strong>：账户回撤超阈值时不开仓（2%~15% 全测）。全部无变化——主方案最大回撤仅 −4.85%，未触发阈值，该风控对当前策略无效。</li>
-</ul>
+<p class="hint" style="margin-top:14px;"><strong>实验机制说明</strong>（上表"实验·"行的参数列仅列简短标识，机制如下；完整设计与踩坑见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
+{experiment_notes}
 <p class="hint">三项实验均未超越主方案，故不纳入主表。实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
 </div>
 </details>

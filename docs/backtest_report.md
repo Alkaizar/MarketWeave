@@ -96,7 +96,7 @@ Calmar 指标：年化收益 ÷ |最大回撤|（简化口径，Rf=0），在 `m
 
 **风险收益主表筛选规则**（代码在 `generate_report.py`，可沿用到其他标的）：主方案 → 卡玛比率最高 → 收益最高 → 每个策略族的 peer 代表 → 2 个基准。未入选方案进折叠区"完整对照与实验记录"，附参数说明。固定比例不进参数矩阵（不分区间，非分档方案），只在折叠区展示。
 
-**探索性实验**：新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，不改引擎、不进注册表；效果超越基准再考虑固化。实验记录写进 `research/experiments/`，报告折叠区放摘要。注意：patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
+**探索性实验**：新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，不改引擎、不进注册表；效果超越基准再考虑固化。`collect_experiments()` 跑全部实验并输出标准化数据（label / param 简短标识 / group_detail 组级机制说明 / perf），由 `build_report_data.py` 写进 JSON，报告折叠区以"实验·"行复用方案表头展示。表下文字用 group_detail 按组去重，不与表格参数列重复。完整设计写进 `research/experiments/`。注意：patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
 
 ## 口径
 

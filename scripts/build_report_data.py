@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -201,6 +202,21 @@ def main(argv: list[str] | None = None) -> int:
     for symbol in symbols:
         print(f"\n=== {symbol} ===")
         data["symbols"][symbol] = build_symbol(symbol, registry)
+
+    # 策略实验数据（A/D/E），供报告折叠区展示
+    print("\n=== 策略实验 ===")
+    exp_dir = PROJECT_ROOT / "scripts" / "experiments"
+    if str(exp_dir) not in sys.path:
+        sys.path.insert(0, str(exp_dir))
+    from strategy_experiments import collect_experiments
+
+    experiments = collect_experiments()
+    for row in experiments:
+        print(
+            f"  [{row['group']}] {row['label']:20s} "
+            f"收益 {row['perf']['total_return']:+7.2%} 回撤 {row['perf']['max_drawdown']:7.2%}"
+        )
+    data["experiments"] = experiments
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

@@ -147,6 +147,85 @@ def drawdown_experiment(threshold: float = 0.05, symbol: str = "159915") -> Perf
     return run_experiment(patch_open=patch_open, symbol=symbol)
 
 
+def collect_experiments() -> list[dict]:
+    """跑全部实验，返回报告用的标准化数据。
+
+    每条含：
+        group: 实验组（A/D/E）
+        label: 表格中的方案名
+        param: 表格参数列的简短标识
+        detail: 表下文字用的详细机制说明（不与 param 重复）
+        perf: 绩效字典
+    """
+    rows: list[dict] = []
+    group_details = {
+        "A": (
+            "以 ETF 收盘价的历史分位替代绝对价格档位：分位越低担保下限越高"
+            "（<0.2→20%、<0.4→10%、<0.6→5%、≥0.6→不开仓）。"
+            "500 日窗口最优 +17.97%/卡玛 0.80，120 日窗口大亏 −39%——分位法对窗口极敏感。"
+        ),
+        "D": (
+            "仅当标的收盘价高于 N 日均线时开新仓，均线之下跳过（不主动平仓或减仓），"
+            "回到均线之上再恢复。MA20 最优 +20.75%/卡玛 0.94，仍低于主方案——"
+            "低位正是权利金最厚的时候，过滤会错过机会。"
+        ),
+        "E": (
+            "跟踪账户权益峰值，回撤达到阈值时暂停开新仓，权益创新高后恢复；不主动平仓。"
+            "2%~10% 三档全部无变化——主方案最大回撤仅 −4.85%，未触发阈值，该风控对当前策略无效。"
+        ),
+    }
+
+    for w in (120, 250, 500):
+        p = quantile_experiment(window=w)
+        rows.append(
+            {
+                "group": "A",
+                "group_detail": group_details["A"],
+                "label": f"价格分位 {w}日",
+                "param": f"{w}日滚动分位",
+                "detail": (
+                    f"以 ETF 过去 {w} 个交易日收盘价的历史分位替代绝对价格档位："
+                    "分位 <0.2 担保下限 20%、<0.4 为 10%、<0.6 为 5%、≥0.6 不开仓。"
+                ),
+                "perf": p.to_dict(),
+            }
+        )
+
+    for ma in (20, 60, 120):
+        p = trend_experiment(ma=ma)
+        rows.append(
+            {
+                "group": "D",
+                "group_detail": group_details["D"],
+                "label": f"趋势过滤 MA{ma}",
+                "param": f"收盘价>MA{ma}",
+                "detail": (
+                    f"仅当标的收盘价高于 {ma} 日均线时开新仓，均线之下跳过开仓"
+                    "（不主动平仓、不减仓），等价格回到均线之上再恢复。"
+                ),
+                "perf": p.to_dict(),
+            }
+        )
+
+    for th in (0.02, 0.05, 0.10):
+        p = drawdown_experiment(threshold=th)
+        rows.append(
+            {
+                "group": "E",
+                "group_detail": group_details["E"],
+                "label": f"回撤自适应 {th:.0%}",
+                "param": f"回撤≥{th:.0%}停开",
+                "detail": (
+                    f"跟踪账户权益峰值，当权益自峰值回撤达到 {th:.0%} 时暂停开新仓，"
+                    "权益创新高后恢复；不主动平已有仓位。"
+                ),
+                "perf": p.to_dict(),
+            }
+        )
+
+    return rows
+
+
 def _show(label: str, p: Performance) -> None:
     print(
         f"  {label}: 收益{p.total_return:+7.2%} "
