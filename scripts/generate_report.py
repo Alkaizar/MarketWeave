@@ -24,6 +24,15 @@ def _fmt_money(value: float) -> str:
     return f"{sign}¥{value:,.0f}"
 
 
+def _sign_class(value: float) -> str:
+    """按数值正负返回颜色类（涨红跌绿，符合 A 股习惯）。"""
+    if value > 0:
+        return "up"
+    if value < 0:
+        return "down"
+    return ""
+
+
 def _build_daily_events(trades: list[dict]) -> list[dict]:
     """把逐笔交易合并为按日期的事件流。
 
@@ -183,14 +192,14 @@ try {{
   const chart = echarts.init(document.getElementById('equityChart'));
   chart.setOption({{
     tooltip: {{ trigger: 'axis' }},
-    legend: {{ data: ['固定最优 20/80', '动态最优 区间', 'ATM 移仓(无净贷记)', 'ETF 买入持有'], top: 0 }},
+    legend: {{ data: ['金字塔定张数 50→0（主方案）', '动态比例区间（对照）', 'ATM 移仓(无净贷记)', 'ETF 买入持有'], top: 0 }},
     grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
     xAxis: {{ type: 'category', data: dates }},
     yAxis: {{ type: 'value', scale: true }},
     series: [
-      {{ name: '固定最优 20/80', type: 'line', data: {fixed_json}, showSymbol: false,
+      {{ name: '金字塔定张数 50→0（主方案）', type: 'line', data: {fixed_json}, showSymbol: false,
         lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
-      {{ name: '动态最优 区间', type: 'line', data: {dyn_json}, showSymbol: false,
+      {{ name: '动态比例区间（对照）', type: 'line', data: {dyn_json}, showSymbol: false,
         lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#16855a' }} }},
       {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: {atm_json}, showSymbol: false,
         lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
@@ -316,12 +325,12 @@ th.num {{ text-align: right; }}
 </div>
 
 <div class="cards">
-<div class="card"><div class="label">累计收益 Total Return</div><div class="value up">{_fmt_pct(perf_main['total_return'])}</div></div>
-<div class="card"><div class="label">年化收益 Annualized</div><div class="value up">{_fmt_pct(perf_main['annualized_return'])}</div></div>
+<div class="card"><div class="label">累计收益 Total Return</div><div class="value {_sign_class(perf_main['total_return'])}">{_fmt_pct(perf_main['total_return'])}</div></div>
+<div class="card"><div class="label">年化收益 Annualized</div><div class="value {_sign_class(perf_main['annualized_return'])}">{_fmt_pct(perf_main['annualized_return'])}</div></div>
 <div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_main['max_drawdown'])}</div></div>
 <div class="card"><div class="label">胜率 Win Rate</div><div class="value">{_fmt_pct(perf_main['win_rate'])}</div></div>
 <div class="card"><div class="label">交易笔数 Trades</div><div class="value">{perf_main['total_trades']}</div></div>
-<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value up">{_fmt_money(perf_main['realized_pnl'])}</div></div>
+<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value {_sign_class(perf_main['realized_pnl'])}">{_fmt_money(perf_main['realized_pnl'])}</div></div>
 </div>
 
 <h2>绩效对比 Performance Comparison</h2>
@@ -346,7 +355,8 @@ th.num {{ text-align: right; }}
 </div>
 
 <h2>权益曲线 Equity Curve（与绩效对比方案一致）</h2>
-<div class="panel"><div id="equityChart"></div></div>
+<div class="panel"><div id="equityChart"></div>
+<p style="font-size:12px;color:#6b7280;margin-top:8px;">口径：权益 = 可用现金 + 冻结担保，持仓期间不反映期权浮动盈亏。首日开仓权利金即时入账（主方案首日约 +1.97 万），故曲线起点高于初始资金 ¥1,000,000；累计收益仍以初始资金为基准。ETF 买入持有自 ¥1,000,000 起。</p></div>
 
 <h2>策略规则 Strategy Rules</h2>
 <div class="panel">
