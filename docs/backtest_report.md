@@ -1,37 +1,55 @@
 # 回测报告与方案管理
 
-## 架构
+本文是**卖沽回测的权威流程文档**。创业板（159915）已按此流程完成，其他标的照此办理。
+数据取数见 `docs/data_maintenance.md`，口径与命名见 `docs/assumptions.md`。
 
-回测报告由三层组成：
+## 架构
 
 ```
 config/strategy_registry.yaml   ← 方案注册（策略族 + 参数组 + 调参记录）
         ↓
-scripts/build_report_data.py    ← 按注册表跑回测，产出 JSON
+scripts/build_report_data.py    ← 按注册表跑回测 + 跑实验，产出 JSON
         ↓
-outputs/backtest/report_data.json  ← 统一 schema（meta + symbols）
+outputs/backtest/report_data.json  ← 统一 schema（meta + symbols + experiments）
         ↓
 scripts/generate_report.py      ← 渲染 HTML（浅底研报风）
         ↓
 outputs/backtest/report.html
 ```
 
-数据与展示分离：加参数组只改注册表，不改渲染代码；加标的只需 `--symbols`。
+数据与展示分离：加参数组只改注册表，不改渲染代码；加标的用 `--symbols`。
+
+## 生成命令
+
+```bash
+# 跑回测 + 9 组实验，生成数据（默认读注册表标的）
+python scripts/build_report_data.py
+
+# 多标的
+python scripts/build_report_data.py --symbols 159915 510300
+
+# 渲染 HTML（单标的输出 report.html，多标的输出 report_<代码>.html）
+python scripts/generate_report.py
+python scripts/generate_report.py --symbols 159915 510300
+```
+
+`build_report_data.py` 会多跑一遍实验（约 1–2 分钟）。生成后脚本抽取内联 JS 到 `_check_*.js`，`node --check` 校验后删除。
 
 ## 方案注册表
 
-`config/strategy_registry.yaml` 是方案的唯一来源，结构：
+`config/strategy_registry.yaml` 是方案的唯一来源：
 
-- **策略族（families）**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/assumptions.md`）。
-- **参数组（variants）**：族内的具体参数，每组带 `key`、`label`、`role`、`note`、`params`。
+- **策略族 families**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/assumptions.md`）。
+- **参数组 variants**：族内具体参数，带 `key` / `label` / `role` / `note` / `params`。
   - `role: primary` 主方案（全表唯一）
-  - `role: peer` 跨策略族对照（进绩效对比表）
-  - `role: sensitivity` 同族参数对照（进参数对照表）
-- **调参记录**：`note` 写清为什么试这组参数，历史参数组保留不删，便于回溯。
+  - `role: peer` 跨策略族对照（族代表进主表）
+  - `role: sensitivity` 同族参数对照（进参数矩阵或折叠区）
+- **调参记录 note**：写清为什么试这组，历史参数组保留不删。
+- **report_variants**：控制报告展示哪些组（当前 5 组），其余留在注册表供回溯。
 
 ### 新增参数组
 
-在对应族下追加一项：
+在对应族下追加，然后重跑两条命令。`note` 必填。参数路径要带 `strategy.` 前缀：
 
 ```yaml
 - key: dyn_pyramid_18_04
@@ -46,57 +64,69 @@ outputs/backtest/report.html
       ...
 ```
 
-然后重跑两条命令（见下）。新参数组自动出现在参数对照表。
-
 ### 新增策略族
 
-新增一个 `families` 项，填 `key`/`label`/`description`，其下挂参数组。若要进绩效对比表，把代表组的 `role` 设为 `peer`。引擎需支持该策略的参数字段（见 `src/optionlab/backtest/config.py`）。
+加一个 `families` 项，填 `key`/`label`/`description`，其下挂参数组。要进主表就把代表组的 `role` 设为 `peer`。引擎需支持该策略的参数字段（见 `src/optionlab/backtest/config.py`）。
 
-### 新增标的
+## 新增标的 SOP（重要）
 
-1. 用 `config/etf_universe.yaml` 的取数流程准备数据（见 `docs/data_maintenance.md`）。
-2. `build_report_data.py --symbols 新代码` 跑回测。
-3. `generate_report.py --symbols 新代码` 生成 `report_新代码.html`。
+**绝对价格档位不可跨标的直接套用**。这是最容易踩的坑：159915 的档位是 `<1.0/1.5/2.0/2.5/3.0/3.5/4.0`，而 510300 价格带 3.19–5.09、510500 价格带 4.52–9.19（中位分别 4.00 / 6.07）。直接复用会让新标的几乎永远落在"≥4.0 归零"档，一手不开。
 
-注册表当前只有一个 `symbol` 字段作为默认标的；`--symbols` 可覆盖，跨标的复用同一批参数组，结果可比。
+按以下步骤做新标的：
 
-## 生成命令
+1. **准备数据**：在 `config/etf_universe.yaml` 加标的，按 `docs/data_maintenance.md` 取数。确认 `data/<代码>/` 下有 `etf_daily.csv`、`option_daily.csv`、`option_contracts.csv`。
+2. **查价格带**：统计期权上市以来的收盘价 min/max/中位，以及合约表里的行权价间隔。档位必须落在实际价格带内。
+3. **设计整数档位**（用户偏好 0.5 级差，如 3.0/3.5/4.0）：按价格带分 6–7 档，比例序列沿用 20/16/8/3/1/0 或 20/10/5/2/0，**只调边界不调比例含义**。低价区要覆盖样本最低价附近，否则该档不触发。
+4. **写进注册表**：新增一套 families/variants，或给现有族加新标的的参数组（用 key 区分，如 `dyn_510300_30`）。`symbol` 字段或 `--symbols` 指向新标的。
+5. **跑基准 + 实验**：`build_report_data.py --symbols <代码>`，检查主方案收益/回撤是否异常（收益全负或零笔数说明档位设错）。
+6. **出报告**：`generate_report.py --symbols <代码>`，核对执行摘要数字、主表 5 行、参数矩阵区间列是否匹配新档位。
+7. **实验复用**：`scripts/experiments/strategy_experiments.py` 的 A/D/E 实验默认读 159915。给 `load_etf(symbol)` 传新标的即可复用；`collect_experiments()` 里若写死标的需改。
 
-```bash
-# 1. 跑回测、生成数据（默认读注册表标的，当前 8 组参数）
-python scripts/build_report_data.py
+已探明但**暂未实施**的档位草案（供下次直接用）：
 
-# 多标的
-python scripts/build_report_data.py --symbols 159915 510300
+| 标的 | 价格带 | 建议档位边界 | 保证金率 |
+|---|---|---|---|
+| 510300 | 3.19–5.09 | <3.0 / 3.0–3.5 / 3.5–4.0 / 4.0–4.5 / 4.5–5.0 / ≥5.0 | 20/16/8/3/1/0 % |
+| 510500 | 4.52–9.19 | <5.0 / 5.0–6.0 / 6.0–7.0 / 7.0–8.0 / ≥8.0 | 20/16/8/3/0 % |
 
-# 2. 渲染 HTML
-python scripts/generate_report.py
-
-# 多标的时输出 report_159915.html / report_510300.html
-python scripts/generate_report.py --symbols 159915 510300
-```
-
-生成后脚本自动抽取内联 JS 到 `_check_*.js`，用 `node --check` 校验语法后删除。
+510500 第一档设 <5.0（而非 <4.5），因为样本最低 4.52，<4.5 几乎不触发。
 
 ## 报告结构（决策漏斗）
 
-1. **TL;DR** — 结论 + 关键数字卡
-2. **风险收益 Risk–Return** — 主表 5 行（筛选规则见下）+ 折叠区（未入选方案与实验记录）。回答"做哪种策略"
-3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=分档方案，列=价格区间，单元格=该区间参数值。回答"参数怎么设"
-4. **权益曲线** — 主方案 / 跨族对照 / 基准
+1. **执行摘要 Executive Summary** — 结论 + 4 个关键数字卡（累计收益/年化/最大回撤/卡玛比率）
+2. **风险收益 Risk–Return** — 主表 5 行 + 折叠区。回答"做哪种策略"
+3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=分档方案，列=价格区间。回答"参数怎么设"
+4. **权益曲线** — 图例只留方案主体名（去括号与数字）
 5. **策略规则**
-6. **逐日移仓明细** — 默认折叠，可切换方案
-7. **方法边界** — 口径与复现限制
+6. **逐日移仓明细** — 默认折叠，5 个按钮：主方案 / 对照 / 实验·价格分位 / 实验·趋势过滤 / 基准（最后）
+7. **方法边界**
 
-两表分工原则：**风险收益放结果（所有方案的绩效），参数敏感放输入（所有方案的参数设置）**，列完全不同，避免重复。
+两表分工：**风险收益放结果，参数敏感放输入**，列完全不同，避免重复。
 
-Calmar 指标：年化收益 ÷ |最大回撤|（简化口径，Rf=0），在 `metrics.py` 计算，`Performance.calmar_ratio` 落盘。不计算 Sharpe——本策略权益曲线在持仓期间不反映浮盈浮亏，日收益仅 5% 的日子非零，波动率被压平，Sharpe 会严重失真。
+**主表筛选规则**（`generate_report.py`，可沿用）：主方案 → 卡玛比率最高 → 收益最高 → 每个策略族的 peer 代表 → 2 个基准。未入选方案进折叠区，附参数说明。固定比例不分档，不进参数矩阵，只在折叠区展示。
 
-报告展示哪些参数组由注册表 `report_variants` 控制（当前 5 组），其余参数组仍留在注册表供回溯。
+卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0），在 `metrics.py` 计算。不计算 Sharpe——权益曲线持仓期间不反映浮盈浮亏，日收益仅 5% 非零，波动率被压平，Sharpe 会严重失真。
 
-**风险收益主表筛选规则**（代码在 `generate_report.py`，可沿用到其他标的）：主方案 → 卡玛比率最高 → 收益最高 → 每个策略族的 peer 代表 → 2 个基准。未入选方案进折叠区"完整对照与实验记录"，附参数说明。固定比例不进参数矩阵（不分区间，非分档方案），只在折叠区展示。
+## 探索性实验
 
-**探索性实验**：新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，不改引擎、不进注册表；效果超越基准再考虑固化。`collect_experiments()` 跑全部实验并输出标准化数据（label / param 简短标识 / group_detail 组级机制说明 / perf），由 `build_report_data.py` 写进 JSON，报告折叠区以"实验·"行复用方案表头展示。表下文字用 group_detail 按组去重，不与表格参数列重复。完整设计写进 `research/experiments/`。注意：patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
+新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，**不改引擎、不进注册表**；超越基准再考虑固化。
+
+`collect_experiments()` 输出标准化数据（label / param 简短标识 / group_detail 组级说明 / perf / trades），由 `build_report_data.py` 写进 JSON。报告折叠区以"实验·"行复用方案表头；表下文字用 group_detail 按组去重。收益最优的价格分位（500日）与趋势过滤（MA20）另加入逐日明细按钮。
+
+两个坑：
+- patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
+- 实验逐笔记录全量落盘（9 组约 200KB），换标的后需重跑。
+
+实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
+
+## 组合回测（待办）
+
+三标的组合（每标的保证金 ≤ 总资金 50%）尚未实施。两种方案：
+
+- **组合层包装**：各标的独立跑回测，权益曲线按权重合成。实现简单，但非真实共享资金池。
+- **引擎多标的改造**：`BacktestConfig` 支持 `symbols: list`，策略层维护 `dict[symbol, Position]`，共享现金。改动大，但能反映资金竞争。
+
+建议先做组合层包装验证方向，再决定是否改引擎。
 
 ## 口径
 

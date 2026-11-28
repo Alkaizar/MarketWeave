@@ -56,7 +56,7 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
 
-回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`，调参只改配置。
+回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`，调参只改配置。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——绝对价格档位不可跨标的直接套用。探索性实验走 `scripts/experiments/strategy_experiments.py`，记录见 `research/experiments/`。
 
 ## 可复现约定
 
