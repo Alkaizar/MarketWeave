@@ -97,6 +97,9 @@ def _buy_hold(spot: list[float], capital: float, dates: list[str]) -> dict:
             "calmar_ratio": (
                 round(((1 + total) ** (1 / years) - 1) / abs(mdd), 4) if mdd < 0 else None
             ),
+            # 期末按市值结算，与 ATM 移仓的已实现损益同口径
+            "realized_pnl": round(values[-1] - capital, 2),
+            "final_equity": round(values[-1], 2),
         },
         "values": [round(v, 2) for v in values],
     }
