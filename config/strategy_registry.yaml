@@ -1,40 +1,25 @@
 # 回测方案注册表（数据与报告的唯一方案来源）
 #
-# 设计意图：每次回测都有若干"策略族"（Strategy Family），每族下不断调参形成
-# 参数组（Variant）。本文件集中记录策略族、参数组与调参历史，便于：
-#   1. 适配新标的：复用同一批参数组，结果可比；
-#   2. 适配新策略：注册一个新族即可；
-#   3. 报告分工：绩效对比放"跨策略族"，参数对照放"同族内参数"。
-#
-# 字段说明：
-#   key        参数组唯一标识（报告与数据里的引用名）
-#   family     所属策略族
-#   label      中文标签（报告展示）
-#   role       primary=主方案 | peer=跨策略对照 | sensitivity=同族参数对照
-#   note       调参说明（为什么试这组）
-#   params     回测参数覆盖（相对 config/backtest.yaml 的默认值）
-#
-# 每次调参：在对应 family 下追加一个 variant，写清 note 与 params；
-# 跑 python scripts/build_report_data.py 后，结果摘要自动回填 result 字段。
+# 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
+# 每个标的有独立档位——绝对价格档位不可跨标的复用（见 docs/backtest_report.md「新增标的 SOP」）。
+# 新标的：在 symbols 下追加一段，档位必须落在该标的价格带内。
+# 调参：在对应 family 下追加 variant，写清 note；结果摘要自动回填。
+# 令牌不写入本文件。
 
-symbol: "159915"
-
-# 主方案标记（绩效卡以此为准）
-primary: dyn_pyramid_20_04
-
-# 报告展示的参数组（精简，其余参数组仍保留在注册表供回溯）
-report_variants:
-  - dyn_pyramid_20_04     # 主方案：动态保证金率（衰减0.4）
-  - dyn_pyramid_20_05     # 族内对照：衰减率
-  - count_pyramid_50      # 跨族对照：倒金字塔分档
-  - count_linear_30       # 跨族对照：等差分档
-  - fixed_20_80           # 基线：固定比例
-
-families:
-  - key: dynamic_floor
-    label: 动态保证金率
-    description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
-    variants:
+symbols:
+  '159915':
+    primary: dyn_pyramid_20_04
+    report_variants:
+    - dyn_pyramid_20_04
+    - dyn_pyramid_20_05
+    - count_pyramid_50
+    - count_linear_30
+    - fixed_20_80
+    families:
+    - key: dynamic_floor
+      label: 动态保证金率
+      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      variants:
       - key: dyn_pyramid_20_04
         label: 动态保证金率 20%→0%（衰减0.4）
         role: primary
@@ -43,14 +28,22 @@ families:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
           strategy.dynamic_floor.bands:
-            - {upper: 1.0, ratio: 0.20}
-            - {upper: 1.5, ratio: 0.20}
-            - {upper: 2.0, ratio: 0.20}
-            - {upper: 2.5, ratio: 0.08}
-            - {upper: 3.0, ratio: 0.032}
-            - {upper: 3.5, ratio: 0.013}
-            - {upper: 4.0, ratio: 0.005}
-            - {upper: 999.0, ratio: 0.00}
+          - upper: 1.0
+            ratio: 0.2
+          - upper: 1.5
+            ratio: 0.2
+          - upper: 2.0
+            ratio: 0.2
+          - upper: 2.5
+            ratio: 0.08
+          - upper: 3.0
+            ratio: 0.032
+          - upper: 3.5
+            ratio: 0.013
+          - upper: 4.0
+            ratio: 0.005
+          - upper: 999.0
+            ratio: 0.0
       - key: dyn_pyramid_20_05
         label: 动态保证金率 20%→0%（衰减0.5）
         role: sensitivity
@@ -59,14 +52,22 @@ families:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
           strategy.dynamic_floor.bands:
-            - {upper: 1.0, ratio: 0.20}
-            - {upper: 1.5, ratio: 0.20}
-            - {upper: 2.0, ratio: 0.20}
-            - {upper: 2.5, ratio: 0.10}
-            - {upper: 3.0, ratio: 0.05}
-            - {upper: 3.5, ratio: 0.025}
-            - {upper: 4.0, ratio: 0.013}
-            - {upper: 999.0, ratio: 0.00}
+          - upper: 1.0
+            ratio: 0.2
+          - upper: 1.5
+            ratio: 0.2
+          - upper: 2.0
+            ratio: 0.2
+          - upper: 2.5
+            ratio: 0.1
+          - upper: 3.0
+            ratio: 0.05
+          - upper: 3.5
+            ratio: 0.025
+          - upper: 4.0
+            ratio: 0.013
+          - upper: 999.0
+            ratio: 0.0
       - key: dyn_pyramid_12_05
         label: 动态保证金率 12%→0%（衰减0.4）
         role: sensitivity
@@ -75,14 +76,22 @@ families:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
           strategy.dynamic_floor.bands:
-            - {upper: 1.0, ratio: 0.12}
-            - {upper: 1.5, ratio: 0.12}
-            - {upper: 2.0, ratio: 0.12}
-            - {upper: 2.5, ratio: 0.06}
-            - {upper: 3.0, ratio: 0.03}
-            - {upper: 3.5, ratio: 0.015}
-            - {upper: 4.0, ratio: 0.007}
-            - {upper: 999.0, ratio: 0.00}
+          - upper: 1.0
+            ratio: 0.12
+          - upper: 1.5
+            ratio: 0.12
+          - upper: 2.0
+            ratio: 0.12
+          - upper: 2.5
+            ratio: 0.06
+          - upper: 3.0
+            ratio: 0.03
+          - upper: 3.5
+            ratio: 0.015
+          - upper: 4.0
+            ratio: 0.007
+          - upper: 999.0
+            ratio: 0.0
       - key: dyn_step08
         label: 动态保证金率 8%→0%（等差2%）
         role: sensitivity
@@ -91,19 +100,26 @@ families:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
           strategy.dynamic_floor.bands:
-            - {upper: 1.0, ratio: 0.12}
-            - {upper: 1.5, ratio: 0.10}
-            - {upper: 2.0, ratio: 0.08}
-            - {upper: 2.5, ratio: 0.06}
-            - {upper: 3.0, ratio: 0.04}
-            - {upper: 3.5, ratio: 0.02}
-            - {upper: 4.0, ratio: 0.00}
-            - {upper: 999.0, ratio: 0.00}
-
-  - key: count_by_price
-    label: 倒金字塔分档
-    description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
-    variants:
+          - upper: 1.0
+            ratio: 0.12
+          - upper: 1.5
+            ratio: 0.1
+          - upper: 2.0
+            ratio: 0.08
+          - upper: 2.5
+            ratio: 0.06
+          - upper: 3.0
+            ratio: 0.04
+          - upper: 3.5
+            ratio: 0.02
+          - upper: 4.0
+            ratio: 0.0
+          - upper: 999.0
+            ratio: 0.0
+    - key: count_by_price
+      label: 倒金字塔分档
+      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
+      variants:
       - key: count_pyramid_50
         label: 倒金字塔分档 50→0
         role: peer
@@ -111,12 +127,18 @@ families:
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
-            - {upper: 2.0, count: 50}
-            - {upper: 2.5, count: 22}
-            - {upper: 3.0, count: 10}
-            - {upper: 3.5, count: 4}
-            - {upper: 4.0, count: 2}
-            - {upper: 999.0, count: 0}
+          - upper: 2.0
+            count: 50
+          - upper: 2.5
+            count: 22
+          - upper: 3.0
+            count: 10
+          - upper: 3.5
+            count: 4
+          - upper: 4.0
+            count: 2
+          - upper: 999.0
+            count: 0
       - key: count_pyramid_35
         label: 倒金字塔分档 35→0
         role: sensitivity
@@ -124,12 +146,18 @@ families:
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
-            - {upper: 2.0, count: 35}
-            - {upper: 2.5, count: 16}
-            - {upper: 3.0, count: 7}
-            - {upper: 3.5, count: 3}
-            - {upper: 4.0, count: 1}
-            - {upper: 999.0, count: 0}
+          - upper: 2.0
+            count: 35
+          - upper: 2.5
+            count: 16
+          - upper: 3.0
+            count: 7
+          - upper: 3.5
+            count: 3
+          - upper: 4.0
+            count: 1
+          - upper: 999.0
+            count: 0
       - key: count_linear_30
         label: 等差分档 30→0
         role: sensitivity
@@ -137,17 +165,22 @@ families:
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
-            - {upper: 2.0, count: 30}
-            - {upper: 2.5, count: 25}
-            - {upper: 3.0, count: 20}
-            - {upper: 3.5, count: 15}
-            - {upper: 4.0, count: 10}
-            - {upper: 999.0, count: 0}
-
-  - key: fixed_ratio
-    label: 固定比例区间
-    description: 固定担保下限/上限，不随标的价格变化
-    variants:
+          - upper: 2.0
+            count: 30
+          - upper: 2.5
+            count: 25
+          - upper: 3.0
+            count: 20
+          - upper: 3.5
+            count: 15
+          - upper: 4.0
+            count: 10
+          - upper: 999.0
+            count: 0
+    - key: fixed_ratio
+      label: 固定比例区间
+      description: 固定担保下限/上限，不随标的价格变化
+      variants:
       - key: fixed_20_80
         label: 固定比例 20%/80%
         role: sensitivity
@@ -156,13 +189,340 @@ families:
           strategy.collateral_ratio: 0.2
           strategy.max_collateral_ratio: 0.8
           strategy.dynamic_floor.enabled: false
-
-# 报告中的基准（不属于上述族，单独计算）
-benchmarks:
-  - key: atm_roll
-    label: ATM 移仓（无净贷记）
-    description: 与主方案相同张数规则，但关闭净贷记约束
-    net_credit_enabled: false
-  - key: buy_hold
-    label: ETF 买入持有
-    description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
+    benchmarks: &id001
+    - key: atm_roll
+      label: ATM 移仓（无净贷记）
+      description: 与主方案相同张数规则，但关闭净贷记约束
+      net_credit_enabled: false
+    - key: buy_hold
+      label: ETF 买入持有
+      description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
+  '510300':
+    primary: dyn_pyramid_20_04
+    report_variants:
+    - dyn_pyramid_20_04
+    - dyn_pyramid_20_05
+    - count_pyramid_50
+    - count_linear_30
+    - fixed_20_80
+    families:
+    - key: dynamic_floor
+      label: 动态保证金率
+      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      variants:
+      - key: dyn_pyramid_20_04
+        label: '[510300] 动态保证金率 20%→0%（衰减0.4）'
+        role: primary
+        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.2
+          - upper: 3.5
+            ratio: 0.16
+          - upper: 4.0
+            ratio: 0.08
+          - upper: 4.5
+            ratio: 0.03
+          - upper: 5.0
+            ratio: 0.01
+          - upper: 999
+            ratio: 0
+      - key: dyn_pyramid_20_05
+        label: '[510300] 动态保证金率 20%→0%（衰减0.5）'
+        role: sensitivity
+        note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.2
+          - upper: 3.5
+            ratio: 0.16
+          - upper: 4.0
+            ratio: 0.07
+          - upper: 4.5
+            ratio: 0.025
+          - upper: 5.0
+            ratio: 0.005
+          - upper: 999
+            ratio: 0
+      - key: dyn_pyramid_12_05
+        label: '[510300] 动态保证金率 12%→0%（衰减0.4）'
+        role: sensitivity
+        note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.12
+          - upper: 3.5
+            ratio: 0.09
+          - upper: 4.0
+            ratio: 0.04
+          - upper: 4.5
+            ratio: 0.015
+          - upper: 5.0
+            ratio: 0.005
+          - upper: 999
+            ratio: 0
+      - key: dyn_step08
+        label: '[510300] 动态保证金率 8%→0%（等差2%）'
+        role: sensitivity
+        note: 等差递减、4.0以上0；作为金字塔结构的对照
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.12
+          - upper: 3.5
+            ratio: 0.1
+          - upper: 4.0
+            ratio: 0.08
+          - upper: 4.5
+            ratio: 0.06
+          - upper: 5.0
+            ratio: 0.04
+          - upper: 999
+            ratio: 0
+    - key: count_by_price
+      label: 倒金字塔分档
+      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
+      variants:
+      - key: count_pyramid_50
+        label: '[510300] 倒金字塔分档 50→0'
+        role: peer
+        note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 3.5
+            count: 50
+          - upper: 4.0
+            count: 22
+          - upper: 4.5
+            count: 10
+          - upper: 5.0
+            count: 4
+          - upper: 999
+            count: 0
+      - key: count_pyramid_35
+        label: '[510300] 倒金字塔分档 35→0'
+        role: sensitivity
+        note: 底档缩小，验证张数尺度敏感性
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 3.5
+            count: 35
+          - upper: 4.0
+            count: 16
+          - upper: 4.5
+            count: 7
+          - upper: 5.0
+            count: 3
+          - upper: 999
+            count: 0
+      - key: count_linear_30
+        label: '[510300] 等差分档 30→0'
+        role: sensitivity
+        note: 等差递减对照，验证金字塔结构是否优于等差
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 3.5
+            count: 30
+          - upper: 4.0
+            count: 25
+          - upper: 4.5
+            count: 20
+          - upper: 5.0
+            count: 15
+          - upper: 999
+            count: 0
+    - key: fixed_ratio
+      label: 固定比例区间
+      description: 固定担保下限/上限，不随标的价格变化
+      variants:
+      - key: fixed_20_80
+        label: '[510300] 固定比例 20%/80%'
+        role: sensitivity
+        note: 最基础的静态方案，作为动态方案的基线对照
+        params:
+          strategy.collateral_ratio: 0.2
+          strategy.max_collateral_ratio: 0.8
+          strategy.dynamic_floor.enabled: false
+    benchmarks:
+    - key: atm_roll
+      label: ATM 移仓（无净贷记）
+      description: 与主方案相同张数规则，但关闭净贷记约束
+      net_credit_enabled: false
+    - key: buy_hold
+      label: ETF 买入持有
+      description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
+  '510500':
+    primary: dyn_pyramid_20_04
+    report_variants:
+    - dyn_pyramid_20_04
+    - dyn_pyramid_20_05
+    - count_pyramid_50
+    - count_linear_30
+    - fixed_20_80
+    families:
+    - key: dynamic_floor
+      label: 动态保证金率
+      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      variants:
+      - key: dyn_pyramid_20_04
+        label: '[510500] 动态保证金率 20%→0%（衰减0.4）'
+        role: primary
+        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 5.0
+            ratio: 0.2
+          - upper: 6.0
+            ratio: 0.16
+          - upper: 7.0
+            ratio: 0.08
+          - upper: 8.0
+            ratio: 0.03
+          - upper: 999
+            ratio: 0
+      - key: dyn_pyramid_20_05
+        label: '[510500] 动态保证金率 20%→0%（衰减0.5）'
+        role: sensitivity
+        note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 5.0
+            ratio: 0.2
+          - upper: 6.0
+            ratio: 0.16
+          - upper: 7.0
+            ratio: 0.07
+          - upper: 8.0
+            ratio: 0.025
+          - upper: 999
+            ratio: 0
+      - key: dyn_pyramid_12_05
+        label: '[510500] 动态保证金率 12%→0%（衰减0.4）'
+        role: sensitivity
+        note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 5.0
+            ratio: 0.12
+          - upper: 6.0
+            ratio: 0.09
+          - upper: 7.0
+            ratio: 0.04
+          - upper: 8.0
+            ratio: 0.015
+          - upper: 999
+            ratio: 0
+      - key: dyn_step08
+        label: '[510500] 动态保证金率 8%→0%（等差2%）'
+        role: sensitivity
+        note: 等差递减、4.0以上0；作为金字塔结构的对照
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 5.0
+            ratio: 0.12
+          - upper: 6.0
+            ratio: 0.1
+          - upper: 7.0
+            ratio: 0.08
+          - upper: 8.0
+            ratio: 0.06
+          - upper: 999
+            ratio: 0
+    - key: count_by_price
+      label: 倒金字塔分档
+      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
+      variants:
+      - key: count_pyramid_50
+        label: '[510500] 倒金字塔分档 50→0'
+        role: peer
+        note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 5.5
+            count: 50
+          - upper: 6.5
+            count: 22
+          - upper: 7.5
+            count: 10
+          - upper: 8.5
+            count: 4
+          - upper: 999
+            count: 0
+      - key: count_pyramid_35
+        label: '[510500] 倒金字塔分档 35→0'
+        role: sensitivity
+        note: 底档缩小，验证张数尺度敏感性
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 5.5
+            count: 35
+          - upper: 6.5
+            count: 16
+          - upper: 7.5
+            count: 7
+          - upper: 8.5
+            count: 3
+          - upper: 999
+            count: 0
+      - key: count_linear_30
+        label: '[510500] 等差分档 30→0'
+        role: sensitivity
+        note: 等差递减对照，验证金字塔结构是否优于等差
+        params:
+          strategy.count_by_price.enabled: true
+          strategy.count_by_price.bands:
+          - upper: 5.5
+            count: 30
+          - upper: 6.5
+            count: 25
+          - upper: 7.5
+            count: 20
+          - upper: 8.5
+            count: 15
+          - upper: 999
+            count: 0
+    - key: fixed_ratio
+      label: 固定比例区间
+      description: 固定担保下限/上限，不随标的价格变化
+      variants:
+      - key: fixed_20_80
+        label: '[510500] 固定比例 20%/80%'
+        role: sensitivity
+        note: 最基础的静态方案，作为动态方案的基线对照
+        params:
+          strategy.collateral_ratio: 0.2
+          strategy.max_collateral_ratio: 0.8
+          strategy.dynamic_floor.enabled: false
+    benchmarks:
+    - key: atm_roll
+      label: ATM 移仓（无净贷记）
+      description: 与主方案相同张数规则，但关闭净贷记约束
+      net_credit_enabled: false
+    - key: buy_hold
+      label: ETF 买入持有
+      description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
+benchmarks: *id001

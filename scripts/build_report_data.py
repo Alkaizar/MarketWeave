@@ -31,10 +31,14 @@ REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict:
-    """加载方案注册表。"""
+    """加载方案注册表（多标的：symbols.{标的}.{families, primary, ...}）。"""
     payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not payload.get("families") or not payload.get("primary"):
-        raise ValueError(f"{path} 缺少 families 或 primary")
+    symbols = payload.get("symbols")
+    if not symbols:
+        raise ValueError(f"{path} 缺少 symbols 段")
+    for symbol, reg in symbols.items():
+        if not reg.get("families") or not reg.get("primary"):
+            raise ValueError(f"{path} 标的 {symbol} 缺少 families 或 primary")
     return payload
 
 
@@ -189,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     registry = load_registry()
-    symbols = args.symbols or [registry["symbol"]]
+    symbols = args.symbols or list(registry["symbols"].keys())
 
     data = {
         "meta": {
@@ -201,7 +205,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     for symbol in symbols:
         print(f"\n=== {symbol} ===")
-        data["symbols"][symbol] = build_symbol(symbol, registry)
+        if symbol not in registry["symbols"]:
+            raise ValueError(f"注册表无标的 {symbol} 的档位配置，可用: {list(registry['symbols'])}")
+        data["symbols"][symbol] = build_symbol(symbol, registry["symbols"][symbol])
 
     # 策略实验数据（A/D/E），供报告折叠区展示
     print("\n=== 策略实验 ===")

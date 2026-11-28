@@ -6,39 +6,43 @@
 ## 架构
 
 ```
-config/strategy_registry.yaml   ← 方案注册（策略族 + 参数组 + 调参记录）
+config/strategy_registry.yaml   ← 方案注册（symbols.标的.策略族/参数组 + 调参记录）
         ↓
 scripts/build_report_data.py    ← 按注册表跑回测 + 跑实验，产出 JSON
         ↓
-outputs/backtest/report_data.json  ← 统一 schema（meta + symbols + experiments）
+scripts/build_portfolio_data.py ← 三标的共同区间独立跑、等权合成组合数据
         ↓
-scripts/generate_report.py      ← 渲染 HTML（浅底研报风）
+outputs/backtest/report_data.json  ← 统一 schema（meta + symbols + experiments + portfolio）
         ↓
-outputs/backtest/report.html
+scripts/generate_report.py      ← 渲染 4 详情页 + 1 汇总页（浅底研报风）
+        ↓
+outputs/backtest/report_{159915,510300,510500,portfolio}.html + report.html（汇总）
 ```
 
-数据与展示分离：加参数组只改注册表，不改渲染代码；加标的用 `--symbols`。
+数据与展示分离：加参数组只改注册表，不改渲染代码；加标的在 `symbols` 下加一段配置。所有页面顶部有导航，点击切换。
 
 ## 生成命令
 
 ```bash
-# 跑回测 + 6 组实验，生成数据（默认读注册表标的）
+# 跑三标的回测 + 6 组实验，生成数据（默认读注册表全部标的）
 python scripts/build_report_data.py
+# 只跑单个标的（用于验证档位改动）
+python scripts/build_report_data.py --symbols 159915
 
-# 多标的
-python scripts/build_report_data.py --symbols 159915 510300
+# 生成组合数据（须在 build_report_data.py 之后，共同区间 2022-09 起）
+python scripts/build_portfolio_data.py
 
-# 渲染 HTML（单标的输出 report.html，多标的输出 report_<代码>.html）
+# 渲染：4 详情页 + 组合页 + 汇总页 report.html
 python scripts/generate_report.py
-python scripts/generate_report.py --symbols 159915 510300
 ```
 
-`build_report_data.py` 会多跑一遍实验（约 1–2 分钟）。生成后脚本抽取内联 JS 到 `_check_*.js`，`node --check` 校验后删除。
+`build_report_data.py` 会多跑一遍实验（约 1–2 分钟，三标的共 15 组回测）。生成后脚本抽取内联 JS 到 `_check_*.js`，`node --check` 校验后删除。汇总页/组合页无 JS。
 
 ## 方案注册表
 
-`config/strategy_registry.yaml` 是方案的唯一来源：
+`config/strategy_registry.yaml` 是方案的唯一来源，顶层结构为 `symbols: {标的: {...}}` + 全局 `benchmarks`：
 
+- **symbols.标的**：每套有独立的 `primary` / `report_variants` / `families`。**绝对价格档位不可跨标的复用**——159915 的 `<1.0/1.5/.../4.0` 直接套到 510300 会一手不开。
 - **策略族 families**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/assumptions.md`）。
 - **参数组 variants**：族内具体参数，带 `key` / `label` / `role` / `note` / `params`。
   - `role: primary` 主方案（全表唯一）
@@ -93,7 +97,11 @@ python scripts/generate_report.py --symbols 159915 510300
 
 ## 报告结构（决策漏斗）
 
-1. **回测结论 Backtest Conclusion** — h2 标题在框外，框内两层：① 整体思路（现金担保卖沽 + 滚动移仓赚时间价值）；② 综合表现最优方案的介绍（分档担保、越跌越加 + 收益/回撤/卡玛数字）与买入持有对比；③ 净贷记与风险提示。配 4 个关键数字卡。口径说明不在此重复——保证金公式在「策略规则」章节，回测区间在副标题
+**页面组织**：4 个详情页（159915/510300/510500/组合）+ 1 个汇总页 `report.html`。每页顶部有统一导航，纯链接跳转（无 iframe，可分享单页）。汇总页含三标的 + 组合的横向对比表、口径提示与导航入口；组合页含共同区间的成员表现与合成口径。
+
+详情页章节按决策漏斗排列：
+
+1. **回测结论 Backtest Conclusion** — h2 标题在框外，框内两层：① 整体思路（现金担保卖沽 + 滚动移仓赚时间价值）；② 综合表现最优方案的介绍（分档担保、越跌越加 + 收益/回撤/卡玛数字）与买入持有对比；③ 净贷记与风险提示。配 4 个关键数字卡。口径说明不在此重复——保证金公式在「策略规则」章节，回测区间在副标题。排名描述（最高/次高）按该标的报告参数组动态计算
 2. **风险收益 Risk–Return** — 主表 5 行 + 折叠区。回答"做哪种策略"
 3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=分档方案，列=价格区间。回答"参数怎么设"
 4. **权益曲线** — 图例只留方案主体名（去括号与数字）
@@ -121,14 +129,12 @@ python scripts/generate_report.py --symbols 159915 510300
 
 实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
 
-## 组合回测（待办）
+## 组合回测（已实施：组合层包装）
 
-三标的组合（每标的保证金 ≤ 总资金 50%）尚未实施。两种方案：
+`scripts/build_portfolio_data.py` 生成组合数据：三标的在**共同区间 2022-09-19 起**各自独立跑主方案，权益曲线按日期对齐后**等权合成**。组合页 `report_portfolio.html` 展示结果。
 
-- **组合层包装**：各标的独立跑回测，权益曲线按权重合成。实现简单，但非真实共享资金池。
-- **引擎多标的改造**：`BacktestConfig` 支持 `symbols: list`，策略层维护 `dict[symbol, Position]`，共享现金。改动大，但能反映资金竞争。
-
-建议先做组合层包装验证方向，再决定是否改引擎。
+- **口径边界**：各标的独立资金池，**非共享资金池、无资金竞争**；合成后资金规模等于单标的资金（各出 1/3）。若要测资金竞争，需引擎多标的改造（`BacktestConfig` 支持 `symbols: list`，策略层维护 `dict[symbol, Position]`、共享现金），改动大，暂不实施。
+- **共同区间**：510300 期权自 2019-12 起、另两个自 2022-09 起；组合取交集以避免前三年只有单个标的的失真。510300 早期数据保留在其详情页。
 
 ## 口径
 
