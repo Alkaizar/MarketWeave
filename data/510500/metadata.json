@@ -15,7 +15,6 @@
     "opt_basic",
     "opt_daily"
   ],
-  "last_incremental_at": "2026-11-28T18:32:32",
   "etf_first_date": "20191223",
-  "last_full_refresh_at": "2026-11-28T19:06:33"
+  "last_refresh_at": "2026-11-28T19:06:33"
 }

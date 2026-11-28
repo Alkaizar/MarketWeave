@@ -15,5 +15,5 @@
   "option_contract_rows": 1818,
   "option_daily_rows": 122210,
   "etf_first_date": "20221212",
-  "last_full_refresh_at": "2026-11-28T19:06:40"
+  "last_refresh_at": "2026-11-28T19:06:40"
 }
