@@ -257,18 +257,31 @@ def build_html(symbol: str) -> str:
     sens_rows: list[str] = []
     for key, v in variants.items():
         marker = " ★" if key == primary_key else ""
-        cells, _unit = _param_cells(v, edges)
-        note = f"<br><span class='sub'>{v['note']}</span>" if v["role"] == "primary" else ""
-        sens_rows.append(
-            "<tr>"
-            f"<td><strong>{v['label']}{marker}</strong>{note}</td>"
-            + "".join(f"<td class='num'>{c}</td>" for c in cells)
-            + "</tr>"
-        )
+        cells, unit = _param_cells(v, edges)
+        if unit == "static":
+            # 固定比例不分区间：合并单元格，直接写参数值
+            params = v.get("params", {})
+            lo = params.get("strategy.collateral_ratio", 0)
+            hi = params.get("strategy.max_collateral_ratio", 0)
+            span_cell = (
+                f"<td class='num' colspan='{len(edges)}'>"
+                f"下限 {lo:.0%} / 上限 {hi:.0%}（与价格无关）</td>"
+            )
+            sens_rows.append(
+                "<tr>"
+                f"<td><strong>{v['label']}{marker}</strong></td>{span_cell}</tr>"
+            )
+        else:
+            sens_rows.append(
+                "<tr>"
+                f"<td><strong>{v['label']}{marker}</strong></td>"
+                + "".join(f"<td class='num'>{c}</td>" for c in cells)
+                + "</tr>"
+            )
     sens_table = "\n".join(sens_rows)
     sens_header = "".join(
-        (f"<th>&lt;{hi:g}</th>" if lo == 0 else f"<th>{lo:g}–{hi:g}</th>")
-        if hi < 999 else f"<th>≥{lo:g}</th>"
+        (f"<th class='num'>&lt;{hi:g}</th>" if lo == 0 else f"<th class='num'>{lo:g}–{hi:g}</th>")
+        if hi < 999 else f"<th class='num'>≥{lo:g}</th>"
         for lo, hi in edges
     )
 
@@ -379,6 +392,7 @@ h2 .en {{ font-size: 13px; font-weight: 400; color: #9ca3af; margin-left: 8px; }
 #equityChart {{ width: 100%; height: 380px; }}
 table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }}
 th {{ background: #f3f4f6; padding: 9px 8px; text-align: left; font-weight: 600; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }}
+th.num {{ text-align: right; }}
 td {{ padding: 7px 8px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }}
 tr:hover td {{ background: #fafafa; }}
 .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
@@ -427,7 +441,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <div class="panel">
 <div class="table-wrap">
 <table class="compare">
-<tr><th>策略 Strategy</th><th>累计收益<br><span class="en">Total Return</span></th><th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th><th>Calmar<br><span class="en">年化收益÷回撤</span></th><th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th><th>滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+<tr><th>策略 Strategy</th><th class="num">累计收益<br><span class="en">Total Return</span></th><th class="num">年化收益<br><span class="en">Annualized</span></th><th class="num">最大回撤<br><span class="en">Max Drawdown</span></th><th class="num">Calmar<br><span class="en">年化收益÷回撤</span></th><th class="num">胜率<br><span class="en">Win Rate</span></th><th class="num">已实现损益<br><span class="en">Realized P&amp;L</span></th><th class="num">滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
 {perf_table}
 </table>
 </div>
