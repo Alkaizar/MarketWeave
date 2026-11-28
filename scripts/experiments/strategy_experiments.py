@@ -11,7 +11,6 @@
 已实现实验（2026-11-28，159915）：
     A 价格分位：用 ETF 滚动历史分位替代绝对价格档位
     D 趋势过滤：移仓日跌破均线则平仓离场，站上均线恢复
-    E 回撤自适应：账户回撤超阈值时不开仓
 """
 
 from __future__ import annotations
@@ -43,6 +42,7 @@ def run_experiment(
     patch_open: Callable | None = None,
     patch_floor: Callable | None = None,
     patch_roll: Callable | None = None,
+    patch_select_roll: Callable | None = None,
     symbol: str = "159915",
     return_trades: bool = False,
 ):
@@ -55,11 +55,15 @@ def run_experiment(
                      签名 (self, spot) -> float
         patch_roll: 替换 ShortPutStrategy.roll_position 的函数；
                     签名 (self, trade_date, spot) -> None
+        patch_select_roll: 替换 short_put 模块里的 select_roll 函数
         symbol: 标的
     """
+    from optionlab.backtest.strategies import short_put as sp_module
+
     orig_open = ShortPutStrategy.open_position
     orig_floor = ShortPutStrategy._floor_ratio
     orig_roll = ShortPutStrategy.roll_position
+    orig_select_roll = sp_module.select_roll
     try:
         if patch_open is not None:
             ShortPutStrategy.open_position = patch_open
@@ -67,6 +71,8 @@ def run_experiment(
             ShortPutStrategy._floor_ratio = patch_floor
         if patch_roll is not None:
             ShortPutStrategy.roll_position = patch_roll
+        if patch_select_roll is not None:
+            sp_module.select_roll = patch_select_roll
         cfg = load_backtest_config()
         cfg.backtest.symbol = symbol
         result = run_backtest(cfg)
@@ -77,6 +83,7 @@ def run_experiment(
         ShortPutStrategy.open_position = orig_open
         ShortPutStrategy._floor_ratio = orig_floor
         ShortPutStrategy.roll_position = orig_roll
+        sp_module.select_roll = orig_select_roll
 
 
 # ---------- 实验 A：价格分位 ----------
@@ -106,8 +113,11 @@ def quantile_experiment(
                 return ratio
         return 0.0
 
+    from optionlab.backtest.strategies import short_put as sp_module
+
     orig_open = ShortPutStrategy.open_position
     orig_roll = ShortPutStrategy.roll_position
+    orig_select_roll = sp_module.select_roll
 
     def patch_open(self, trade_date, spot):
         self._exp_date = trade_date
@@ -117,8 +127,16 @@ def quantile_experiment(
         self._exp_date = trade_date
         return orig_roll(self, trade_date, spot)
 
+    def patch_select_roll(*args, **kwargs):
+        # 高分位（担保下限 0）时，不为凑净贷记开仓——直接离场，
+        # 避免"只开 1 张"绕过策略意图。
+        if kwargs.get("min_collateral_ratio", 0) == 0:
+            return None, 0
+        return orig_select_roll(*args, **kwargs)
+
     return run_experiment(
         patch_open=patch_open, patch_floor=patch_floor, patch_roll=patch_roll,
+        patch_select_roll=patch_select_roll,
         return_trades=return_trades,
     )
 
@@ -153,31 +171,11 @@ def trend_experiment(
         close_settle = float(old_row["settle"].iloc[0])
         close_cost = close_settle * pos.contract.multiplier * pos.contracts_count
         close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
-        # 引擎 _finalize_no_roll 不释放担保（原生路径罕见触发未暴露），这里手动补上
+        # 此处在 orig_roll 之前拦截，担保尚未释放，需先补释放
         self.cash += pos.collateral - close_cost - close_tx_cost.total
         self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
 
     return run_experiment(patch_roll=patch_roll, symbol=symbol, return_trades=return_trades)
-
-
-# ---------- 实验 E：回撤自适应 ----------
-def drawdown_experiment(
-    threshold: float = 0.05, symbol: str = "159915", return_trades: bool = False
-):
-    """账户权益回撤超阈值时不开新仓。"""
-    orig_open = ShortPutStrategy.open_position
-
-    def patch_open(self, trade_date, spot):
-        peak = getattr(self, "_exp_peak", self.config.backtest.capital)
-        eq = self.equity
-        peak = max(peak, eq)
-        self._exp_peak = peak
-        dd = (peak - eq) / peak if peak > 0 else 0
-        if dd >= threshold:
-            return
-        return orig_open(self, trade_date, spot)
-
-    return run_experiment(patch_open=patch_open, symbol=symbol, return_trades=return_trades)
 
 
 def collect_experiments() -> list[dict]:
@@ -195,17 +193,13 @@ def collect_experiments() -> list[dict]:
         "A": (
             "以 ETF 收盘价的历史分位替代绝对价格档位：分位越低担保下限越高"
             "（<0.2→20%、<0.4→10%、<0.6→5%、≥0.6→不开仓）。"
-            "500 日窗口最优 +17.97%/卡玛 0.80，120 日窗口大亏 −39%——分位法对窗口极敏感。"
+            "500 日窗口最优 +15.10%/卡玛 0.36，120 日窗口大亏 −38%——分位法对窗口极敏感。"
         ),
         "D": (
             "移仓日跌破 N 日均线则平仓离场、不新开仓；站上均线后的移仓日恢复滚动。"
             "离场与进场都在移仓日检查，节奏对称。三组均线全部大幅亏损"
-            "（MA20 −14.99%、MA60 −9.64%、MA120 −10.91%）——每次离场都错过权利金，"
+            "（MA20 −11.12%、MA60 −5.24%、MA120 −6.83%）——每次离场都错过权利金，"
             "重新进场又滞后，证明趋势择时不适合这个机械滚动的卖沽框架。"
-        ),
-        "E": (
-            "跟踪账户权益峰值，回撤达到阈值时暂停开新仓，权益创新高后恢复；不主动平仓。"
-            "2%~10% 三档全部无变化——主方案最大回撤仅 −4.85%，未触发阈值，该风控对当前策略无效。"
         ),
     }
 
@@ -243,23 +237,6 @@ def collect_experiments() -> list[dict]:
             }
         )
 
-    for th in (0.02, 0.05, 0.10):
-        p, trades = drawdown_experiment(threshold=th, return_trades=True)
-        rows.append(
-            {
-                "trades": trades,
-                "group": "E",
-                "group_detail": group_details["E"],
-                "label": f"回撤自适应 {th:.0%}",
-                "param": f"回撤≥{th:.0%}停开",
-                "detail": (
-                    f"跟踪账户权益峰值，当权益自峰值回撤达到 {th:.0%} 时暂停开新仓，"
-                    "权益创新高后恢复；不主动平已有仓位。"
-                ),
-                "perf": p.to_dict(),
-            }
-        )
-
     return rows
 
 
@@ -281,9 +258,6 @@ def main() -> None:
     for ma in (20, 60, 120):
         _show(f"MA{ma}", trend_experiment(ma=ma))
 
-    print("\n=== E 回撤自适应 ===")
-    for th in (0.02, 0.05, 0.10):
-        _show(f"回撤>{th:.0%}", drawdown_experiment(threshold=th))
 
 
 if __name__ == "__main__":

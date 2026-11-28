@@ -22,7 +22,7 @@ outputs/backtest/report.html
 ## 生成命令
 
 ```bash
-# 跑回测 + 9 组实验，生成数据（默认读注册表标的）
+# 跑回测 + 6 组实验，生成数据（默认读注册表标的）
 python scripts/build_report_data.py
 
 # 多标的
@@ -80,7 +80,7 @@ python scripts/generate_report.py --symbols 159915 510300
 4. **写进注册表**：新增一套 families/variants，或给现有族加新标的的参数组（用 key 区分，如 `dyn_510300_30`）。`symbol` 字段或 `--symbols` 指向新标的。
 5. **跑基准 + 实验**：`build_report_data.py --symbols <代码>`，检查主方案收益/回撤是否异常（收益全负或零笔数说明档位设错）。
 6. **出报告**：`generate_report.py --symbols <代码>`，核对执行摘要数字、主表 5 行、参数矩阵区间列是否匹配新档位。
-7. **实验复用**：`scripts/experiments/strategy_experiments.py` 的 A/D/E 实验默认读 159915。给 `load_etf(symbol)` 传新标的即可复用；`collect_experiments()` 里若写死标的需改。
+7. **实验复用**：`scripts/experiments/strategy_experiments.py` 的 A/D 实验默认读 159915。给 `load_etf(symbol)` 传新标的即可复用；`collect_experiments()` 里若写死标的需改。
 
 已探明但**暂未实施**的档位草案（供下次直接用）：
 
@@ -115,8 +115,7 @@ python scripts/generate_report.py --symbols 159915 510300
 
 三个坑：
 - patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
-- 实验里若走 `_finalize_no_roll` 平仓离场，须手动补 `self.cash += pos.collateral - close_cost - tx_cost`——引擎该方法不释放担保（引擎侧待修）。
-- 实验逐笔记录全量落盘（9 组约 200KB），换标的后需重跑。
+- 实验逐笔记录全量落盘（6 组约 130KB），换标的后需重跑。
 
 **引擎已修缺陷（2026-11-28）**：`open_position` 原先不检查合约移仓日是否已过，中途离场后重开会选到当月合约、永远等不到移仓日而持有到末日。现由引擎注入 `roll_dates`，`open_position` 排除移仓日已过的到期月（等价于"离场重开也开次月"）。诊断确认 8 个正式方案均只开仓 1 次，修复零影响，主方案 +22.49% 不变。
 

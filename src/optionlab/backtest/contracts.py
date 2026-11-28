@@ -218,7 +218,8 @@ def available_contracts(
     """
     day = daily.loc[daily["trade_date"].eq(pd.Timestamp(trade_date))].copy()
     if day.empty:
-        return pd.DataFrame()
+        # 返回带列的空帧，避免调用方 frame["ts_code"] 抛 KeyError
+        return day.iloc[0:0]
     if etf is not None and not etf.empty:
         prev_close = etf.loc[etf["date"].eq(pd.Timestamp(trade_date)), "pre_close"]
         if not prev_close.empty:

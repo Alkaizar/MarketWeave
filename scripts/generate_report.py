@@ -337,7 +337,7 @@ def build_html(symbol: str) -> str:
         if detail not in experiment_details:
             experiment_details.append(detail)
     collapsed_table = "\n".join(collapsed_rows)
-    # 表下机制说明按实验组去重（A/D/E 各一条，不逐参数重复）
+    # 表下机制说明按实验组去重（A/D 各一条，不逐参数重复）
     experiment_notes = "<ul class='note'>" + "\n".join(
         f"<li>{d}</li>" for d in experiment_details
     ) + "</ul>" if experiment_details else "<p class='hint'>无实验数据</p>"
@@ -569,7 +569,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 </div>
 <p class="hint" style="margin-top:14px;"><strong>实验机制说明</strong>（上表"实验·"行的参数列仅列简短标识，机制如下；完整设计与踩坑见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
 {experiment_notes}
-<p class="hint">三项实验均未超越主方案，故不纳入主表。实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
+<p class="hint">两项实验均未超越主方案，故不纳入主表。实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
 </div>
 </details>
 

@@ -42,7 +42,8 @@ class Position:
     contracts_count: int
     entry_date: pd.Timestamp
     entry_premium: float  # 开仓权利金总额（元）
-    collateral: float  # 现金担保（元）
+    entry_cost: float = 0.0  # 开仓时支付的成本（手续费+滑点），计入首笔 pnl
+    collateral: float = 0.0  # 现金担保（元）
     spot_at_entry: float = 0.0  # 开仓日标的 ETF 收盘价
     roll_count: int = 0  # 同一仓位已滚动次数
 
@@ -167,10 +168,12 @@ class ShortPutStrategy:
                 if expiry not in expiry_to_roll or roll_day > expiry_to_roll[expiry]:
                     expiry_to_roll[expiry] = roll_day
             valid_expiries = {
-                exp for exp, roll_day in expiry_to_roll.items() if roll_day >= trade_date
+                exp for exp, roll_day in expiry_to_roll.items() if roll_day > trade_date
             }
-            if valid_expiries:
-                frame = frame[frame["maturity_date"].isin(valid_expiries)].copy()
+            if not valid_expiries:
+                # 所有到期月的移仓日都已过，开仓后永远等不到移仓日
+                return
+            frame = frame[frame["maturity_date"].isin(valid_expiries)].copy()
         chosen = select_atm(
             frame,
             spot,
@@ -194,6 +197,7 @@ class ShortPutStrategy:
             contracts_count=count,
             entry_date=trade_date,
             entry_premium=premium,
+            entry_cost=cost.total,
             collateral=collateral,
             spot_at_entry=spot,
         )
@@ -237,6 +241,8 @@ class ShortPutStrategy:
                 if loss >= rules.stop_loss_premium_multiple * pos.entry_premium:
                     exit_reason = f"STOP_LOSS({rules.stop_loss_premium_multiple}x)"
             if exit_reason:
+                # 出场规则触发时尚未释放担保，此处补释放
+                self.cash += pos.collateral - close_cost - close_tx_cost.total
                 self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
                 return
 
@@ -249,6 +255,7 @@ class ShortPutStrategy:
         expiries = sorted(frame["maturity_date"].unique().tolist())
         candidates = [e for e in expiries if e > pos.contract.maturity_date]
         if not candidates:
+            # 担保已在上方释放，此处只记录离场，不再重复释放
             self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
             return
         if not self.config.strategy.allow_quarterly_fallback:
@@ -332,7 +339,7 @@ class ShortPutStrategy:
                 net_roll_cash_flow=net_flow,
                 fee=close_tx_cost.total + open_tx_cost.total,
                 slippage=close_tx_cost.slippage + open_tx_cost.slippage,
-                pnl=realized - close_tx_cost.total - open_tx_cost.total,
+                pnl=realized - pos.entry_cost - close_tx_cost.total - open_tx_cost.total,
                 roll_target=roll_note,
                 spot_at_entry=pos.spot_at_entry,
                 spot_at_roll=spot,
@@ -374,7 +381,7 @@ class ShortPutStrategy:
         tx_cost: float,
     ) -> None:
         """无可用合约时平旧仓离场。"""
-        realized = pos.entry_premium - close_cost - tx_cost
+        realized = pos.entry_premium - close_cost - tx_cost - pos.entry_cost
         self.trades.append(
             TradeRecord(
                 entry_date=pos.entry_date.strftime("%Y-%m-%d"),
@@ -396,6 +403,8 @@ class ShortPutStrategy:
                 closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )
+        # 本方法不释放担保——由调用方负责（roll_position 已在平仓时释放；
+        # engine 到期强平路径须在调用前补释放）。
         self.position = None
 
     def close_final_position(self, trade_date: pd.Timestamp) -> None:
@@ -409,7 +418,7 @@ class ShortPutStrategy:
         close_cost = settle * pos.contract.multiplier * pos.contracts_count
         tx = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
         self.cash += pos.collateral - close_cost - tx.total
-        realized = pos.entry_premium - close_cost - tx.total
+        realized = pos.entry_premium - close_cost - tx.total - pos.entry_cost
         self.trades.append(
             TradeRecord(
                 entry_date=pos.entry_date.strftime("%Y-%m-%d"),

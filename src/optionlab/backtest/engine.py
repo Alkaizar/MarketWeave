@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from optionlab.backtest.config import BacktestConfig, load_backtest_config
+from optionlab.backtest.costs import calculate_cost
 from optionlab.backtest.metrics import Performance, compute_performance
 from optionlab.backtest.strategies.short_put import ShortPutStrategy
 from optionlab.config import load_config
@@ -178,7 +179,10 @@ def run_backtest(
                 settle = float(row["settle"].iloc[0])
                 pos = strategy.position
                 close_cost = settle * pos.contract.multiplier * pos.contracts_count
-                strategy._finalize_no_roll(pos, current, close_cost, 0.0)
+                tx = calculate_cost(close_cost, pos.contracts_count, cfg.costs)
+                # 到期强平：_finalize_no_roll 不释放担保，此处补释放
+                strategy.cash += pos.collateral - close_cost - tx.total
+                strategy._finalize_no_roll(pos, current, close_cost, tx.total)
 
         # 移仓优先（Roll Out）：仅当今天是当前持仓到期日对应的移仓日
         should_roll = (
