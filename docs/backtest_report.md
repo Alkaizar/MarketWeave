@@ -113,9 +113,12 @@ python scripts/generate_report.py --symbols 159915 510300
 
 `collect_experiments()` 输出标准化数据（label / param 简短标识 / group_detail 组级说明 / perf / trades），由 `build_report_data.py` 写进 JSON。报告折叠区以"实验·"行复用方案表头；表下文字用 group_detail 按组去重。收益最优的价格分位（500日）与趋势过滤（MA20）另加入逐日明细按钮。
 
-两个坑：
+三个坑：
 - patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
+- 实验里若走 `_finalize_no_roll` 平仓离场，须手动补 `self.cash += pos.collateral - close_cost - tx_cost`——引擎该方法不释放担保（引擎侧待修）。
 - 实验逐笔记录全量落盘（9 组约 200KB），换标的后需重跑。
+
+**引擎已修缺陷（2026-11-28）**：`open_position` 原先不检查合约移仓日是否已过，中途离场后重开会选到当月合约、永远等不到移仓日而持有到末日。现由引擎注入 `roll_dates`，`open_position` 排除移仓日已过的到期月（等价于"离场重开也开次月"）。诊断确认 8 个正式方案均只开仓 1 次，修复零影响，主方案 +22.49% 不变。
 
 实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
 

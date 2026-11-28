@@ -94,6 +94,8 @@ class ShortPutStrategy:
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
         self._etf: pd.DataFrame | None = None
+        # 由引擎注入：{移仓日: 对应到期日}；用于排除移仓日已过的合约
+        self.roll_dates: dict = {}
 
     @property
     def equity(self) -> float:
@@ -152,8 +154,23 @@ class ShortPutStrategy:
         return min(fixed, cap)
 
     def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
-        """开仓：严格平值（ATM），现金担保。"""
+        """开仓：严格平值（ATM），现金担保。
+
+        排除移仓日已过的到期月：这些合约开仓后永远等不到自己的移仓日，
+        会一直持有到数据末端（正常首笔开仓在月初，不受影响）。
+        """
         frame = self._available(trade_date)
+        if self.roll_dates:
+            # {到期日: 移仓日}，取每个到期月最近的有效移仓日
+            expiry_to_roll: dict = {}
+            for roll_day, expiry in self.roll_dates.items():
+                if expiry not in expiry_to_roll or roll_day > expiry_to_roll[expiry]:
+                    expiry_to_roll[expiry] = roll_day
+            valid_expiries = {
+                exp for exp, roll_day in expiry_to_roll.items() if roll_day >= trade_date
+            }
+            if valid_expiries:
+                frame = frame[frame["maturity_date"].isin(valid_expiries)].copy()
         chosen = select_atm(
             frame,
             spot,

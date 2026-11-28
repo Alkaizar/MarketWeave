@@ -120,6 +120,8 @@ def run_backtest(
     strategy.set_data(daily, contracts, etf)
 
     roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
+    # 注入移仓日映射，供 open_position 排除"移仓日已过"的合约
+    strategy.roll_dates = roll_map
     dates = sorted(etf["date"].dropna().unique())
 
     # 权益曲线起点 = 首个有可用期权的交易日（期权实际开始日），
