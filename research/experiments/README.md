@@ -41,4 +41,6 @@
 
 - patch `_floor_ratio` 时必须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算分位，结果虚高。
 - 实验函数若依赖标的 ETF 历史，`load_etf(symbol)` 要传对应标的；换标的后实验需重跑。
-- 实验逐笔记录全量落盘（当前 9 组约 200KB），JSON 会变大，属预期。
+- 实验逐笔记录全量落盘（当前 6 组约 130KB），JSON 会变大，属预期。
+- 若实验走 `_finalize_no_roll` 平仓离场，须确认担保释放状态——`roll_position` 路径已释放，引擎到期强平/出场规则在调用前补释放，不可重复。
+- 涉及"想控制仓位"的实验（如价格分位），`_floor_ratio` 只影响开仓保底、不影响移仓张数；移仓张数由净贷记决定，须同时 patch `select_roll` 才能真正限制开仓。

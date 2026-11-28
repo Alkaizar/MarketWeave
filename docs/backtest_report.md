@@ -79,7 +79,7 @@ python scripts/generate_report.py --symbols 159915 510300
 3. **设计整数档位**（用户偏好 0.5 级差，如 3.0/3.5/4.0）：按价格带分 6–7 档，比例序列沿用 20/16/8/3/1/0 或 20/10/5/2/0，**只调边界不调比例含义**。低价区要覆盖样本最低价附近，否则该档不触发。
 4. **写进注册表**：新增一套 families/variants，或给现有族加新标的的参数组（用 key 区分，如 `dyn_510300_30`）。`symbol` 字段或 `--symbols` 指向新标的。
 5. **跑基准 + 实验**：`build_report_data.py --symbols <代码>`，检查主方案收益/回撤是否异常（收益全负或零笔数说明档位设错）。
-6. **出报告**：`generate_report.py --symbols <代码>`，核对执行摘要数字、主表 5 行、参数矩阵区间列是否匹配新档位。
+6. **出报告**：`generate_report.py --symbols <代码>`，核对回测结论数字、主表 5 行、参数矩阵区间列是否匹配新档位。
 7. **实验复用**：`scripts/experiments/strategy_experiments.py` 的 A/D 实验默认读 159915。给 `load_etf(symbol)` 传新标的即可复用；`collect_experiments()` 里若写死标的需改。
 
 已探明但**暂未实施**的档位草案（供下次直接用）：
@@ -93,12 +93,12 @@ python scripts/generate_report.py --symbols 159915 510300
 
 ## 报告结构（决策漏斗）
 
-1. **回测结论 Backtest Conclusion** — 主方案与买入持有的横向对比 + 口径/净贷记提示，配 4 个关键数字卡（累计收益/年化/最大回撤/卡玛比率）
+1. **回测结论 Backtest Conclusion** — h2 标题在框外，框内两层：① 整体思路（现金担保卖沽 + 滚动移仓赚时间价值）；② 综合表现最优方案的介绍（分档担保、越跌越加 + 收益/回撤/卡玛数字）与买入持有对比；③ 净贷记与风险提示。配 4 个关键数字卡。口径说明不在此重复——保证金公式在「策略规则」章节，回测区间在副标题
 2. **风险收益 Risk–Return** — 主表 5 行 + 折叠区。回答"做哪种策略"
 3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=分档方案，列=价格区间。回答"参数怎么设"
 4. **权益曲线** — 图例只留方案主体名（去括号与数字）
 5. **策略规则**
-6. **逐日移仓明细** — 默认折叠，5 个按钮：主方案 / 对照 / 实验·价格分位 / 实验·趋势过滤 / 基准（最后）
+6. **逐日移仓明细** — 默认折叠，5 个按钮，基准放最后：主方案 / 对照 / 实验·价格分位（500日）/ 实验·趋势过滤（MA20）/ 基准
 7. **方法边界**
 
 两表分工：**风险收益放结果，参数敏感放输入**，列完全不同，避免重复。
@@ -111,13 +111,13 @@ python scripts/generate_report.py --symbols 159915 510300
 
 新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，**不改引擎、不进注册表**；超越基准再考虑固化。
 
-`collect_experiments()` 输出标准化数据（label / param 简短标识 / group_detail 组级说明 / perf / trades），由 `build_report_data.py` 写进 JSON。报告折叠区以"实验·"行复用方案表头；表下文字用 group_detail 按组去重。收益最优的价格分位（500日）与趋势过滤（MA20）另加入逐日明细按钮。
+`collect_experiments()` 输出标准化数据（label / param 简短标识 / group_detail 组级说明 / perf / trades），由 `build_report_data.py` 写进 JSON。报告折叠区以"实验·"行复用方案表头；表下文字用 group_detail 按组去重。当前 6 组实验（A 价格分位 3 组 + D 趋势过滤 3 组）均未超越基准；明细按钮取各组中最具代表性的价格分位 500 日与趋势过滤 MA20。回撤自适应实验因设计死锁已撤下（见实验记录）。
 
-三个坑：
+两个坑：
 - patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
 - 实验逐笔记录全量落盘（6 组约 130KB），换标的后需重跑。
 
-**引擎已修缺陷（2026-11-28）**：`open_position` 原先不检查合约移仓日是否已过，中途离场后重开会选到当月合约、永远等不到移仓日而持有到末日。现由引擎注入 `roll_dates`，`open_position` 排除移仓日已过的到期月（等价于"离场重开也开次月"）。诊断确认 8 个正式方案均只开仓 1 次，修复零影响，主方案 +22.49% 不变。
+**引擎已修缺陷（2026-11-28，详见 `docs/assumptions.md`）**：① `open_position` 不检查移仓日是否已过——现注入 `roll_dates` 排除，远月在日历外的除外；② 担保 double-release 与到期强平漏释放；③ 开仓成本未计入 pnl；④ 无列空帧 KeyError；⑤ 移仓选约不过滤；⑥ 行缺失时按最近结算价兜底；⑦ fee/slippage 字段重复；⑧ 删 `_openable_dates()` 死代码。诊断确认 8 个正式方案均只开仓 1 次，全部修复对它们零影响，主方案 +22.49% 不变。新增 7 项状态一致性回归测试（`tests/backtest/test_state_consistency.py`）。
 
 实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
 
