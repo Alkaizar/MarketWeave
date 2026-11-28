@@ -26,6 +26,7 @@ from optionlab.backtest.config import BacktestConfig
 from optionlab.backtest.contracts import (
     Contract,
     available_contracts,
+    resolve_floor,
     select_atm,
     select_roll,
 )
@@ -119,6 +120,13 @@ class ShortPutStrategy:
         self._daily = daily
         self._contracts = contracts
 
+    def _floor_ratio(self, spot: float) -> float:
+        """当前下限比例：动态开启时按标的价格算，否则用静态配置。"""
+        floor_cfg = self.config.strategy.dynamic_floor
+        if floor_cfg.enabled:
+            return resolve_floor(spot, floor_cfg)
+        return self.config.strategy.collateral_ratio
+
     def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
         """开仓：严格平值（ATM），现金担保。"""
         frame = self._available(trade_date)
@@ -130,7 +138,7 @@ class ShortPutStrategy:
         )
         if chosen is None:
             return
-        budget = self.equity * self.config.strategy.collateral_ratio
+        budget = self.equity * self._floor_ratio(spot)
         count = int(budget // chosen.collateral_per_contract)
         if count < 1:
             return
@@ -205,7 +213,7 @@ class ShortPutStrategy:
                     prefer_standard=self.config.strategy.prefer_standard_contract,
                     buffer=params.buffer,
                     max_steps=params.max_strike_steps,
-                    min_collateral_ratio=self.config.strategy.collateral_ratio,
+                    min_collateral_ratio=self._floor_ratio(spot),
                     max_collateral_ratio=self.config.strategy.max_collateral_ratio,
                 )
                 if new_contract is not None:
@@ -229,7 +237,7 @@ class ShortPutStrategy:
                 tie_break=self.config.strategy.tie_break,
             )
             if new_contract is not None:
-                budget = self.equity * self.config.strategy.collateral_ratio
+                budget = self.equity * self._floor_ratio(spot)
                 new_count = int(budget // new_contract.collateral_per_contract)
                 direction = (
                     "Roll Up and Out"

@@ -23,6 +23,39 @@ class BacktestParams(BaseModel):
     end: str | None = None
 
 
+class BandParams(BaseModel):
+    """价格区间下限档位：价格 < upper 时取 ratio。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upper: float = Field(gt=0)
+    ratio: float = Field(ge=0, le=1)
+
+
+class DynamicFloorParams(BaseModel):
+    """动态下限参数：标的价格越高，下限越低。
+
+    band 模式：按价格区间查表（含冗余档位）。
+    formula 模式：floor(K / price × 100) / 100。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    mode: str = Field(default="band", pattern=r"^(band|formula)$")
+    bands: list[BandParams] = Field(default_factory=list)
+    formula_k: float = Field(default=0.5, gt=0)
+
+    @field_validator("bands")
+    @classmethod
+    def _bands_sorted(cls, value: list[BandParams]) -> list[BandParams]:
+        """档位必须按 upper 升序，便于区间查找。"""
+        uppers = [b.upper for b in value]
+        if uppers != sorted(uppers):
+            raise ValueError("bands 必须按 upper 升序排列")
+        return value
+
+
 class NetCreditParams(BaseModel):
     """净贷记滚仓参数。"""
 
@@ -44,6 +77,7 @@ class StrategyParams(BaseModel):
 
     collateral_ratio: float = Field(gt=0, le=1)  # 下限（保底仓位）
     max_collateral_ratio: float = Field(gt=0, le=1)  # 上限（张数硬顶）
+    dynamic_floor: DynamicFloorParams = Field(default_factory=DynamicFloorParams)
     entry_moneyness: str = Field(pattern=r"^atm$")
     tie_break: str = Field(pattern=r"^(otm|itm)$")
     roll_days_before_expiry: int = Field(gt=0, le=30)

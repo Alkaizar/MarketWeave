@@ -9,8 +9,25 @@ backtest:
 
 strategy:
   # 现金担保区间 (Cash-Secured range)
-  collateral_ratio: 0.2         # 下限：保底仓位，上涨月份不低于此
+  collateral_ratio: 0.2         # 静态下限（dynamic_floor.enabled=false 时生效）
   max_collateral_ratio: 0.8     # 上限：张数硬顶，凑净贷记不可超过此
+
+  # 动态下限 (Dynamic Floor): 标的价格越高，下限越低
+  dynamic_floor:
+    enabled: false              # 默认关闭，用静态 collateral_ratio
+    mode: band                  # band=价格区间映射 | formula=常数/价格
+    # mode=band: 每 0.5 一档，含冗余档位（1.5 以下、4.0 以上）
+    bands:
+      - {upper: 1.0, ratio: 0.35}
+      - {upper: 1.5, ratio: 0.30}
+      - {upper: 2.0, ratio: 0.25}
+      - {upper: 2.5, ratio: 0.20}
+      - {upper: 3.0, ratio: 0.15}
+      - {upper: 3.5, ratio: 0.10}
+      - {upper: 4.0, ratio: 0.05}
+      - {upper: 999.0, ratio: 0.00}
+    # mode=formula: floor(K / price * 100) / 100
+    formula_k: 0.5
   # 开仓：严格平值 (ATM, |K - S| 最小)，等距时取虚值档
   entry_moneyness: atm
   tie_break: otm

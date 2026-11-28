@@ -16,11 +16,47 @@ Contract Multiplier（合约乘数）、Standard / Adjusted Contract（标准/�
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
+if TYPE_CHECKING:
+    from optionlab.backtest.config import DynamicFloorParams
+
 STANDARD_MULTIPLIER = 10000.0
+
+
+def resolve_floor(spot: float, config: DynamicFloorParams) -> float:
+    """根据标的 ETF 价格计算动态下限比例（价格越高，下限越低）。
+
+    band 模式按价格区间查表；formula 模式用 floor(K / price × 100) / 100。
+
+    Args:
+        spot: 标的 ETF 收盘价
+        config: 动态下限配置
+
+    Returns:
+        下限比例（0~1）。
+
+    Raises:
+        ValueError: 动态下限未启用、无档位、价格非正或模式未知。
+    """
+    if not config.enabled:
+        raise ValueError("动态下限未启用")
+    if config.mode == "band":
+        if not config.bands:
+            raise ValueError("band 模式下 bands 不可为空")
+        for band in config.bands:
+            if spot < band.upper:
+                return band.ratio
+        return config.bands[-1].ratio
+    if config.mode == "formula":
+        if spot <= 0:
+            raise ValueError("标的价格必须为正")
+        return math.floor(config.formula_k / spot * 100) / 100.0
+    raise ValueError(f"未知动态下限模式: {config.mode}")
 
 
 @dataclass(frozen=True)

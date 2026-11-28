@@ -182,3 +182,35 @@ def test_contract_properties() -> None:
     assert c.premium_per_contract == 500.0
     assert c.collateral_per_contract == 20000.0
     assert c.moneyness(2.2) == pytest.approx(2.0 / 2.2 - 1.0)
+
+
+def test_resolve_floor_band() -> None:
+    """band 模式：价格越高下限越低，含冗余档位。"""
+    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.contracts import resolve_floor
+
+    config = DynamicFloorParams(
+        enabled=True,
+        mode="band",
+        bands=[
+            {"upper": 1.0, "ratio": 0.35},
+            {"upper": 1.5, "ratio": 0.30},
+            {"upper": 2.0, "ratio": 0.25},
+            {"upper": 4.0, "ratio": 0.05},
+            {"upper": 999.0, "ratio": 0.0},
+        ],
+        formula_k=0.5,
+    )
+    assert resolve_floor(0.8, config) == 0.35
+    assert resolve_floor(1.7, config) == 0.25
+    assert resolve_floor(4.2, config) == 0.0
+
+
+def test_resolve_floor_formula() -> None:
+    """formula 模式：floor(K/P*100)/100。"""
+    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.contracts import resolve_floor
+
+    config = DynamicFloorParams(enabled=True, mode="formula", formula_k=0.5)
+    assert resolve_floor(2.0, config) == 0.25
+    assert resolve_floor(4.0, config) == 0.12
