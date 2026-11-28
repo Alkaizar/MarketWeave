@@ -45,6 +45,10 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 # RUF001/002/003 会把中文全角标点误判为歧义字符
 ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
 
+[tool.ruff.lint.per-file-ignores]
+# HTML 模板行天然较长，不强制换行
+"scripts/generate_report.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

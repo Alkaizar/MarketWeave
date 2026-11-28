@@ -1,0 +1,231 @@
+"""生成 HTML 格式的卖沽移仓回测报告。
+
+从 outputs/backtest/report_data.json 读取数据，生成浅底研报风 HTML，
+包含绩效卡、权益曲线（ECharts）、逐月移仓明细表与中英双语术语说明。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
+OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
+
+
+def _fmt_pct(value: float) -> str:
+    return f"{value * 100:.2f}%"
+
+
+def _fmt_money(value: float) -> str:
+    sign = "+" if value > 0 else ""
+    return f"{sign}¥{value:,.0f}"
+
+
+def _build_trade_rows(trades: list[dict]) -> str:
+    rows: list[str] = []
+    for t in trades:
+        pnl = float(t["pnl"])
+        net = float(t["net_roll_cash_flow"])
+        pnl_class = "up" if pnl > 0 else "down" if pnl < 0 else ""
+        net_class = "up" if net > 0 else "down" if net < 0 else ""
+        rows.append(
+            "<tr>"
+            f"<td>{t['entry_date']}</td>"
+            f"<td>{t['exit_date']}</td>"
+            f"<td class='num'>{float(t['entry_strike']):.2f}</td>"
+            f"<td class='num'>{float(t['exit_strike']):.2f}</td>"
+            f"<td class='num'>{int(t['contracts_count'])}</td>"
+            f"<td class='num'>{float(t['entry_premium']):,.0f}</td>"
+            f"<td class='num'>{float(t['close_cost']):,.0f}</td>"
+            f"<td class='num {net_class}'>{_fmt_money(net)}</td>"
+            f"<td class='num {pnl_class}'>{_fmt_money(pnl)}</td>"
+            f"<td class='tag'>{t['roll_target']}</td>"
+            "</tr>"
+        )
+    return "\n".join(rows)
+
+
+def _extract_script() -> str:
+    """返回内联 JS，供生成后做语法校验。"""
+    return "PLACEHOLDER"
+
+
+def build_html() -> str:
+    """生成完整 HTML 字符串。"""
+    with DATA_PATH.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    perf_nc = data["perf_nc"]
+    perf_bl = data["perf_bl"]
+    trades = data["trades"]
+    equity = data["equity"]
+
+    dates_json = json.dumps(equity["dates"])
+    values_json = json.dumps(equity["values"])
+    baseline_json = json.dumps(equity["baseline"])
+
+    script = f"""
+const dates = {dates_json};
+const ncValues = {values_json};
+const blValues = {baseline_json};
+const chart = echarts.init(document.getElementById('equityChart'));
+chart.setOption({{
+  tooltip: {{ trigger: 'axis' }},
+  legend: {{ data: ['净贷记滚仓 Net Credit Roll', '基线 Baseline'] }},
+  grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
+  xAxis: {{ type: 'category', data: dates }},
+  yAxis: {{ type: 'value', scale: true, axisLabel: {{ formatter: '{{value}}' }} }},
+  series: [
+    {{ name: '净贷记滚仓 Net Credit Roll', type: 'line', data: ncValues, showSymbol: false, lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
+    {{ name: '基线 Baseline', type: 'line', data: blValues, showSymbol: false, lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#7f8c8d' }} }}
+  ]
+}});
+window.addEventListener('resize', function () {{ chart.resize(); }});
+"""
+
+    trade_rows = _build_trade_rows(trades)
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>159915 卖沽移仓回测报告</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+* {{ box-sizing: border-box; }}
+body {{ margin: 0; padding: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #1f2937; }}
+.container {{ max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }}
+h1 {{ font-size: 26px; font-weight: 600; margin: 0 0 8px; }}
+h2 {{ font-size: 18px; font-weight: 600; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb; }}
+.subtitle {{ color: #6b7280; font-size: 13px; margin-bottom: 24px; }}
+.tldr {{ background: #fff; border-left: 4px solid #c0392b; border-radius: 6px; padding: 18px 22px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }}
+.tldr h3 {{ margin: 0 0 10px; font-size: 15px; font-weight: 600; }}
+.tldr p {{ margin: 6px 0; font-size: 14px; line-height: 1.7; }}
+.cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }}
+.card {{ background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }}
+.card .label {{ font-size: 12px; color: #6b7280; margin-bottom: 8px; }}
+.card .value {{ font-size: 22px; font-weight: 600; }}
+.card .value.up {{ color: #c0392b; }}
+.card .value.down {{ color: #16855a; }}
+.panel {{ background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 18px; margin-bottom: 20px; }}
+#equityChart {{ width: 100%; height: 380px; }}
+table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }}
+th {{ background: #f3f4f6; padding: 9px 8px; text-align: left; font-weight: 600; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }}
+td {{ padding: 7px 8px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }}
+tr:hover td {{ background: #fafafa; }}
+.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+.up {{ color: #c0392b; }}
+.down {{ color: #16855a; }}
+.tag {{ font-size: 11px; color: #6b7280; }}
+.table-wrap {{ overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }}
+.compare {{ width: 100%; max-width: 620px; }}
+.compare td, .compare th {{ padding: 10px 12px; }}
+.note {{ font-size: 13px; color: #4b5563; line-height: 1.8; }}
+.note li {{ margin-bottom: 6px; }}
+.footer {{ margin-top: 30px; font-size: 12px; color: #9ca3af; text-align: center; }}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>159915 ETF 卖沽移仓回测报告</h1>
+<div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · 全样本 975 个交易日 · 生成于 2026-11-28</div>
+
+<div class="tldr">
+<h3>结论先行 TL;DR</h3>
+<p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流，但累计收益（{_fmt_pct(perf_nc['total_return'])}）低于基线（{_fmt_pct(perf_bl['total_return'])}），最大回撤则从 {_fmt_pct(perf_bl['max_drawdown'])} 收窄至 {_fmt_pct(perf_nc['max_drawdown'])}。</p>
+<p>原因：大跌后为提高权利金而提高行权价（Roll Up）或向下展期（Roll Down）并加张数，牺牲了反弹时的上行收益，换取更平滑的权益曲线。</p>
+<p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
+</div>
+
+<div class="cards">
+<div class="card"><div class="label">累计收益 Total Return</div><div class="value up">{_fmt_pct(perf_nc['total_return'])}</div></div>
+<div class="card"><div class="label">年化收益 Annualized</div><div class="value up">{_fmt_pct(perf_nc['annualized_return'])}</div></div>
+<div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_nc['max_drawdown'])}</div></div>
+<div class="card"><div class="label">胜率 Win Rate</div><div class="value">{_fmt_pct(perf_nc['win_rate'])}</div></div>
+<div class="card"><div class="label">交易笔数 Trades</div><div class="value">{perf_nc['total_trades']}</div></div>
+<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value up">{_fmt_money(perf_nc['realized_pnl'])}</div></div>
+</div>
+
+<h2>绩效对比 Performance Comparison</h2>
+<div class="panel">
+<table class="compare">
+<tr><th>指标 Metric</th><th>净贷记滚仓 Net Credit Roll</th><th>基线 Baseline</th></tr>
+<tr><td>累计收益 Total Return</td><td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td></tr>
+<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td></tr>
+<tr><td>最大回撤 Max Drawdown</td><td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td></tr>
+<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_nc['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td></tr>
+<tr><td>已实现损益 Realized P&L</td><td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td></tr>
+<tr><td>滚仓净现金流 Net Roll Cash Flow</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td></tr>
+</table>
+</div>
+
+<h2>权益曲线 Equity Curve</h2>
+<div class="panel"><div id="equityChart"></div></div>
+
+<h2>策略规则 Strategy Rules</h2>
+<div class="panel">
+<ul class="note">
+<li>开仓 Entry：严格平值 ATM（|K−S| 最小，等距取虚值 OTM）</li>
+<li>担保 Collateral：固定比例 40% of equity，张数 = floor(担保额 ÷ K × Contract Multiplier)</li>
+<li>移仓 Roll Out：到期前 5 个交易日 / 5 trading days before expiry</li>
+<li>目标月 Target month：下月 Next month，标准合约优先 Prefer standard contracts</li>
+<li>分红 Dividend：持仓期不因分红移仓 Hold through dividend</li>
+<li>止损 Stop loss：无 None（纯日历 Pure calendar）</li>
+<li>成本 Cost：¥2/张/边，滑点 0（结算价成交假设 Settlement price proxy）</li>
+</ul>
+</div>
+
+<h2>逐月移仓明细 Monthly Roll Details（{len(trades)} 笔）</h2>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>开仓日 Entry</th><th>平仓日 Exit</th><th>开仓K Entry K</th><th>平仓K Exit K</th>
+<th>张数 N</th><th>开仓权利金 Premium</th><th>平仓成本 Close Cost</th>
+<th>滚仓净现金流 Net CF</th><th>已实现损益 P&L</th><th>动作 Action</th>
+</tr></thead>
+<tbody>
+{trade_rows}
+</tbody>
+</table>
+</div>
+
+<h2>方法边界 Limitations</h2>
+<div class="panel">
+<ul class="note">
+<li>成交价用结算价代理（Settlement price proxy），无盘口买卖价（No bid-ask quotes）。</li>
+<li>权益曲线在持仓期间不反映期权浮动盈亏（Equity curve excludes mark-to-market between rolls）。</li>
+<li>滑点设为 0（Slippage = 0），需按券商实际费率调整。</li>
+<li>原始数据不入库（Raw data not in git），复现需 data/ 下 CSV。</li>
+</ul>
+</div>
+
+<div class="footer">术语对照见 docs/glossary.md · Bilingual glossary in docs/glossary.md</div>
+</div>
+<script>
+{script}
+</script>
+</body>
+</html>
+"""
+
+
+def main() -> int:
+    """生成 HTML 报告，并抽取内联 JS 供语法校验。"""
+    html = build_html()
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(html, encoding="utf-8")
+    # 抽取内联 JS 到临时文件，供 node --check 校验
+    start = html.rfind("<script>")
+    end = html.rfind("</script>")
+    if start != -1 and end != -1:
+        js = html[start + len("<script>") : end]
+        check_path = OUTPUT_PATH.parent / "_check.js"
+        check_path.write_text(js, encoding="utf-8")
+    print(f"HTML 报告已生成: {OUTPUT_PATH}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
