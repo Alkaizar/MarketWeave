@@ -23,34 +23,99 @@ def _fmt_money(value: float) -> str:
     return f"{sign}¥{value:,.0f}"
 
 
+def _build_daily_events(trades: list[dict]) -> list[dict]:
+    """把逐笔交易合并为按日期的事件流。
+
+    第 N 笔的 exit_date 等于第 N+1 笔的 entry_date，是同一移仓日。
+    合并后每个日期一行：首次开仓、移仓（平旧+开新）、末端平仓。
+
+    Args:
+        trades: report_data.json 中的逐笔记录。
+
+    Returns:
+        按日期排序的事件字典列表。
+    """
+    events: dict[str, dict] = {}
+    cumulative = 0.0
+    for idx, t in enumerate(trades):
+        entry, exit_ = t["entry_date"], t["exit_date"]
+        pnl = float(t.get("pnl") or 0.0)
+        target = str(t.get("roll_target", ""))
+        is_final = target == "FINAL CLOSE"
+
+        # 首次开仓：仅第一笔的 entry_date 会新建"开仓"事件
+        if idx == 0:
+            events[entry] = {
+                "date": entry,
+                "action": "首次开仓 Initial Entry",
+                "spot": float(t.get("spot_at_entry") or 0.0),
+                "closed": "—",
+                "closed_mat": "",
+                "opened": str(t.get("closed_name") or t.get("closed_ts_code") or "—"),
+                "opened_mat": str(t.get("closed_maturity") or ""),
+                "close_cost": 0.0,
+                "premium": float(t.get("entry_premium") or 0.0),
+                "net_cf": float(t.get("entry_premium") or 0.0),
+                "count": int(t.get("contracts_count") or 0),
+                "cum_pnl": 0.0,
+            }
+
+        # 平仓/移仓事件：每笔的 exit_date 唯一（下一笔的 entry_date 与它同日）
+        cumulative += pnl
+        if is_final:
+            action = "数据末端平仓 Final Close"
+        elif "Net Credit" in target:
+            action = "移仓 Roll (Net Credit)"
+        else:
+            action = "移仓 Roll"
+        is_roll = not is_final
+        events[exit_] = {
+            "date": exit_,
+            "action": action,
+            "spot": float(t.get("spot_at_roll") or 0.0),
+            "closed": str(t.get("closed_name") or t.get("closed_ts_code") or "—"),
+            "closed_mat": str(t.get("closed_maturity") or ""),
+            "opened": str(t.get("opened_name") or "—") if is_roll else "—",
+            "opened_mat": str(t.get("opened_maturity") or "") if is_roll else "",
+            "close_cost": float(t.get("close_cost") or 0.0),
+            "premium": float(t.get("new_premium") or 0.0) if is_roll else 0.0,
+            "net_cf": float(t.get("net_roll_cash_flow") or 0.0),
+            "count": int(t.get("contracts_count") or 0) if is_roll else 0,
+            "cum_pnl": cumulative,
+        }
+    return sorted(events.values(), key=lambda e: e["date"])
+
+
 def _build_trade_rows(trades: list[dict]) -> str:
-    """生成逐月移仓明细行，含 ETF 价格与新旧合约身份。"""
+    """按日期生成移仓明细行（每个日期一行）。"""
     rows: list[str] = []
-    for t in trades:
-        pnl = float(t["pnl"])
-        net = float(t["net_roll_cash_flow"])
-        pnl_class = "up" if pnl > 0 else "down" if pnl < 0 else ""
+    for e in _build_daily_events(trades):
+        net = float(e["net_cf"])
+        cum = float(e["cum_pnl"])
         net_class = "up" if net > 0 else "down" if net < 0 else ""
-        spot = float(t.get("spot_at_roll") or t.get("spot_at_entry") or 0.0)
-        closed_name = str(t.get("closed_name") or t.get("closed_ts_code") or "—")
-        opened_name = str(t.get("opened_name") or t.get("opened_ts_code") or "—")
-        closed_mat = str(t.get("closed_maturity") or "—")
-        opened_mat = str(t.get("opened_maturity") or "—")
+        cum_class = "up" if cum > 0 else "down" if cum < 0 else ""
+        closed_cell = (
+            f"{e['closed']}<br><span class='sub'>到期 {e['closed_mat']}</span>"
+            if e["closed"] != "—"
+            else "—"
+        )
+        opened_cell = (
+            f"{e['opened']}<br><span class='sub'>到期 {e['opened_mat']}</span>"
+            if e["opened"] != "—"
+            else "—"
+        )
         rows.append(
             "<tr>"
-            f"<td>{t['entry_date']}</td>"
-            f"<td>{t['exit_date']}</td>"
-            f"<td class='num'>{spot:.3f}</td>"
-            f"<td class='code'>{closed_name}<br><span class='sub'>到期 {closed_mat}</span></td>"
-            f"<td class='code'>{opened_name}<br><span class='sub'>到期 {opened_mat}</span></td>"
-            f"<td class='num'>{float(t['entry_strike']):.2f}</td>"
-            f"<td class='num'>{float(t['exit_strike']):.2f}</td>"
-            f"<td class='num'>{int(t['contracts_count'])}</td>"
-            f"<td class='num'>{float(t['entry_premium']):,.0f}</td>"
-            f"<td class='num'>{float(t['close_cost']):,.0f}</td>"
+            f"<td>{e['date']}</td>"
+            f"<td class='tag'>{e['action']}</td>"
+            f"<td class='num'>{e['spot']:.3f}</td>"
+            f"<td class='code'>{closed_cell}</td>"
+            f"<td class='code'>{opened_cell}</td>"
+            f"<td class='num'>{e['count'] or '—'}</td>"
+            f"<td class='num'>{e['premium']:,.0f}</td>"
+            f"<td class='num'>{e['close_cost']:,.0f}</td>"
             f"<td class='num {net_class}'>{_fmt_money(net)}</td>"
-            f"<td class='num {pnl_class}'>{_fmt_money(pnl)}</td>"
-            f"<td class='tag'>{t['roll_target']}</td>"
+            f"<td class='num {cum_class}'>{_fmt_money(cum)}</td>"
             "</tr>"
         )
     return "\n".join(rows)
@@ -168,13 +233,29 @@ tr:hover td {{ background: #fafafa; }}
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr><th>指标 Metric</th><th>净贷记滚仓 Net Credit Roll</th><th>ATM 移仓(无净贷记)</th><th>ETF 买入持有 Buy &amp; Hold</th></tr>
-<tr><td>累计收益 Total Return</td><td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
-<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
-<tr><td>最大回撤 Max Drawdown</td><td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
-<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_nc['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td><td>—</td></tr>
-<tr><td>已实现损益 Realized P&amp;L</td><td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>—</td></tr>
-<tr><td>滚仓净现金流 Net Roll Cash Flow</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td><td>—</td></tr>
+<tr>
+<th>策略 Strategy</th><th>累计收益<br><span class="en">Total Return</span></th>
+<th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th>
+<th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th>
+<th>滚仓净现金流<br><span class="en">Net Roll CF</span></th>
+</tr>
+<tr>
+<td><strong>净贷记滚仓</strong><br><span class="en">Net Credit Roll</span></td>
+<td class="up">{_fmt_pct(perf_nc['total_return'])}</td><td>{_fmt_pct(perf_nc['annualized_return'])}</td>
+<td class="down">{_fmt_pct(perf_nc['max_drawdown'])}</td><td>{_fmt_pct(perf_nc['win_rate'])}</td>
+<td>{_fmt_money(perf_nc['realized_pnl'])}</td><td>{_fmt_money(perf_nc['net_roll_cash_flow'])}</td>
+</tr>
+<tr>
+<td><strong>ATM 移仓（无净贷记）</strong><br><span class="en">ATM Roll (no net credit)</span></td>
+<td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td>
+<td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td>
+<td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td>
+</tr>
+<tr>
+<td><strong>ETF 买入持有</strong><br><span class="en">Buy &amp; Hold</span></td>
+<td>{_fmt_pct(perf_bh['total_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td>
+<td>{_fmt_pct(perf_bh['max_drawdown'])}</td><td>—</td><td>—</td><td>—</td>
+</tr>
 </table>
 </div>
 
@@ -194,23 +275,20 @@ tr:hover td {{ background: #fafafa; }}
 </ul>
 </div>
 
-<h2>逐月移仓明细 Monthly Roll Details（{len(trades)} 笔）</h2>
+<h2>逐日移仓明细 Daily Roll Events（{len(_build_daily_events(trades))} 个日期）</h2>
 <div class="table-wrap">
 <table>
 <thead><tr>
-<th>开仓日<br><span class="en">Entry Date</span></th>
-<th>平仓日<br><span class="en">Roll Date</span></th>
-<th>ETF 价格<br><span class="en">Spot at Roll</span></th>
-<th>平仓合约<br><span class="en">Closed Contract (Maturity)</span></th>
-<th>开仓合约<br><span class="en">Opened Contract (Maturity)</span></th>
-<th>开仓行权价<br><span class="en">Entry Strike</span></th>
-<th>平仓行权价<br><span class="en">Exit Strike</span></th>
-<th>张数<br><span class="en">Contracts</span></th>
-<th>开仓权利金<br><span class="en">Premium Received</span></th>
-<th>平仓成本<br><span class="en">Close Cost</span></th>
-<th>滚仓净现金流<br><span class="en">Net Roll CF</span></th>
-<th>已实现损益<br><span class="en">Realized P&L</span></th>
+<th>日期<br><span class="en">Date</span></th>
 <th>动作<br><span class="en">Action</span></th>
+<th>ETF 价格<br><span class="en">Spot</span></th>
+<th>平仓合约<br><span class="en">Closed Contract</span></th>
+<th>开仓合约<br><span class="en">Opened Contract</span></th>
+<th>张数<br><span class="en">Contracts</span></th>
+<th>开仓权利金<br><span class="en">Premium</span></th>
+<th>平仓成本<br><span class="en">Close Cost</span></th>
+<th>净现金流<br><span class="en">Net CF</span></th>
+<th>累计损益<br><span class="en">Cumulative P&amp;L</span></th>
 </tr></thead>
 <tbody>
 {trade_rows}
