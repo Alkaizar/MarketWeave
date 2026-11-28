@@ -438,9 +438,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <div class="card"><div class="label">累计收益 Total Return</div><div class="value {_sign_class(perf_main['total_return'])}">{_fmt_pct(perf_main['total_return'])}</div></div>
 <div class="card"><div class="label">年化收益 Annualized</div><div class="value {_sign_class(perf_main['annualized_return'])}">{_fmt_pct(perf_main['annualized_return'])}</div></div>
 <div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_main['max_drawdown'])}</div></div>
-<div class="card"><div class="label">胜率 Win Rate</div><div class="value">{_fmt_pct(perf_main['win_rate'])}</div></div>
-<div class="card"><div class="label">交易笔数 Trades</div><div class="value">{perf_main['total_trades']}</div></div>
-<div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value {_sign_class(perf_main['realized_pnl'])}">{_fmt_money(perf_main['realized_pnl'])}</div></div>
+<div class="card"><div class="label">Calmar 年化收益÷回撤</div><div class="value {_sign_class_ratio(perf_main.get('calmar_ratio'))}">{_fmt_ratio(perf_main.get('calmar_ratio'))}</div></div>
 </div>
 
 <h2>风险收益<span class="en">Risk–Return Profile · 跨策略族</span></h2>
