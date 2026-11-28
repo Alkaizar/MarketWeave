@@ -198,7 +198,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: dyn_pyramid_20_04
+    primary: dyn_300_boost
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -213,8 +213,8 @@ symbols:
       variants:
       - key: dyn_pyramid_20_04
         label: '[510300] 动态保证金率 20%→0%（衰减0.4）'
-        role: primary
-        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
+        role: sensitivity
+        note: 低价区20%、价格越高衰减、5.0以上0；参数扫描基线（×1.2调优前的原始档位）
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -274,7 +274,7 @@ symbols:
       - key: dyn_step08
         label: '[510300] 动态保证金率 8%→0%（等差2%）'
         role: sensitivity
-        note: 等差递减、4.0以上0；作为金字塔结构的对照
+        note: 等差递减、5.0以上0；作为金字塔结构的对照
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -292,8 +292,8 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_300_boost
-        label: '[510300] 动态保证金率 24%→0%（比例×1.2）'
-        note: 参数网格扫描：当前档位比例×1.2，收益+26.18%/卡玛4.35，回撤几乎不变；验证新标的底档比例上界
+        label: '[510300] 动态保证金率 24%→0%（主方案）'
+        note: 参数网格扫描：底档比例×1.2，收益+26.18%/卡玛4.35（全场最高），回撤仅-0.78%；作为510300主方案
         params:
           strategy.dynamic_floor.bands:
           - upper: 3.0
@@ -310,7 +310,7 @@ symbols:
             ratio: 0.0
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
-        role: sensitivity
+        role: primary
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
@@ -387,7 +387,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510500':
-    primary: dyn_pyramid_20_04
+    primary: count_500_25
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -403,8 +403,8 @@ symbols:
       variants:
       - key: dyn_pyramid_20_04
         label: '[510500] 动态保证金率 20%→0%（衰减0.4）'
-        role: primary
-        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
+        role: sensitivity
+        note: 低价区20%、价格越高衰减、8.0以上0；参数扫描基线（count族调优前的动态档位）
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -458,7 +458,7 @@ symbols:
       - key: dyn_step08
         label: '[510500] 动态保证金率 8%→0%（等差2%）'
         role: sensitivity
-        note: 等差递减、4.0以上0；作为金字塔结构的对照
+        note: 等差递减、8.0以上0；作为金字塔结构的对照
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -546,9 +546,9 @@ symbols:
           - upper: 999.0
             count: 0
       - key: count_500_25
-        label: '[510500] 倒金字塔分档 25→0（调优）'
-        role: sensitivity
-        note: 参数扫描：底档25张卡玛2.65（回撤仅-2.69%），风险收益最佳
+        label: '[510500] 倒金字塔分档 25→0（主方案）'
+        role: primary
+        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档为主方案
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:

@@ -345,7 +345,9 @@ def build_html(symbol: str) -> str:
         )
     # 策略实验行：复用同一表头，第二列只放简短标识，详细机制写在表下文字
     experiment_details: list[str] = []
-    for exp in data.get("experiments", []):
+    # 实验基于 159915 运行，未在其他标的/组合上重跑——避免张冠李戴
+    experiments_for_page = data.get("experiments", []) if symbol == "159915" else []
+    for exp in experiments_for_page:
         collapsed_rows.append(
             "<tr>"
             f"<td><strong>实验 · {exp['label']}</strong></td>"
@@ -359,7 +361,10 @@ def build_html(symbol: str) -> str:
     # 表下机制说明按实验组去重（A/D 各一条，不逐参数重复）
     experiment_notes = "<ul class='note'>" + "\n".join(
         f"<li>{d}</li>" for d in experiment_details
-    ) + "</ul>" if experiment_details else "<p class='hint'>无实验数据</p>"
+    ) + "</ul>" if experiment_details else (
+        "<p class='hint'>探索性实验基于 159915 运行，未在本标的/组合上重跑。"
+        "方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>"
+    )
 
     # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
     # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
@@ -436,7 +441,7 @@ def build_html(symbol: str) -> str:
         ("价格分位 500日", "实验 · 价格分位"),
         ("趋势过滤 MA20", "实验 · 趋势过滤"),
     ):
-        exp = next((e for e in data.get("experiments", []) if e["label"] == target), None)
+        exp = next((e for e in experiments_for_page if e["label"] == target), None)
         if exp:
             detail_specs.append((f"exp_{exp['group']}", short, exp["trades"]))
     # 基准放最后
@@ -456,6 +461,18 @@ def build_html(symbol: str) -> str:
     bh_perf = benchmarks["buy_hold"]["perf"]
     dd_ratio = abs(perf_main["max_drawdown"] / bh_perf["max_drawdown"])
     ret_ratio = perf_main["total_return"] / bh_perf["total_return"]
+    # 回撤对比的自然表述：避免"0.1倍（即1/10）"这类重复拗口的说法
+    if dd_ratio < 1:
+        dd_fraction = max(1, round(1 / dd_ratio))
+        dd_sentence = (
+            f"本方案最大回撤仅约为其 <strong>1/{dd_fraction}</strong>"
+            f"（{_fmt_pct(perf_main['max_drawdown'])} vs {_fmt_pct(bh_perf['max_drawdown'])}）"
+        )
+    else:
+        dd_sentence = (
+            f"本方案最大回撤约为其 <strong>{dd_ratio:.1f} 倍</strong>"
+            f"（{_fmt_pct(perf_main['max_drawdown'])} vs {_fmt_pct(bh_perf['max_drawdown'])}）"
+        )
     # 主方案在报告参数组内的排名描述（避免跨标的硬编码"次高/全场最高"）
     reported = [v["perf"] for v in variants.values()]
     ret_rank = 1 + sum(1 for p in reported if p["total_return"] > perf_main["total_return"])
@@ -473,14 +490,25 @@ def build_html(symbol: str) -> str:
         "本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，"
         "临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。"
     )
+    # 主方案的机制描述按族动态生成——不可假设所有标的都是"动态保证金率"
+    _family = primary["family"]
+    if _family == "dynamic_floor":
+        mechanism = "按标的价格分档设定担保比例，价格越低仓位越重（越跌越加）"
+    elif _family == "count_by_price":
+        mechanism = "按标的价格分档设定保底张数，价格越低张数越多（越跌越加）"
+    else:
+        mechanism = "固定担保比例，不随标的价格变化"
+    risk_text = (
+        "尾部敞口高于张数封顶方案" if _family == "dynamic_floor"
+        else "尾部敞口由张数档位直接控制"
+    )
     optimal_text = (
         f"组合主方案「{primary['label']}」共享资金池下累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
         if is_portfolio else
-        f"综合表现最优的方案「{primary['label']}」按标的价格分档设定担保比例，"
-        f"价格越低仓位越重（越跌越加）；累计收益 "
+        f"综合表现最优的方案「{primary['label']}」{mechanism}；累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
@@ -586,9 +614,9 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <div class="tldr">
 <p><strong>整体思路</strong>：{idea_text}</p>
 <p>{optimal_text}</p>
-<p>同期{'标的等权' if is_portfolio else 'ETF '}买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
+<p>{'标的等权' if is_portfolio else 'ETF '}买入持有收益 {_fmt_pct(bh_perf['total_return'])}、最大回撤 {_fmt_pct(bh_perf['max_drawdown'])}；{dd_sentence}，收益约为其 {ret_ratio:.1f} 倍。</p>
 <p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
-<p><strong>风险</strong>：低价档可能开 {min_count}~{max_count} 张，尾部敞口高于张数封顶方案。</p>
+<p><strong>风险</strong>：低价档可能开 {min_count}~{max_count} 张，{risk_text}。</p>
 </div>
 
 <div class="cards">
@@ -607,7 +635,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 </table>
 </div>
 <p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
-<div class="risk">⚠ 风险提示：动态保证金率方案在低价档可能开出 {min_count}~{max_count} 张，尾部风险高于倒金字塔分档（张数封顶）方案。</div>
+<div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
 </div>
 
 <details>
@@ -622,7 +650,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 </div>
 <p class="hint" style="margin-top:14px;"><strong>实验机制说明</strong>（上表"实验·"行的参数列仅列简短标识，机制如下；完整设计与踩坑见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
 {experiment_notes}
-<p class="hint">两项实验均未超越主方案，故不纳入主表。实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
+<p class="hint">{'' if symbol == "159915" else '以下实验基于 159915，不代表本标的实测。'}实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
 </div>
 </details>
 
@@ -650,6 +678,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <li>分红 Dividend：持仓期不因分红移仓</li>
 <li>止损 Stop loss：无（纯日历 Pure calendar）</li>
 <li>成本 Cost：¥2/张/边，滑点 0（结算价成交假设）</li>
+{'' if not is_portfolio else '<li>组合 Portfolio：共享现金池、先到先得；总担保 ≤ 组合权益 80%，单标的 ≤ 30%</li>'}
 </ul>
 </div>
 
