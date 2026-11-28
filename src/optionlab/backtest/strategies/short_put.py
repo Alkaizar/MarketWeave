@@ -42,11 +42,17 @@ class Position:
     entry_date: pd.Timestamp
     entry_premium: float  # 开仓权利金总额（元）
     collateral: float  # 现金担保（元）
+    spot_at_entry: float = 0.0  # 开仓日标的 ETF 收盘价
 
 
 @dataclass
 class TradeRecord:
-    """逐笔记录。"""
+    """逐笔记录。
+
+    closed_ts_code / opened_ts_code 分别为平仓与开仓合约代码；
+    closed_maturity / opened_maturity 为其到期日。移仓时两者属不同到期月。
+    spot_at_roll / spot_at_entry 为移仓日与开仓日的标的 ETF 收盘价。
+    """
 
     entry_date: str
     exit_date: str
@@ -61,6 +67,12 @@ class TradeRecord:
     slippage: float
     pnl: float
     roll_target: str
+    spot_at_entry: float = 0.0
+    spot_at_roll: float = 0.0
+    closed_ts_code: str = ""
+    opened_ts_code: str = ""
+    closed_maturity: str = ""
+    opened_maturity: str = ""
 
 
 class ShortPutStrategy:
@@ -132,6 +144,7 @@ class ShortPutStrategy:
             entry_date=trade_date,
             entry_premium=premium,
             collateral=collateral,
+            spot_at_entry=spot,
         )
         self._roll_log.append(
             {
@@ -249,6 +262,12 @@ class ShortPutStrategy:
                 slippage=close_tx_cost.slippage + open_tx_cost.slippage,
                 pnl=realized - close_tx_cost.total - open_tx_cost.total,
                 roll_target=roll_note,
+                spot_at_entry=pos.spot_at_entry,
+                spot_at_roll=spot,
+                closed_ts_code=pos.contract.ts_code,
+                opened_ts_code=new_contract.ts_code,
+                closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
+                opened_maturity=new_contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )
         self._roll_log.append(
@@ -269,6 +288,7 @@ class ShortPutStrategy:
             entry_date=trade_date,
             entry_premium=new_premium,
             collateral=new_contract.collateral_per_contract * new_count,
+            spot_at_entry=spot,
         )
 
     def _finalize_no_roll(
@@ -295,6 +315,9 @@ class ShortPutStrategy:
                 slippage=0.0,
                 pnl=realized,
                 roll_target="NO ROLL - position closed",
+                spot_at_entry=pos.spot_at_entry,
+                closed_ts_code=pos.contract.ts_code,
+                closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )
         self.position = None
@@ -326,6 +349,9 @@ class ShortPutStrategy:
                 slippage=tx.slippage,
                 pnl=realized,
                 roll_target="FINAL CLOSE",
+                spot_at_entry=pos.spot_at_entry,
+                closed_ts_code=pos.contract.ts_code,
+                closed_maturity=pos.contract.maturity_date.strftime("%Y-%m-%d"),
             )
         )
         self.position = None

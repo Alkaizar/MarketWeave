@@ -24,16 +24,25 @@ def _fmt_money(value: float) -> str:
 
 
 def _build_trade_rows(trades: list[dict]) -> str:
+    """生成逐月移仓明细行，含 ETF 价格与新旧合约身份。"""
     rows: list[str] = []
     for t in trades:
         pnl = float(t["pnl"])
         net = float(t["net_roll_cash_flow"])
         pnl_class = "up" if pnl > 0 else "down" if pnl < 0 else ""
         net_class = "up" if net > 0 else "down" if net < 0 else ""
+        spot = float(t.get("spot_at_roll") or t.get("spot_at_entry") or 0.0)
+        closed_code = str(t.get("closed_ts_code") or "—")
+        opened_code = str(t.get("opened_ts_code") or "—")
+        closed_mat = str(t.get("closed_maturity") or "—")
+        opened_mat = str(t.get("opened_maturity") or "—")
         rows.append(
             "<tr>"
             f"<td>{t['entry_date']}</td>"
             f"<td>{t['exit_date']}</td>"
+            f"<td class='num'>{spot:.3f}</td>"
+            f"<td class='code'>{closed_code}<br><span class='sub'>{closed_mat}</span></td>"
+            f"<td class='code'>{opened_code}<br><span class='sub'>{opened_mat}</span></td>"
             f"<td class='num'>{float(t['entry_strike']):.2f}</td>"
             f"<td class='num'>{float(t['exit_strike']):.2f}</td>"
             f"<td class='num'>{int(t['contracts_count'])}</td>"
@@ -123,6 +132,9 @@ tr:hover td {{ background: #fafafa; }}
 .up {{ color: #c0392b; }}
 .down {{ color: #16855a; }}
 .tag {{ font-size: 11px; color: #6b7280; }}
+.en {{ font-size: 10.5px; font-weight: 400; color: #9ca3af; }}
+.code {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }}
+.sub {{ color: #9ca3af; font-size: 10px; }}
 .table-wrap {{ overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }}
 .compare {{ width: 100%; max-width: 820px; }}
 .compare td, .compare th {{ padding: 10px 12px; }}
@@ -186,9 +198,19 @@ tr:hover td {{ background: #fafafa; }}
 <div class="table-wrap">
 <table>
 <thead><tr>
-<th>开仓日 Entry</th><th>平仓日 Exit</th><th>开仓K Entry K</th><th>平仓K Exit K</th>
-<th>张数 N</th><th>开仓权利金 Premium</th><th>平仓成本 Close Cost</th>
-<th>滚仓净现金流 Net CF</th><th>已实现损益 P&L</th><th>动作 Action</th>
+<th>开仓日<br><span class="en">Entry Date</span></th>
+<th>平仓日<br><span class="en">Roll Date</span></th>
+<th>ETF 价格<br><span class="en">Spot at Roll</span></th>
+<th>平仓合约<br><span class="en">Closed Contract (Maturity)</span></th>
+<th>开仓合约<br><span class="en">Opened Contract (Maturity)</span></th>
+<th>开仓行权价<br><span class="en">Entry Strike</span></th>
+<th>平仓行权价<br><span class="en">Exit Strike</span></th>
+<th>张数<br><span class="en">Contracts</span></th>
+<th>开仓权利金<br><span class="en">Premium Received</span></th>
+<th>平仓成本<br><span class="en">Close Cost</span></th>
+<th>滚仓净现金流<br><span class="en">Net Roll CF</span></th>
+<th>已实现损益<br><span class="en">Realized P&L</span></th>
+<th>动作<br><span class="en">Action</span></th>
 </tr></thead>
 <tbody>
 {trade_rows}
