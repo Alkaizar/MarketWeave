@@ -118,3 +118,22 @@ def test_strategy_equity_updates_with_position() -> None:
         collateral=200000.0,
     )
     assert strategy.equity == 1200000.0
+
+
+def test_contract_count_respects_collateral_cap() -> None:
+    """按价格定张数是保底，开仓张数不得超过 80% 保证金上限。"""
+    from optionlab.backtest.config import CountBandParams
+
+    config = _config()
+    config.strategy.collateral_ratio = 0.2
+    config.strategy.max_collateral_ratio = 0.8
+    config.strategy.count_by_price.enabled = True
+    config.strategy.count_by_price.bands = [
+        CountBandParams(upper=2.0, count=100),  # 保底 100 张，远超上限
+        CountBandParams(upper=999.0, count=10),
+    ]
+    strategy = ShortPutStrategy(config)
+    # 每张担保 20000，equity 100 万 => 80% 上限 = 40 张
+    assert strategy._contract_count(1.8, 20000.0) == 40
+    # 低价区保底 10 张，远低于上限，取保底
+    assert strategy._contract_count(3.0, 20000.0) == 10

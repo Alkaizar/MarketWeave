@@ -295,7 +295,8 @@ def select_roll(
         max_steps: 最多向上试多少档
         min_collateral_ratio: 担保下限比例
         max_collateral_ratio: 担保上限比例
-        fixed_count: 固定张数（按价格定张数时传入），忽略比例计算
+        fixed_count: 保底张数（按价格定张数时传入），非硬顶；
+            凑净贷记不足时可在其上加张数，但不超过资金硬顶。
 
     Returns:
         (选中的合约, 张数)；找不到满足条件的返回 (None, 0)。
@@ -320,17 +321,18 @@ def select_roll(
     for idx in range(start, min(start + max_steps + 1, len(contracts))):
         contract = contracts[idx]
         per_collateral = contract.collateral_per_contract
+        n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
+        if n_max < 1:
+            continue
         if fixed_count is not None:
-            count = fixed_count
+            # 按价格定张数是保底，不是硬顶；凑净贷记时在其上加到资金硬顶。
+            n_min = fixed_count
         else:
             n_min = int(collateral_budget * min_collateral_ratio // per_collateral)
-            n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
-            if n_max < 1:
-                continue
-            # 凑净贷记所需张数
-            n_need = int(-(-required // contract.premium_per_contract))
-            # 区间内取：保底与所需取大，不超硬顶
-            count = min(max(n_min, n_need), n_max)
+        # 凑净贷记所需张数
+        n_need = int(-(-required // contract.premium_per_contract))
+        # 区间内取：保底与所需取大，不超硬顶
+        count = min(max(n_min, n_need), n_max)
         if count >= 1 and contract.premium_per_contract * count >= required:
             return contract, count
     return None, 0

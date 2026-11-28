@@ -129,12 +129,21 @@ class ShortPutStrategy:
         return self.config.strategy.collateral_ratio
 
     def _contract_count(self, spot: float, collateral_per_contract: float) -> int:
-        """张数：若启用按价格定张数则查表，否则按资金比例算。"""
+        """开仓张数：下限张数（按价格查表或资金比例）受 80% 保证金上限约束。
+
+        下限只保证最低仓位，不是硬顶；实际张数不得超过 80%  equity 能担保的张数。
+        移仓时凑净贷记可在此下限之上加张数，上限同样是 80%（见 select_roll）。
+        """
         fixed = resolve_count(spot, self.config.strategy.count_by_price)
-        if fixed is not None:
-            return fixed
-        budget = self.equity * self._floor_ratio(spot)
-        return int(budget // collateral_per_contract)
+        if fixed is None:
+            fixed = int(
+                self.equity * self._floor_ratio(spot) // collateral_per_contract
+            )
+        cap = int(
+            self.equity * self.config.strategy.max_collateral_ratio
+            // collateral_per_contract
+        )
+        return min(fixed, cap)
 
     def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
         """开仓：严格平值（ATM），现金担保。"""
