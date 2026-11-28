@@ -152,9 +152,33 @@ def build_html() -> str:
     dyn_json = json.dumps(equity["curves"]["dyn_band"])
     atm_json = json.dumps(equity["baseline"])
 
+    # 明细切换时展示的方案摘要（收益/回撤/笔数）
+    variant_info = {
+        "fixed": {
+            "name": "固定最优 20%/80%",
+            "ret": _fmt_pct(perf_main["total_return"]),
+            "dd": _fmt_pct(perf_main["max_drawdown"]),
+            "n": perf_main["total_trades"],
+        },
+        "dynamic": {
+            "name": "动态最优 区间（级差 5%）",
+            "ret": _fmt_pct(data["variants"]["dyn_band"]["perf"]["total_return"]),
+            "dd": _fmt_pct(data["variants"]["dyn_band"]["perf"]["max_drawdown"]),
+            "n": data["variants"]["dyn_band"]["perf"]["total_trades"],
+        },
+        "atm": {
+            "name": "ATM 移仓（无净贷记）",
+            "ret": _fmt_pct(perf_bl["total_return"]),
+            "dd": _fmt_pct(perf_bl["max_drawdown"]),
+            "n": perf_bl["total_trades"],
+        },
+    }
+    variant_info_json = json.dumps(variant_info, ensure_ascii=False)
+
     # 明细表切换逻辑放最前，避免图表脚本报错时连带失效
     script = f"""
 // ===== 明细表切换（独立于图表，确保始终可用）=====
+const variantInfo = {variant_info_json};
 function showVariant(v) {{
   document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{
     b.classList.toggle('active', b.getAttribute('data-variant') === v);
@@ -162,6 +186,12 @@ function showVariant(v) {{
   document.querySelectorAll('.detail-row').forEach(function (row) {{
     row.style.display = row.getAttribute('data-variant') === v ? '' : 'none';
   }});
+  const info = variantInfo[v];
+  document.getElementById('variantInfo').innerHTML =
+    '<strong>当前方案：' + info.name + '</strong>' +
+    '<span class="sep">|</span>累计收益 ' + info.ret +
+    '<span class="sep">|</span>最大回撤 ' + info.dd +
+    '<span class="sep">|</span>' + info.n + ' 笔';
 }}
 document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
   btn.addEventListener('click', function () {{
@@ -290,6 +320,9 @@ th.num {{ text-align: right; }}
 .btn {{ padding: 6px 12px; font-size: 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #4b5563; cursor: pointer; }}
 .btn:hover {{ background: #f3f4f6; }}
 .btn.active {{ background: #185FA5; color: #fff; border-color: #185FA5; }}
+.variant-info {{ background: #eff6ff; border: 1px solid #dbeafe; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; color: #1e40af; }}
+.variant-info strong {{ font-size: 14px; }}
+.variant-info .sep {{ color: #93c5fd; margin: 0 10px; }}
 .footer {{ margin-top: 30px; font-size: 12px; color: #9ca3af; text-align: center; }}
 </style>
 </head>
@@ -359,6 +392,7 @@ th.num {{ text-align: right; }}
 <button class="btn" data-variant="dynamic">动态最优 区间</button>
 <button class="btn" data-variant="atm">ATM 移仓(无净贷记)</button>
 </div>
+<div class="variant-info" id="variantInfo"></div>
 <div class="table-wrap">
 <table class="daily">
 <colgroup>
