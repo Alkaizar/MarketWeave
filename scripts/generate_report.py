@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -29,6 +30,18 @@ def _fmt_pct(value: float) -> str:
 def _fmt_money(value: float) -> str:
     sign = "+" if value > 0 else ""
     return f"{sign}¥{value:,.0f}"
+
+
+def _legend_name(label: str) -> str:
+    """图例短名：去括号内容、去尾部数字/箭头、去空格。
+
+    例：'动态保证金率 20%→0%（衰减0.4）（主）' → '动态保证金率'
+        '倒金字塔分档 50→0' → '倒金字塔分档'
+        'ATM 移仓(无净贷记)' → 'ATM移仓'
+    """
+    name = re.sub(r"[（(][^）)]*[）)]", "", label)
+    name = re.sub(r"[\d.%→\-\s]+$", "", name)
+    return re.sub(r"\s+", "", name)
 
 
 def _sign_class(value: float) -> str:
@@ -325,9 +338,9 @@ def build_html(symbol: str) -> str:
             experiment_details.append(detail)
     collapsed_table = "\n".join(collapsed_rows)
     # 表下机制说明按实验组去重（A/D/E 各一条，不逐参数重复）
-    experiment_notes = "\n".join(
+    experiment_notes = "<ul class='note'>" + "\n".join(
         f"<li>{d}</li>" for d in experiment_details
-    ) or "<li>无实验数据</li>"
+    ) + "</ul>" if experiment_details else "<p class='hint'>无实验数据</p>"
 
     # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
     # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
@@ -364,12 +377,12 @@ def build_html(symbol: str) -> str:
 
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
-        (primary["label"] + "（主）", "primary", "#c0392b", 2),
+        (_legend_name(primary["label"]), "primary", "#c0392b", 2),
     ]
     for key in peer_keys:
-        curve_specs.append((variants[key]["label"], key, "#16855a", 1.5))
-    curve_specs.append(("ATM 移仓(无净贷记)", "atm", "#2980b9", 1.5))
-    curve_specs.append(("ETF 买入持有", "bh", "#999", 1.5))
+        curve_specs.append((_legend_name(variants[key]["label"]), key, "#16855a", 1.5))
+    curve_specs.append((_legend_name(benchmarks["atm_roll"]["label"]), "atm", "#2980b9", 1.5))
+    curve_specs.append((_legend_name(benchmarks["buy_hold"]["label"]), "bh", "#999", 1.5))
 
     legend = [spec[0] for spec in curve_specs]
     series_js: list[str] = []
