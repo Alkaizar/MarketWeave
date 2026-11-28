@@ -18,14 +18,17 @@ strategy:
     enabled: false              # 默认关闭，用静态 collateral_ratio
     mode: band                  # band=价格区间映射 | formula=常数/价格
     # mode=band: 每 0.5 一档，含冗余档位（1.5 以下、4.0 以上）
+    # 优化后参数（2026-11-28）：金字塔式比例，低价区 20%、快速衰减、4.0 以上 0
+    # 收益 +22.49%、回撤 -4.85%（样本 2022-09-19~2026-11-27，保证金+20%上浮口径）
+    # 注意：低价档可能开出 100~260 张，尾部风险高于按价格定张数方案
     bands:
-      - {upper: 1.0, ratio: 0.35}
-      - {upper: 1.5, ratio: 0.30}
-      - {upper: 2.0, ratio: 0.25}
-      - {upper: 2.5, ratio: 0.20}
-      - {upper: 3.0, ratio: 0.15}
-      - {upper: 3.5, ratio: 0.10}
-      - {upper: 4.0, ratio: 0.05}
+      - {upper: 1.0, ratio: 0.20}
+      - {upper: 1.5, ratio: 0.20}
+      - {upper: 2.0, ratio: 0.20}
+      - {upper: 2.5, ratio: 0.08}
+      - {upper: 3.0, ratio: 0.032}
+      - {upper: 3.5, ratio: 0.013}
+      - {upper: 4.0, ratio: 0.005}
       - {upper: 999.0, ratio: 0.00}
     # 备选：10% 级差（50/40/30/20/10/0），对照用，不设为默认
     bands_step10:

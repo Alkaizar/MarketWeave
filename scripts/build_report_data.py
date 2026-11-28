@@ -101,8 +101,9 @@ def main() -> int:
             f"笔数 {p.total_trades}"
         )
 
-    # 主方案 = 金字塔按价格定张数 50→0（收益与回撤综合最优）
-    MAIN_VARIANT = "count_pyramid50"
+    # 主方案 = 优化后的动态比例区间（金字塔式比例，收益最高）
+    # 金字塔定张数 50→0 作为对照（张数上限更低、尾部风险更小）
+    MAIN_VARIANT = "dyn_band"
     main_result = results[MAIN_VARIANT]
     main_cfg = configs[MAIN_VARIANT]
 
