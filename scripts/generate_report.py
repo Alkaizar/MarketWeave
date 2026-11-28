@@ -759,7 +759,7 @@ def _sparkline(values: list[float], width: int = 260, height: int = 56) -> str:
 
 
 def build_overview_html(kind: str) -> str:
-    """生成封面式汇总页：研报封面布局，数据驱动、标的数不硬编码。"""
+    """生成封面式汇总页：分组顶栏 + 主视觉 KPI + 标的名片 + 目录锚点。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     symbols = list(data["symbols"])
@@ -770,13 +770,33 @@ def build_overview_html(kind: str) -> str:
         for sym in symbols
     }
     today = str(date.today())
-    nav = build_nav("汇总", symbols, style="cover")
     rets = [primaries[s]["perf"]["total_return"] for s in symbols]
     avg_ret = sum(rets) / len(rets)
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
+    rank_by_ret = sorted(symbols, key=lambda s: primaries[s]["perf"]["total_return"], reverse=True)
 
-    # 标的名片：每标的一张卡（收益/回撤/卡玛 + sparkline）
+    # ── 分组顶栏（仅汇总页使用，详情页仍是右下浮动导航）
+    sym_links = "".join(
+        f'<a class="nav-link" href="report_{s}.html">{s}</a>' for s in symbols
+    )
+    view_links = (
+        '<a class="nav-link" href="report_portfolio.html">组合</a>'
+        '<a class="nav-link" href="report_multileg.html">多策略</a>'
+        '<a class="nav-link active" href="report.html">汇总</a>'
+    )
+    nav_html = f"""
+<nav class="topbar"><div class="topbar-inner">
+  <a class="brand" href="report.html"><span class="brand-mark">OP</span> ETF 期权回测 <span class="brand-sub">/ Research</span></a>
+  <div class="nav-groups">
+    <span class="nav-group"><span class="group-label">标的</span>{sym_links}</span>
+    <span class="nav-sep"></span>
+    <span class="nav-group"><span class="group-label">视图</span>{view_links}</span>
+  </div>
+</div></nav>"""
+
+    # ── 标的名片：排名徽章 + 收益刻度条 + sparkline
     cards = []
+    max_abs = max(abs(r) for r in rets) or 1.0
     for sym in symbols:
         p = primaries[sym]["perf"]
         eq = data["symbols"][sym]["equity"]
@@ -786,10 +806,19 @@ def build_overview_html(kind: str) -> str:
             pairs = [v for d, v in zip(dates, vals, strict=False) if d0 <= d <= d1]
         else:
             pairs = vals
+        rank = rank_by_ret.index(sym) + 1
+        bar = abs(p["total_return"]) / max_abs * 100
+        bar_cls = "bar-up" if p["total_return"] >= 0 else "bar-down"
         cards.append(f"""
         <a class="sym-card" href="report_{sym}.html">
-          <div class="sym-head"><span class="sym-code">{sym}</span><span class="sym-label">{primaries[sym]['label']}</span></div>
+          <div class="sym-top">
+            <span class="rank-badge">#{rank}</span>
+            <span class="sym-code">{sym}</span>
+            <span class="sym-arrow">↗</span>
+          </div>
+          <div class="sym-label">{primaries[sym]['label']}</div>
           <div class="sym-spark">{_sparkline(pairs)}</div>
+          <div class="ret-bar"><span class="{bar_cls}" style="width:{bar:.1f}%"></span></div>
           <div class="sym-metrics">
             <div><span class="m-label">累计收益</span><span class="m-val up">{_fmt_pct(p['total_return'])}</span></div>
             <div><span class="m-label">最大回撤</span><span class="m-val">{_fmt_pct(p['max_drawdown'])}</span></div>
@@ -797,7 +826,7 @@ def build_overview_html(kind: str) -> str:
           </div>
         </a>""")
 
-    # 策略族稳健性矩阵（公共参数组）
+    # ── 策略族稳健性矩阵
     common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
     matrix_rows = []
     for key in sorted(common_keys):
@@ -806,27 +835,26 @@ def build_overview_html(kind: str) -> str:
             f"{_fmt_pct(data['symbols'][s]['variants'][key]['perf']['total_return'])}</td>"
             for s in symbols
         )
-        label = data["symbols"][symbols[0]]["variants"][key]["label"]
-        label = label.replace(f"[{symbols[0]}] ", "")
+        label = data["symbols"][symbols[0]]["variants"][key]["label"].replace(f"[{symbols[0]}] ", "")
         matrix_rows.append(f"<tr><td>{label}</td>{cells}</tr>")
     matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
 
-    # 关键发现（数据驱动）
+    # ── 关键发现（卡片化，无 li 包装）
     findings = []
     worst_dd = max(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
     all_positive = all(primaries[s]["perf"]["total_return"] > 0 for s in symbols)
     findings.append(
-        f"<li>主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>取得正收益；"
-        f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。</li>"
+        f"主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>取得正收益；"
+        f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。"
     )
     findings.append(
-        f"<li>回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
-        "各标的回撤均显著低于同期买入持有。</li>"
+        f"回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
+        "各标的回撤均显著低于同期买入持有。"
     )
     if pf_perf:
         findings.append(
-            f"<li>组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown'])}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio'))}；"
-            "资金竞争下回撤深于单标的，是真实实盘的代价。</li>"
+            f"组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown'])}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio'))}；"
+            "资金竞争下回撤深于单标的，是真实实盘的代价。"
         )
     if common_keys:
         diffs = []
@@ -836,8 +864,8 @@ def build_overview_html(kind: str) -> str:
         spread, rs = max(diffs)
         if spread > 0.2:
             findings.append(
-                f"<li>同一参数组跨标的收益差达 {_fmt_pct(spread)}（{_fmt_pct(min(rs))} ~ {_fmt_pct(max(rs))}）——"
-                "<strong>档位不可跨标的套用</strong>。</li>"
+                f"同一参数组跨标的收益差达 {_fmt_pct(spread)}（{_fmt_pct(min(rs))} ~ {_fmt_pct(max(rs))}）——"
+                "<strong>档位不可跨标的套用</strong>。"
             )
     all_keys = set().union(*(set(data["symbols"][s]["variants"]) for s in symbols))
     extras = all_keys - common_keys
@@ -849,77 +877,113 @@ def build_overview_html(kind: str) -> str:
             for sym in symbols
             if k in data["symbols"][sym]["variants"]
         )
-        findings.append(f"<li><strong>各标的专属调优</strong>：{detail}。</li>")
-    findings.append(
-        "<li>权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见 docs/engineering_notes.md。</li>"
+        findings.append(f"<strong>各标的专属调优</strong>：{detail}。")
+    findings.append("权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见 docs/engineering_notes.md。")
+    findings_html = "".join(
+        f'<div class="finding"><span class="fnum">{i:02d}</span><span>{t}</span></div>'
+        for i, t in enumerate(findings, 1)
     )
+
+    combo_html = ""
+    if pf_perf:
+        combo_html = f"""
+<section class="section" id="portfolio">
+  <div class="sec-head"><span class="sec-num">02</span><div><h2>组合表现 · 共享资金池</h2>
+    <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得</p></div></div>
+  <div class="combo">
+    <div class="combo-item"><div class="combo-label">累计收益</div><div class="combo-num">{_fmt_pct(pf_perf['total_return'])}</div></div>
+    <div class="combo-item"><div class="combo-label">最大回撤</div><div class="combo-num">{_fmt_pct(pf_perf['max_drawdown'])}</div></div>
+    <div class="combo-item"><div class="combo-label">卡玛比率</div><div class="combo-num">{_fmt_ratio(pf_perf.get('calmar_ratio'))}</div></div>
+    <div class="combo-item combo-note"><div class="combo-label">口径</div>
+      <div>成员标的共享现金池，反映真实资金竞争。<a href="report_portfolio.html">查看组合详情 →</a></div></div>
+  </div>
+</section>"""
 
     css = """
 * { box-sizing:border-box; }
-body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#eef0f3; color:#1f2937; }
-.hero { background:linear-gradient(135deg,#16243a 0%,#243b57 55%,#2f4f6f 100%); color:#fff; padding:52px 24px 118px; position:relative; overflow:hidden; }
-.hero:after { content:""; position:absolute; right:-80px; top:-80px; width:340px; height:340px; border-radius:50%; border:1px solid rgba(255,255,255,.12); }
-.hero-inner { max-width:1180px; margin:0 auto; }
-.eyebrow { font-size:12px; letter-spacing:3px; color:#93b4d4; text-transform:uppercase; margin-bottom:14px; }
-h1 { font-size:38px; font-weight:600; margin:0 0 12px; letter-spacing:1px; }
-.lede { font-size:15px; color:#c9d8e8; line-height:1.8; max-width:720px; }
-.meta { margin-top:24px; display:flex; gap:10px; flex-wrap:wrap; }
-.chip { padding:6px 14px; border:1px solid rgba(255,255,255,.25); border-radius:20px; font-size:12px; color:#dce8f4; }
-.wrap { max-width:1180px; margin:-86px auto 0; padding:0 24px 60px; position:relative; }
-.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; }
-.kpi { background:#fff; border-radius:12px; padding:20px 22px; box-shadow:0 8px 28px rgba(16,35,58,.10); border-top:3px solid #c0392b; }
+body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#f4f6f9; color:#1f2937; }
+.topbar { position:sticky; top:0; z-index:100; background:rgba(18,32,50,.97); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,.08); }
+.topbar-inner { max-width:1180px; margin:0 auto; padding:0 24px; height:56px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
+.brand { color:#fff; text-decoration:none; font-size:14px; font-weight:600; white-space:nowrap; }
+.brand-mark { display:inline-block; width:26px; height:26px; line-height:26px; text-align:center; background:#c0392b; border-radius:6px; font-size:11px; margin-right:8px; }
+.brand-sub { color:#7f97b2; font-weight:400; font-size:12px; }
+.nav-groups { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.nav-group { display:flex; align-items:center; gap:4px; }
+.group-label { font-size:10px; color:#6f86a1; letter-spacing:1px; margin-right:4px; }
+.nav-link { color:#c3d2e2; text-decoration:none; font-size:12px; padding:6px 10px; border-radius:6px; }
+.nav-link:hover { background:rgba(255,255,255,.08); color:#fff; }
+.nav-link.active { background:#fff; color:#16243a; font-weight:600; }
+.nav-sep { width:1px; height:18px; background:rgba(255,255,255,.15); }
+.hero { background:linear-gradient(130deg,#142238 0%,#213b59 55%,#2d5578 100%); color:#fff; padding:54px 24px 122px; position:relative; overflow:hidden; }
+.hero:before { content:""; position:absolute; right:-120px; top:-140px; width:460px; height:460px; border:1px solid rgba(255,255,255,.07); border-radius:50%; }
+.hero:after { content:""; position:absolute; right:40px; bottom:-180px; width:340px; height:340px; border:1px solid rgba(255,255,255,.05); border-radius:50%; }
+.hero-inner { max-width:1180px; margin:0 auto; position:relative; z-index:1; }
+.eyebrow { font-size:11px; letter-spacing:3px; color:#8fb2d4; margin-bottom:16px; }
+h1 { font-size:40px; font-weight:600; margin:0 0 14px; letter-spacing:1px; }
+.lede { font-size:15px; color:#c4d5e6; line-height:1.85; max-width:700px; }
+.meta { margin-top:26px; display:flex; gap:9px; flex-wrap:wrap; }
+.chip { padding:6px 14px; border:1px solid rgba(255,255,255,.22); border-radius:20px; font-size:11px; color:#d6e4f2; background:rgba(255,255,255,.04); }
+.wrap { max-width:1180px; margin:-88px auto 0; padding:0 24px 60px; position:relative; z-index:2; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:14px; }
+.kpi { background:#fff; border-radius:12px; padding:20px 22px; box-shadow:0 10px 30px rgba(16,35,58,.12); border-top:3px solid #c0392b; position:relative; overflow:hidden; }
+.kpi:nth-child(2) { border-top-color:#2d5578; } .kpi:nth-child(3) { border-top-color:#16855a; } .kpi:nth-child(4) { border-top-color:#d4a017; }
 .kpi .label { font-size:12px; color:#6b7280; margin-bottom:10px; }
-.kpi .value { font-size:28px; font-weight:600; line-height:1.1; }
+.kpi .value { font-size:30px; font-weight:600; line-height:1.1; letter-spacing:-.5px; }
 .kpi .sub { font-size:11px; color:#9ca3af; margin-top:8px; }
-.up { color:#c0392b; } .pos { color:#c0392b; } .neg { color:#16855a; }
-.section { margin-top:40px; }
-.section h2 { font-size:19px; font-weight:600; margin:0 0 6px; color:#16243a; }
-.section .hint { font-size:12px; color:#8b95a3; margin:0 0 18px; }
-.sym-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
-.sym-card { display:block; background:#fff; border:1px solid #e3e7ec; border-radius:12px; padding:20px; text-decoration:none; color:inherit; box-shadow:0 2px 8px rgba(0,0,0,.04); transition:transform .15s,box-shadow .15s; }
-.sym-card:hover { transform:translateY(-3px); box-shadow:0 10px 24px rgba(16,35,58,.12); }
-.sym-head { display:flex; align-items:baseline; gap:10px; margin-bottom:12px; }
-.sym-code { font-size:19px; font-weight:600; color:#16243a; }
-.sym-label { font-size:11px; color:#9ca3af; }
-.sym-spark { margin:6px 0 14px; }
+.up,.pos { color:#c0392b; } .neg { color:#16855a; }
+.section { margin-top:44px; scroll-margin-top:72px; }
+.sec-head { display:flex; gap:14px; align-items:flex-start; margin-bottom:18px; }
+.sec-num { font-size:13px; font-weight:600; color:#c0392b; background:#fdecea; padding:5px 10px; border-radius:6px; margin-top:3px; }
+.section h2 { font-size:20px; font-weight:600; margin:0 0 5px; color:#16243a; }
+.section .hint { font-size:12px; color:#8b95a3; margin:0; }
+.sym-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+.sym-card { display:block; background:#fff; border:1px solid #e2e7ed; border-radius:12px; padding:19px 20px 16px; text-decoration:none; color:inherit; box-shadow:0 2px 8px rgba(0,0,0,.03); transition:transform .18s,box-shadow .18s,border-color .18s; }
+.sym-card:hover { transform:translateY(-4px); box-shadow:0 12px 28px rgba(16,35,58,.13); border-color:#b9c9db; }
+.sym-top { display:flex; align-items:center; gap:9px; margin-bottom:4px; }
+.rank-badge { font-size:10px; font-weight:600; color:#c0392b; background:#fdecea; padding:2px 7px; border-radius:10px; }
+.sym-code { font-size:20px; font-weight:600; color:#16243a; }
+.sym-arrow { margin-left:auto; color:#b6c2d0; font-size:16px; }
+.sym-card:hover .sym-arrow { color:#c0392b; }
+.sym-label { font-size:11px; color:#9ca3af; margin-bottom:10px; }
+.sym-spark { margin:4px 0 10px; }
+.ret-bar { height:4px; background:#f0f2f5; border-radius:2px; overflow:hidden; margin-bottom:14px; }
+.ret-bar span { display:block; height:100%; border-radius:2px; }
+.bar-up { background:#c0392b; } .bar-down { background:#16855a; }
 .sym-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid #eef0f3; padding-top:12px; }
 .sym-metrics div { display:flex; flex-direction:column; gap:4px; }
 .m-label { font-size:11px; color:#9ca3af; } .m-val { font-size:15px; font-weight:600; }
-.panel { background:#fff; border:1px solid #e3e7ec; border-radius:12px; padding:22px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+.panel { background:#fff; border:1px solid #e2e7ed; border-radius:12px; padding:22px; box-shadow:0 2px 8px rgba(0,0,0,.03); }
 table { width:100%; border-collapse:collapse; font-size:13px; }
 th,td { border:1px solid #e8ebef; padding:9px 11px; text-align:left; }
 th { background:#f6f8fa; font-weight:600; color:#374151; }
 td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
-.note { font-size:13px; color:#4b5563; line-height:1.9; padding-left:20px; }
-.combo { background:linear-gradient(120deg,#1f3a56,#2d5378); color:#fff; border-radius:12px; padding:24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
-.combo .combo-num { font-size:34px; font-weight:600; }
-.combo .combo-label { font-size:12px; color:#bcd0e4; }
-.combo a { color:#fff; }
-.nav-cover { display:flex; gap:8px; flex-wrap:wrap; margin-top:28px; }
-.nav-cover .nav-item { display:inline-block; padding:7px 15px; border-radius:8px; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.22); color:#dce8f4; text-decoration:none; font-size:12px; }
-.nav-cover .nav-item.active { background:#fff; color:#16243a; font-weight:600; }
-.footer { margin-top:36px; text-align:center; font-size:11px; color:#9ca3af; }
+tbody tr:hover { background:#fafbfc; }
+.combo { background:linear-gradient(120deg,#1d3552,#2c5579); color:#fff; border-radius:12px; padding:24px 26px; display:grid; grid-template-columns:repeat(3,1fr) 1.6fr; gap:20px; align-items:center; box-shadow:0 8px 24px rgba(16,35,58,.16); }
+.combo-item { border-right:1px solid rgba(255,255,255,.14); }
+.combo-item:last-child { border-right:none; }
+.combo-label { font-size:11px; color:#a9c2dc; margin-bottom:8px; }
+.combo-num { font-size:30px; font-weight:600; }
+.combo-note { font-size:12px; line-height:1.7; color:#dae6f2; }
+.combo a { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+.finding { display:flex; gap:14px; align-items:flex-start; padding:11px 0; border-bottom:1px dashed #e8ebef; font-size:13px; line-height:1.8; color:#4b5563; }
+.finding:last-child { border-bottom:none; }
+.fnum { font-size:12px; font-weight:600; color:#c0392b; background:#fdecea; min-width:28px; height:28px; line-height:28px; text-align:center; border-radius:6px; flex-shrink:0; }
+.toc { position:fixed; right:22px; top:50%; transform:translateY(-50%); z-index:90; background:rgba(255,255,255,.94); border:1px solid #e2e7ed; border-radius:10px; padding:10px 8px; box-shadow:0 4px 18px rgba(16,35,58,.10); }
+.toc a { display:block; padding:6px 10px; font-size:11px; color:#6b7280; text-decoration:none; border-radius:6px; white-space:nowrap; }
+.toc a:hover { background:#f3f5f8; color:#c0392b; }
+.footer { margin-top:40px; padding-top:18px; border-top:1px solid #e2e7ed; text-align:center; font-size:11px; color:#9ca3af; line-height:1.9; }
+@media (max-width:1000px) { .toc { display:none; } .combo { grid-template-columns:repeat(2,1fr); } .brand-sub { display:none; } }
+@media (max-width:640px) { .nav-groups { gap:6px; } .group-label,.nav-sep { display:none; } .combo { grid-template-columns:1fr; } .combo-item { border-right:none; border-bottom:1px solid rgba(255,255,255,.14); } }
 """
-    combo_html = ""
-    if pf_perf:
-        combo_html = f"""
-<div class="section">
-  <h2>组合表现 · 共享资金池</h2>
-  <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得</p>
-  <div class="combo">
-    <div><div class="combo-label">累计收益</div><div class="combo-num">{_fmt_pct(pf_perf['total_return'])}</div></div>
-    <div><div class="combo-label">最大回撤</div><div class="combo-num">{_fmt_pct(pf_perf['max_drawdown'])}</div></div>
-    <div><div class="combo-label">卡玛比率</div><div class="combo-num">{_fmt_ratio(pf_perf.get('calmar_ratio'))}</div></div>
-    <div style="flex:1;min-width:180px"><div class="combo-label">口径</div><div style="font-size:13px;line-height:1.7">成员标的共享现金池，反映真实资金竞争。<a href="report_portfolio.html">查看组合详情 →</a></div></div>
-  </div>
-</div>"""
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{len(symbols)} 标的卖沽移仓回测 · 汇总</title>
 <style>{css}</style></head><body>
+{nav_html}
 <div class="hero"><div class="hero-inner">
-  <div class="eyebrow">Short Put Rolling Backtest · Research Cover</div>
+  <div class="eyebrow">Short Put Rolling Backtest · Research Summary</div>
   <h1>ETF 期权卖沽移仓 · 多标的回测</h1>
   <div class="lede">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三标的按各自价格带独立设计档位，并在共享资金池下检验资金竞争的真实表现。</div>
   <div class="meta">
@@ -928,40 +992,47 @@ td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
     <span class="chip">共享资金池 · 双约束</span>
     <span class="chip">生成于 {today}</span>
   </div>
-  {nav}
 </div></div>
 <div class="wrap">
   <div class="kpis">
     <div class="kpi"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div><div class="sub">各自独立档位</div></div>
-    <div class="kpi"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div><div class="sub">各标的卡玛最优组</div></div>
+    <div class="kpi"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div><div class="sub">收益门槛 + 卡玛规则</div></div>
     <div class="kpi"><div class="label">收益最优标的</div><div class="value">{best_sym}</div><div class="sub">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</div></div>
     <div class="kpi"><div class="label">组合卡玛</div><div class="value">{_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}</div><div class="sub">共享池真实结果</div></div>
   </div>
 
-  <div class="section">
-    <h2>标的概览</h2>
-    <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
+  <section class="section" id="overview">
+    <div class="sec-head"><span class="sec-num">01</span><div><h2>标的概览</h2>
+      <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p></div></div>
     <div class="sym-grid">{''.join(cards)}</div>
-  </div>
+  </section>
 
   {combo_html}
 
-  <div class="section">
-    <h2>策略族稳健性矩阵</h2>
-    <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p>
+  <section class="section" id="matrix">
+    <div class="sec-head"><span class="sec-num">03</span><div><h2>策略族稳健性矩阵</h2>
+      <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p></div></div>
     <div class="panel"><table>
       <thead><tr><th>参数组</th>{matrix_head}</tr></thead>
       <tbody>{''.join(matrix_rows)}</tbody>
     </table></div>
-  </div>
+  </section>
 
-  <div class="section">
-    <h2>关键发现</h2>
-    <div class="panel"><ul class="note">{''.join(findings)}</ul></div>
-  </div>
+  <section class="section" id="findings">
+    <div class="sec-head"><span class="sec-num">04</span><div><h2>关键发现</h2>
+      <p class="hint">从回测数据中自动提炼的核心结论</p></div></div>
+    <div class="panel">{findings_html}</div>
+  </section>
 
-  <div class="footer">术语对照见 docs/glossary.md · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml</div>
+  <div class="footer">术语对照见 docs/glossary.md · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml<br>
+  数据来源 report_data.json + multileg_data.json · 生成于 {today}</div>
 </div>
+<aside class="toc">
+  <a href="#overview">标的概览</a>
+  <a href="#portfolio">组合表现</a>
+  <a href="#matrix">稳健性矩阵</a>
+  <a href="#findings">关键发现</a>
+</aside>
 </body></html>
 """
 
