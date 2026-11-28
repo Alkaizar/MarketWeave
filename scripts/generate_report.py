@@ -205,25 +205,60 @@ def build_html(symbol: str) -> str:
     first_day, last_day = equity["dates"][0], equity["dates"][-1]
     today = date.today().isoformat()
 
-    # 风险收益：全部方案 + 基准（横向比较所有策略与参数组）
-    perf_keys = [k for k in variants if k != primary_key]
+    # 主表入选规则（可沿用到其他标的/策略）：
+    #   1. 主方案  2. Calmar 最高  3. 收益最高  4. 每个策略族的代表  5. 两个基准
+    others = [k for k in variants if k != primary_key]
+    calmar_key = max(
+        others,
+        key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9,
+        default=None,
+    )
+    return_key = max(
+        (k for k in others if k != calmar_key),
+        key=lambda k: variants[k]["perf"]["total_return"],
+        default=None,
+    )
+    main_keys = [primary_key]
+    for k in (calmar_key, return_key):
+        if k and k not in main_keys:
+            main_keys.append(k)
+    seen_families = {variants[k]["family"] for k in main_keys}
+    for k in others:
+        # 族代表只补 role=peer 的跨策略对照；sensitivity（如固定比例基线）进折叠区
+        if variants[k]["role"] == "peer" and variants[k]["family"] not in seen_families:
+            main_keys.append(k)
+            seen_families.add(variants[k]["family"])
+    collapsed_keys = [k for k in variants if k not in main_keys]
+
     # 曲线与明细只放跨族对照，避免线条和按钮过多
     peer_keys = [
         k for k, v in variants.items()
         if v["role"] == "peer" and v["family"] != primary["family"]
     ]
-    perf_rows: list[str] = [
-        "<tr>"
-        f"<td><strong>{primary['label']}</strong><br><span class='en'>主方案 · {primary['family_label']}</span></td>"
-        + _perf_cells(perf_main) + "</tr>"
-    ]
-    for key in perf_keys:
+
+    def perf_row(key: str, label: str, sub: str) -> str:
         v = variants[key]
-        perf_rows.append(
+        return (
             "<tr>"
-            f"<td><strong>{v['label']}</strong><br><span class='en'>对照 · {v['family_label']}</span></td>"
+            f"<td><strong>{label}</strong><br><span class='en'>{sub}</span></td>"
             + _perf_cells(v["perf"]) + "</tr>"
         )
+
+    def reason(key: str) -> str:
+        tags = []
+        if key == primary_key:
+            tags.append("主方案 · Calmar 最高")
+        if key == calmar_key and key != primary_key:
+            tags.append("Calmar 最高")
+        if key == return_key:
+            tags.append("收益最高")
+        return " · ".join(tags) or "同类代表"
+
+    perf_rows: list[str] = []
+    for key in main_keys:
+        v = variants[key]
+        perf_rows.append(perf_row(key, v["label"], reason(key)))
+
     for bkey in ("atm_roll", "buy_hold"):
         b = benchmarks[bkey]
         # ATM 移仓有完整逐笔记录，用统一渲染；买入持有无逐笔交易，后三列留空
@@ -247,6 +282,37 @@ def build_html(symbol: str) -> str:
         )
     perf_table = "\n".join(perf_rows)
 
+    # 折叠区：未入选主表的方案，补参数说明
+    def param_summary(v: dict) -> str:
+        family = v["family"]
+        bands = v.get("params", {}).get(f"strategy.{family}.bands", [])
+        if not bands:
+            params = v.get("params", {})
+            return (
+                f"下限 {params.get('strategy.collateral_ratio', 0):.0%} / "
+                f"上限 {params.get('strategy.max_collateral_ratio', 0):.0%}，静态不分档"
+            )
+        unit = "张" if family == "count_by_price" else "%"
+        key = "count" if family == "count_by_price" else "ratio"
+        vals = []
+        for b in bands:
+            if b["upper"] >= 999:
+                continue
+            val = b[key] * 100 if unit == "%" else b[key]
+            vals.append(f"{val:g}{unit}")
+        return " / ".join(vals) + (" → 0" if unit == "%" else " → 0张")
+
+    collapsed_rows: list[str] = []
+    for key in collapsed_keys:
+        v = variants[key]
+        collapsed_rows.append(
+            "<tr>"
+            f"<td><strong>{v['label']}</strong></td>"
+            f"<td>{param_summary(v)}</td>"
+            + _perf_cells(v["perf"]) + "</tr>"
+        )
+    collapsed_table = "\n".join(collapsed_rows)
+
     # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
     # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
     uppers: set[float] = set()
@@ -262,28 +328,17 @@ def build_html(symbol: str) -> str:
 
     sens_rows: list[str] = []
     for key, v in variants.items():
-        marker = " ★" if key == primary_key else ""
         cells, unit = _param_cells(v, edges)
         if unit == "static":
-            # 固定比例不分区间：合并单元格，直接写参数值
-            params = v.get("params", {})
-            lo = params.get("strategy.collateral_ratio", 0)
-            hi = params.get("strategy.max_collateral_ratio", 0)
-            span_cell = (
-                f"<td class='num' colspan='{len(edges)}'>"
-                f"下限 {lo:.0%} / 上限 {hi:.0%}（与价格无关）</td>"
-            )
-            sens_rows.append(
-                "<tr>"
-                f"<td><strong>{v['label']}{marker}</strong></td>{span_cell}</tr>"
-            )
-        else:
-            sens_rows.append(
-                "<tr>"
-                f"<td><strong>{v['label']}{marker}</strong></td>"
-                + "".join(f"<td class='num'>{c}</td>" for c in cells)
-                + "</tr>"
-            )
+            # 固定比例不分区间，不属于分档矩阵，已在折叠区展示参数
+            continue
+        marker = " ★" if key == primary_key else ""
+        sens_rows.append(
+            "<tr>"
+            f"<td><strong>{v['label']}{marker}</strong></td>"
+            + "".join(f"<td class='num'>{c}</td>" for c in cells)
+            + "</tr>"
+        )
     sens_table = "\n".join(sens_rows)
     sens_header = "".join(
         (f"<th class='num'>&lt;{hi:g}</th>" if lo == 0 else f"<th class='num'>{lo:g}–{hi:g}</th>")
@@ -460,6 +515,26 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：动态保证金率方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于倒金字塔分档（张数封顶）方案。</div>
 </div>
+
+<details>
+<summary>完整对照与实验记录（点击展开）</summary>
+<div class="panel">
+<p class="hint">主表按"同类只留一个 + 收益/卡玛最优必留"筛选。以下方案未入选主表，保留作反面证据与调参记录；参数含义见第二列。</p>
+<div class="table-wrap">
+<table class="compare">
+<tr><th>方案 Strategy</th><th>参数 Parameters</th><th class="num">累计收益</th><th class="num">年化</th><th class="num">最大回撤</th><th class="num">卡玛比率</th><th class="num">胜率</th><th class="num">已实现损益</th><th class="num">滚仓现金流</th></tr>
+{collapsed_table}
+</table>
+</div>
+<p class="hint" style="margin-top:14px;"><strong>策略实验记录</strong>（详见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
+<ul class="note">
+<li><strong>价格分位</strong>：以 ETF 滚动历史分位替代绝对价格档位。window500 最优 +17.97%/卡玛 0.80，仍低于主方案；120 日窗口大亏 −39%。分位法对窗口极敏感。</li>
+<li><strong>趋势过滤</strong>：标的在均线之上才开仓。MA20 最优 +20.75%/卡玛 0.94，低于主方案——低位正是权利金最厚的时候，过滤会错过机会。</li>
+<li><strong>回撤自适应</strong>：账户回撤超阈值时不开仓（2%~15% 全测）。全部无变化——主方案最大回撤仅 −4.85%，未触发阈值，该风控对当前策略无效。</li>
+</ul>
+<p class="hint">三项实验均未超越主方案，故不纳入主表。实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
+</div>
+</details>
 
 <h2>参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
 <div class="panel">

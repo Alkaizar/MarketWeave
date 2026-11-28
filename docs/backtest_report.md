@@ -81,8 +81,8 @@ python scripts/generate_report.py --symbols 159915 510300
 ## 报告结构（决策漏斗）
 
 1. **TL;DR** — 结论 + 关键数字卡
-2. **风险收益 Risk–Return** — 全部方案 + 2 基准，收益类指标 + Calmar + 风险类指标。回答"做哪种策略"
-3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=方案，列=价格区间，单元格=该区间参数值。回答"参数怎么设"
+2. **风险收益 Risk–Return** — 主表 5 行（筛选规则见下）+ 折叠区（未入选方案与实验记录）。回答"做哪种策略"
+3. **参数敏感 Parameter Sensitivity** — 矩阵表：行=分档方案，列=价格区间，单元格=该区间参数值。回答"参数怎么设"
 4. **权益曲线** — 主方案 / 跨族对照 / 基准
 5. **策略规则**
 6. **逐日移仓明细** — 默认折叠，可切换方案
@@ -93,6 +93,10 @@ python scripts/generate_report.py --symbols 159915 510300
 Calmar 指标：年化收益 ÷ |最大回撤|（简化口径，Rf=0），在 `metrics.py` 计算，`Performance.calmar_ratio` 落盘。不计算 Sharpe——本策略权益曲线在持仓期间不反映浮盈浮亏，日收益仅 5% 的日子非零，波动率被压平，Sharpe 会严重失真。
 
 报告展示哪些参数组由注册表 `report_variants` 控制（当前 5 组），其余参数组仍留在注册表供回溯。
+
+**风险收益主表筛选规则**（代码在 `generate_report.py`，可沿用到其他标的）：主方案 → 卡玛比率最高 → 收益最高 → 每个策略族的 peer 代表 → 2 个基准。未入选方案进折叠区"完整对照与实验记录"，附参数说明。固定比例不进参数矩阵（不分区间，非分档方案），只在折叠区展示。
+
+**探索性实验**：新想法先用 `scripts/experiments/strategy_experiments.py` 的 monkey-patch 框架验证，不改引擎、不进注册表；效果超越基准再考虑固化。实验记录写进 `research/experiments/`，报告折叠区放摘要。注意：patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
 
 ## 口径
 
