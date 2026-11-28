@@ -1,1 +1,2 @@
 finding_id,symbol,trade_date,commit,command,finding_file
+F001,159915,20260924,dbc95ca63cbc61c6994b6c7aae28420458c78894,optionlab run --symbol 159915 --date 20260924,research/findings/F001_159915_20260924.md
