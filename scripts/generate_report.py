@@ -428,28 +428,28 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
 <div class="tldr">
-<h3>结论先行 TL;DR</h3>
-<p><strong>方案</strong>：{primary['label']}（{primary['note']}）。收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>、年化 {_fmt_pct(perf_main['annualized_return'])}、回撤 {_fmt_pct(perf_main['max_drawdown'])}。</p>
-<p><strong>口径</strong>：保证金按上交所 ETF 期权公式 + 券商上浮 20%；权益曲线与买入持有均从期权首个交易日 {first_day} 起算。方案与参数来自 <code>config/strategy_registry.yaml</code>。</p>
-<p><strong>净贷记</strong>滚仓在 {net_positive}/{len(primary['trades'])} 笔实现正现金流。净贷记是滚仓当日现金流，不是利润——旧仓亏损在买回时已实现。</p>
+<h3>执行摘要 Executive Summary</h3>
+<p>主方案「{primary['label']}」收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>、卡玛比率 {_fmt_ratio(perf_main.get('calmar_ratio'))}；同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}。主方案最大回撤仅 {_fmt_pct(perf_main['max_drawdown'])}，以有限上行换取显著的回撤优势。</p>
+<p><strong>口径</strong>：上交所期权保证金公式 + 券商上浮 20%；权益曲线自期权首日 {first_day} 起算。</p>
+<p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。风险：低价档可能开 100~260 张，尾部敞口高于倒金字塔分档。</p>
 </div>
 
 <div class="cards">
 <div class="card"><div class="label">累计收益 Total Return</div><div class="value {_sign_class(perf_main['total_return'])}">{_fmt_pct(perf_main['total_return'])}</div></div>
 <div class="card"><div class="label">年化收益 Annualized</div><div class="value {_sign_class(perf_main['annualized_return'])}">{_fmt_pct(perf_main['annualized_return'])}</div></div>
 <div class="card"><div class="label">最大回撤 Max Drawdown</div><div class="value down">{_fmt_pct(perf_main['max_drawdown'])}</div></div>
-<div class="card"><div class="label">Calmar 年化收益÷回撤</div><div class="value {_sign_class_ratio(perf_main.get('calmar_ratio'))}">{_fmt_ratio(perf_main.get('calmar_ratio'))}</div></div>
+<div class="card"><div class="label">卡玛比率 Calmar Ratio</div><div class="value {_sign_class_ratio(perf_main.get('calmar_ratio'))}">{_fmt_ratio(perf_main.get('calmar_ratio'))}</div></div>
 </div>
 
 <h2>风险收益<span class="en">Risk–Return Profile · 跨策略族</span></h2>
 <div class="panel">
 <div class="table-wrap">
 <table class="compare">
-<tr><th>策略 Strategy</th><th class="num">累计收益<br><span class="en">Total Return</span></th><th class="num">年化收益<br><span class="en">Annualized</span></th><th class="num">最大回撤<br><span class="en">Max Drawdown</span></th><th class="num">Calmar<br><span class="en">年化收益÷回撤</span></th><th class="num">胜率<br><span class="en">Win Rate</span></th><th class="num">已实现损益<br><span class="en">Realized P&amp;L</span></th><th class="num">滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+<tr><th>策略 Strategy</th><th class="num">累计收益<br><span class="en">Total Return</span></th><th class="num">年化收益<br><span class="en">Annualized</span></th><th class="num">最大回撤<br><span class="en">Max Drawdown</span></th><th class="num">卡玛比率<br><span class="en">Calmar Ratio</span></th><th class="num">胜率<br><span class="en">Win Rate</span></th><th class="num">已实现损益<br><span class="en">Realized P&amp;L</span></th><th class="num">滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
 {perf_table}
 </table>
 </div>
-<p class="hint">Calmar = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
+<p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：动态保证金率方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于倒金字塔分档（张数封顶）方案。</div>
 </div>
 
