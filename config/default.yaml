@@ -1,0 +1,39 @@
+# ETF 期权分析默认配置
+# 所有路径相对于项目根目录（pyproject.toml 所在目录）
+
+project:
+  name: optionlab
+  timezone: Asia/Shanghai
+
+data:
+  root: data
+  derived_dir: derived
+  # 原始数据文件不入库；文件名按标的目录约定
+  etf_daily: etf_daily.csv
+  option_contracts: option_contracts.csv
+  option_daily: option_daily.csv
+
+underlyings:
+  - symbol: "510300"
+  - symbol: "510500"
+  - symbol: "159915"
+
+analysis:
+  # 无风险利率与分红率：不随数据提供。留空时 IV/Greeks 不计算，指标留空。
+  # 取得可信来源后再显式填写，并在研究发现登记中记录来源。
+  risk_free_rate: null
+  dividend_yield: null
+  day_count_basis: 365
+  # 定价使用结算价；收盘价缺失时不以零价替代
+  price_field: settle
+  # 流动性过滤：成交量为 0 或持仓量为 0 的合约不进入曲面
+  min_volume: 1
+  min_open_interest: 1
+  # IV 反解上限，超过视为无效并留空
+  max_iv: 5.0
+  iv_tolerance: 1.0e-8
+
+research:
+  registry: research/registry.csv
+  findings_dir: research/findings
+  paper_ready_dir: outputs/paper_ready

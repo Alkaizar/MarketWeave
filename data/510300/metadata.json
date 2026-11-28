@@ -1,0 +1,18 @@
+{
+  "source": "Tushare Pro official REST API",
+  "downloaded_at": "2026-09-28T15:48:40",
+  "underlying": "510300",
+  "etf_ts_code": "510300.SH",
+  "option_exchange": "SSE",
+  "option_opt_code": "OP510300.SH",
+  "start_date": "20191223",
+  "end_date": "20260928",
+  "etf_daily_rows": 1640,
+  "option_contract_rows": 2918,
+  "option_daily_rows": 196950,
+  "api_endpoints": [
+    "fund_daily",
+    "opt_basic",
+    "opt_daily"
+  ]
+}

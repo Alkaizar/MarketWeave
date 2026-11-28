@@ -1,0 +1,41 @@
+# ---- 原始数据：一律不入库，靠 metadata.json + 审计摘要 + fetch 脚本重建 ----
+data/**/*.csv
+data/**/*.parquet
+!data/**/metadata.json
+!data/README.md
+!data/data_audit.json
+
+# ---- 派生与产物 ----
+derived/
+outputs/figures/*
+outputs/tables/*
+outputs/reports/*
+outputs/paper_ready/*
+!outputs/figures/.gitkeep
+!outputs/tables/.gitkeep
+!outputs/reports/.gitkeep
+!outputs/paper_ready/.gitkeep
+
+# ---- 环境与密钥 ----
+.env
+.env.*
+!.env.example
+*.token
+*.pem
+secrets/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# ---- 编辑器与系统 ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
