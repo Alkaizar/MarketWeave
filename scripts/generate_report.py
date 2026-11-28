@@ -485,7 +485,6 @@ h2 {{ font-size: 18px; font-weight: 600; margin: 32px 0 14px; padding-bottom: 8p
 h2 .en {{ font-size: 13px; font-weight: 400; color: #9ca3af; margin-left: 8px; }}
 .subtitle {{ color: #6b7280; font-size: 13px; margin-bottom: 24px; }}
 .tldr {{ background: #fff; border-left: 4px solid #c0392b; border-radius: 6px; padding: 18px 22px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }}
-.tldr h3 {{ margin: 0 0 10px; font-size: 15px; font-weight: 600; }}
 .tldr p {{ margin: 6px 0; font-size: 14px; line-height: 1.7; }}
 .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }}
 .card {{ background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }}
@@ -530,11 +529,11 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <h1>{symbol} ETF 卖沽移仓回测报告</h1>
 <div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
+<h2>回测结论<span class="en">Backtest Conclusion</span></h2>
 <div class="tldr">
-<h3>回测结论 Backtest Conclusion</h3>
+<p><strong>方案方法</strong>：现金担保卖出平值看跌期权，按标的价格分档设定担保比例，价格越低仓位越重（越跌越加），到期前移仓续做，不设止损。</p>
 <p><strong>综合表现最优的方案</strong>「{primary['label']}」累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>（次高）、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>（全场最高）。</p>
 <p>同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
-<p><strong>口径</strong>：上交所期权保证金公式 + 券商上浮 20%；权益曲线自期权首日 {first_day} 起算。</p>
 <p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
 <p><strong>风险</strong>：低价档可能开 100~260 张，尾部敞口高于张数封顶方案。</p>
 </div>
