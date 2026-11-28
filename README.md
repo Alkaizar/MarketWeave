@@ -56,6 +56,8 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
 
+回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`，调参只改配置。
+
 ## 可复现约定
 
 - 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。

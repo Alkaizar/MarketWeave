@@ -1,165 +1,197 @@
 """生成回测报告数据 outputs/backtest/report_data.json。
 
-从 config/backtest.yaml 读取回测参数，跑六组参数对照，
-导出绩效、逐笔记录与权益曲线，供 generate_report.py 渲染。
+方案来自 config/strategy_registry.yaml（策略族 + 参数组 + 调参记录），
+每次跑全部参数组，导出绩效、逐笔记录与权益曲线，供 generate_report.py 渲染。
 
-六组对照：
-- 30_80 / 20_80 / 30_70：固定下限/上限
-- dyn_band：动态区间（级差 5%）
-- dyn_step10：动态区间（级差 10%）
-- dyn_formula：动态公式 K=0.5
+数据 schema 为多标的预留：{meta, symbols: {symbol: {...}}}。
+当前默认只跑注册表里的 symbol，可用 --symbols 覆盖。
 
 用法：
-    python scripts/build_report_data.py
+    python scripts/build_report_data.py                       # 跑注册表标的
+    python scripts/build_report_data.py --symbols 159915 510300
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import date
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 from optionlab.backtest import load_backtest_config, run_backtest
-from optionlab.backtest.config import BandParams, CountBandParams
+from optionlab.backtest.config import BacktestConfig, BandParams, CountBandParams
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
-
-# 参数对照：(名称, 下限, 上限, 动态模式)
-# 保证金口径：上交所 ETF 期权公式 + 券商上浮 20%
-VARIANTS = [
-    ("20_80", 0.2, 0.8, None),       # 固定比例对照
-    ("dyn_band", 0.2, 0.8, "band"),  # 动态比例对照
-    ("count_linear30", 0.2, 0.8, "count_linear30"),  # 等差递减对照
-    ("count_linear20", 0.2, 0.8, "count_linear20"),  # 等差递减对照
-    ("count_pyramid35", 0.2, 0.8, "count_pyramid35"),
-    ("count_pyramid45", 0.2, 0.8, "count_pyramid45"),
-    ("count_pyramid50", 0.2, 0.8, "count_pyramid50"),  # 主方案
-]
-
-# 按价格定张数：价格边界（4.0 以上 0 张）
-COUNT_UPPERS = [2.0, 2.5, 3.0, 3.5, 4.0, 999.0]
-# 等差递减对照
-COUNT_LINEAR30 = [30, 25, 20, 15, 10, 0]
-COUNT_LINEAR20 = [20, 17, 14, 11, 8, 0]
-# 金字塔递减（越高越少）：底 35/45/50，衰减约 45%
-COUNT_PYRAMID35 = [35, 16, 7, 3, 1, 0]
-COUNT_PYRAMID45 = [45, 20, 9, 4, 2, 0]
-COUNT_PYRAMID50 = [50, 22, 10, 4, 2, 0]  # 最优：收益高、回撤低
-
-COUNT_MODES = {
-    "count_linear30": COUNT_LINEAR30,
-    "count_linear20": COUNT_LINEAR20,
-    "count_pyramid35": COUNT_PYRAMID35,
-    "count_pyramid45": COUNT_PYRAMID45,
-    "count_pyramid50": COUNT_PYRAMID50,
-}
-
-# 10% 级差备选档位
-BANDS_STEP10 = [
-    (1.0, 0.65), (1.5, 0.60), (2.0, 0.50), (2.5, 0.40),
-    (3.0, 0.30), (3.5, 0.20), (4.0, 0.10), (999.0, 0.0),
-]
+REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
 
 
-def run_variant(name: str, lo: float, hi: float, mode: str | None):
-    """按参数组跑回测，返回 (result, config)。"""
+def load_registry(path: Path = REGISTRY_PATH) -> dict:
+    """加载方案注册表。"""
+    payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not payload.get("families") or not payload.get("primary"):
+        raise ValueError(f"{path} 缺少 families 或 primary")
+    return payload
+
+
+def _set_nested(config: BacktestConfig, key: str, value: Any) -> None:
+    """按 'dynamic_floor.bands' 形式的路径覆盖配置字段。"""
+    parts = key.split(".")
+    obj: Any = config
+    for part in parts[:-1]:
+        obj = getattr(obj, part)
+    setattr(obj, parts[-1], value)
+
+
+def apply_params(variant: dict) -> BacktestConfig:
+    """按参数组构造回测配置。"""
     cfg = load_backtest_config()
-    cfg.strategy.collateral_ratio = lo
-    cfg.strategy.max_collateral_ratio = hi
-    if mode == "band":
-        cfg.strategy.dynamic_floor.enabled = True
-        cfg.strategy.dynamic_floor.mode = "band"
-    elif mode == "step10":
-        cfg.strategy.dynamic_floor.enabled = True
-        cfg.strategy.dynamic_floor.mode = "band"
-        cfg.strategy.dynamic_floor.bands = [
-            BandParams(upper=u, ratio=r) for u, r in BANDS_STEP10
-        ]
-    elif mode == "formula":
-        cfg.strategy.dynamic_floor.enabled = True
-        cfg.strategy.dynamic_floor.mode = "formula"
-    elif mode in COUNT_MODES:
-        cfg.strategy.count_by_price.enabled = True
-        cfg.strategy.count_by_price.bands = [
-            CountBandParams(upper=u, count=c)
-            for u, c in zip(COUNT_UPPERS, COUNT_MODES[mode], strict=True)
-        ]
-    return run_backtest(cfg), cfg
+    for key, value in variant.get("params", {}).items():
+        if key.endswith("dynamic_floor.bands"):
+            value = [BandParams(upper=b["upper"], ratio=b["ratio"]) for b in value]
+        elif key.endswith("count_by_price.bands"):
+            value = [CountBandParams(upper=b["upper"], count=b["count"]) for b in value]
+        _set_nested(cfg, key, value)
+    return cfg
 
 
-def main() -> int:
-    results: dict = {}
-    configs: dict = {}
-    for name, lo, hi, mode in VARIANTS:
-        result, cfg = run_variant(name, lo, hi, mode)
-        results[name] = result
-        configs[name] = cfg
-        p = result.performance
-        print(
-            f"[{name}] 收益 {p.total_return:+.2%} 回撤 {p.max_drawdown:.2%} "
-            f"笔数 {p.total_trades}"
-        )
+def all_variants(registry: dict) -> list[dict]:
+    """展平所有参数组，附族信息。"""
+    flat: list[dict] = []
+    for family in registry["families"]:
+        for variant in family["variants"]:
+            item = dict(variant)
+            item["family"] = family["key"]
+            item["family_label"] = family["label"]
+            flat.append(item)
+    return flat
 
-    # 主方案 = 优化后的动态比例区间（金字塔式比例，收益最高）
-    # 金字塔定张数 50→0 作为对照（张数上限更低、尾部风险更小）
-    MAIN_VARIANT = "dyn_band"
-    main_result = results[MAIN_VARIANT]
-    main_cfg = configs[MAIN_VARIANT]
 
-    # 无净贷记对照（ATM 移仓）：用与主方案相同的张数表，只关掉净贷记约束
-    bl_cfg = configs[MAIN_VARIANT].model_copy(deep=True)
-    baseline = run_backtest(bl_cfg, net_credit_enabled=False)
-
-    eq = main_result.equity_curve
-    dates = eq["date"].dt.strftime("%Y-%m-%d").tolist()
-    spot = [float(x) for x in eq["spot"]]
-    capital = float(main_cfg.backtest.capital)
-
-    # ETF 买入持有基准
-    bh = [capital * s / spot[0] for s in spot]
+def _buy_hold(spot: list[float], capital: float, dates: list[str]) -> dict:
+    """ETF 买入持有基准（与权益曲线同起点）。"""
+    values = [capital * s / spot[0] for s in spot]
     d0 = date.fromisoformat(dates[0])
     d1 = date.fromisoformat(dates[-1])
     years = (d1 - d0).days / 365.0
-    bh_total = bh[-1] / capital - 1
-    peak = bh[0]
-    bh_mdd = 0.0
-    for value in bh:
+    total = values[-1] / capital - 1
+    peak = values[0]
+    mdd = 0.0
+    for value in values:
         peak = max(peak, value)
-        bh_mdd = min(bh_mdd, (value - peak) / peak)
+        mdd = min(mdd, (value - peak) / peak)
+    return {
+        "perf": {
+            "total_return": round(total, 6),
+            "annualized_return": round((1 + total) ** (1 / years) - 1, 6),
+            "max_drawdown": round(mdd, 6),
+        },
+        "values": [round(v, 2) for v in values],
+    }
 
-    data = {
-        "perf_main": main_result.performance.to_dict(),
-        "perf_bl": baseline.performance.to_dict(),
-        "perf_bh": {
-            "total_return": round(bh_total, 6),
-            "annualized_return": round((1 + bh_total) ** (1 / years) - 1, 6),
-            "max_drawdown": round(bh_mdd, 6),
+
+def build_symbol(symbol: str, registry: dict) -> dict:
+    """跑单个标的的全部参数组，返回该标的的完整数据块。"""
+    variants = all_variants(registry)
+    results: dict[str, dict] = {}
+
+    for variant in variants:
+        key = variant["key"]
+        cfg = apply_params(variant)
+        cfg.backtest.symbol = symbol
+        result = run_backtest(cfg)
+        p = result.performance
+        results[key] = {"variant": variant, "result": result, "config": cfg}
+        print(
+            f"  [{symbol}] {key:22s} 收益 {p.total_return:+7.2%} "
+            f"回撤 {p.max_drawdown:7.2%} 笔数 {p.total_trades}"
+        )
+
+    primary_key = registry["primary"]
+    if primary_key not in results:
+        raise ValueError(f"主方案 {primary_key} 不在参数组中")
+    primary = results[primary_key]["result"]
+    primary_cfg = results[primary_key]["config"]
+
+    # ATM 无净贷记对照：与主方案同配置，只关净贷记
+    bl_cfg = primary_cfg.model_copy(deep=True)
+    baseline = run_backtest(bl_cfg, net_credit_enabled=False)
+
+    eq = primary.equity_curve
+    dates = eq["date"].dt.strftime("%Y-%m-%d").tolist()
+    spot = [float(x) for x in eq["spot"]]
+    capital = float(primary_cfg.backtest.capital)
+    bh = _buy_hold(spot, capital, dates)
+
+    # 参数组数据（绩效 + 逐笔 + 曲线 + 注册表元信息）
+    variant_data: dict[str, dict] = {}
+    for key, item in results.items():
+        v = item["variant"]
+        result = item["result"]
+        variant_data[key] = {
+            "family": v["family"],
+            "family_label": v["family_label"],
+            "label": v["label"],
+            "role": v["role"],
+            "note": v["note"],
+            "perf": result.performance.to_dict(),
+            "trades": result.strategy.trades_frame().to_dict("records"),
+        }
+
+    return {
+        "primary": primary_key,
+        "benchmarks": {
+            "atm_roll": {
+                "label": "ATM 移仓（无净贷记）",
+                "perf": baseline.performance.to_dict(),
+                "trades": baseline.strategy.trades_frame().to_dict("records"),
+                "values": [round(v, 2) for v in baseline.equity_curve["equity"]],
+            },
+            "buy_hold": {
+                "label": "ETF 买入持有",
+                "perf": bh["perf"],
+                "values": bh["values"],
+            },
         },
-        "trades": main_result.strategy.trades_frame().to_dict("records"),
-        "trades_bl": baseline.strategy.trades_frame().to_dict("records"),
-        "variants": {
-            name: {
-                "perf": result.performance.to_dict(),
-                "trades": result.strategy.trades_frame().to_dict("records"),
-            }
-            for name, result in results.items()
-        },
+        "variants": variant_data,
         "equity": {
             "dates": dates,
-            "values": [round(v, 2) for v in eq["equity"].tolist()],
-            "baseline": [round(v, 2) for v in baseline.equity_curve["equity"].tolist()],
-            "buyhold": [round(v, 2) for v in bh],
+            "values": [round(v, 2) for v in eq["equity"]],
             "curves": {
-                name: [round(v, 2) for v in result.equity_curve["equity"].tolist()]
-                for name, result in results.items()
+                key: [round(v, 2) for v in item["result"].equity_curve["equity"]]
+                for key, item in results.items()
             },
         },
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print(f"\n报告数据已写入 {OUTPUT}")
-    print(f"样本区间 {dates[0]} ~ {dates[-1]}（{len(dates)} 个交易日）")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="生成回测报告数据")
+    parser.add_argument("--symbols", nargs="+", default=None, help="标的列表，默认读注册表")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help="输出 JSON 路径")
+    args = parser.parse_args(argv)
+
+    registry = load_registry()
+    symbols = args.symbols or [registry["symbol"]]
+
+    data = {
+        "meta": {
+            "generated_at": date.today().isoformat(),
+            "registry": "config/strategy_registry.yaml",
+            "margin_basis": "上交所ETF期权公式 + 券商上浮20%",
+        },
+        "symbols": {},
+    }
+    for symbol in symbols:
+        print(f"\n=== {symbol} ===")
+        data["symbols"][symbol] = build_symbol(symbol, registry)
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    print(f"\n报告数据已写入 {args.output}")
+    print(f"标的: {', '.join(symbols)}")
     return 0
 
 
