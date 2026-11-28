@@ -158,6 +158,7 @@ class ShortPutStrategy:
             spot,
             prefer_standard=self.config.strategy.prefer_standard_contract,
             tie_break=self.config.strategy.tie_break,
+            margin_buffer=self.config.strategy.margin_buffer,
         )
         if chosen is None:
             return
@@ -238,6 +239,7 @@ class ShortPutStrategy:
                     min_collateral_ratio=self._floor_ratio(spot),
                     max_collateral_ratio=self.config.strategy.max_collateral_ratio,
                     fixed_count=resolve_count(spot, self.config.strategy.count_by_price),
+                    margin_buffer=self.config.strategy.margin_buffer,
                 )
                 if new_contract is not None:
                     direction = (
@@ -258,6 +260,7 @@ class ShortPutStrategy:
                 spot,
                 prefer_standard=self.config.strategy.prefer_standard_contract,
                 tie_break=self.config.strategy.tie_break,
+                margin_buffer=self.config.strategy.margin_buffer,
             )
             if new_contract is not None:
                 new_count = self._contract_count(spot, new_contract.collateral_per_contract)

@@ -274,3 +274,28 @@ def test_collateral_falls_back_to_notional() -> None:
         is_standard=True,
     )
     assert contract.collateral_per_contract == pytest.approx(2.30 * 10000)
+
+
+def test_margin_buffer_applied() -> None:
+    """券商保证金上浮：margin_buffer=0.2 时在交易所标准上乘 1.2。"""
+    import pandas as pd
+
+    from optionlab.backtest.contracts import Contract
+
+    base = dict(
+        ts_code="X",
+        exercise_price=2.30,
+        multiplier=10000.0,
+        maturity_date=pd.Timestamp("2026-12-23"),
+        settle=0.04,
+        volume=10.0,
+        open_interest=10.0,
+        is_standard=True,
+        pre_settle=0.05,
+        spot_pre_close=2.35,
+    )
+    plain = Contract(**base)
+    buffered = Contract(**base, margin_buffer=0.2)
+    assert buffered.collateral_per_contract == pytest.approx(
+        plain.collateral_per_contract * 1.2
+    )

@@ -26,22 +26,34 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 
 # 参数对照：(名称, 下限, 上限, 动态模式)
+# 保证金口径：上交所 ETF 期权公式 + 券商上浮 20%
 VARIANTS = [
-    ("30_80", 0.3, 0.8, None),
-    ("20_80", 0.2, 0.8, None),  # 主方案
-    ("30_70", 0.3, 0.7, None),
-    ("dyn_band", 0.2, 0.8, "band"),
-    ("dyn_step10", 0.2, 0.8, "step10"),
-    ("dyn_formula", 0.2, 0.8, "formula"),
-    ("count_linear", 0.2, 0.8, "count_linear"),
-    ("count_pyramid", 0.2, 0.8, "count_pyramid"),
+    ("20_80", 0.2, 0.8, None),       # 固定比例对照
+    ("dyn_band", 0.2, 0.8, "band"),  # 动态比例对照
+    ("count_linear30", 0.2, 0.8, "count_linear30"),  # 等差递减对照
+    ("count_linear20", 0.2, 0.8, "count_linear20"),  # 等差递减对照
+    ("count_pyramid35", 0.2, 0.8, "count_pyramid35"),
+    ("count_pyramid45", 0.2, 0.8, "count_pyramid45"),
+    ("count_pyramid50", 0.2, 0.8, "count_pyramid50"),  # 主方案
 ]
 
-# 按价格定张数：价格边界
+# 按价格定张数：价格边界（4.0 以上 0 张）
 COUNT_UPPERS = [2.0, 2.5, 3.0, 3.5, 4.0, 999.0]
-# 线性 40→20（收益最高）与金字塔陡（35→20→10）
-COUNT_LINEAR = [40, 36, 32, 28, 24, 20]
-COUNT_PYRAMID = [35, 25, 18, 14, 12, 10]
+# 等差递减对照
+COUNT_LINEAR30 = [30, 25, 20, 15, 10, 0]
+COUNT_LINEAR20 = [20, 17, 14, 11, 8, 0]
+# 金字塔递减（越高越少）：底 35/45/50，衰减约 45%
+COUNT_PYRAMID35 = [35, 16, 7, 3, 1, 0]
+COUNT_PYRAMID45 = [45, 20, 9, 4, 2, 0]
+COUNT_PYRAMID50 = [50, 22, 10, 4, 2, 0]  # 最优：收益高、回撤低
+
+COUNT_MODES = {
+    "count_linear30": COUNT_LINEAR30,
+    "count_linear20": COUNT_LINEAR20,
+    "count_pyramid35": COUNT_PYRAMID35,
+    "count_pyramid45": COUNT_PYRAMID45,
+    "count_pyramid50": COUNT_PYRAMID50,
+}
 
 # 10% 级差备选档位
 BANDS_STEP10 = [
@@ -67,12 +79,11 @@ def run_variant(name: str, lo: float, hi: float, mode: str | None):
     elif mode == "formula":
         cfg.strategy.dynamic_floor.enabled = True
         cfg.strategy.dynamic_floor.mode = "formula"
-    elif mode in ("count_linear", "count_pyramid"):
-        counts = COUNT_LINEAR if mode == "count_linear" else COUNT_PYRAMID
+    elif mode in COUNT_MODES:
         cfg.strategy.count_by_price.enabled = True
         cfg.strategy.count_by_price.bands = [
             CountBandParams(upper=u, count=c)
-            for u, c in zip(COUNT_UPPERS, counts, strict=True)
+            for u, c in zip(COUNT_UPPERS, COUNT_MODES[mode], strict=True)
         ]
     return run_backtest(cfg), cfg
 
@@ -90,13 +101,13 @@ def main() -> int:
             f"笔数 {p.total_trades}"
         )
 
-    main_result = results["20_80"]
-    main_cfg = configs["20_80"]
+    # 主方案 = 金字塔按价格定张数 50→0（收益与回撤综合最优）
+    MAIN_VARIANT = "count_pyramid50"
+    main_result = results[MAIN_VARIANT]
+    main_cfg = configs[MAIN_VARIANT]
 
-    # 无净贷记对照（ATM 移仓）
-    bl_cfg = load_backtest_config()
-    bl_cfg.strategy.collateral_ratio = 0.2
-    bl_cfg.strategy.max_collateral_ratio = 0.8
+    # 无净贷记对照（ATM 移仓）：用与主方案相同的张数表，只关掉净贷记约束
+    bl_cfg = configs[MAIN_VARIANT].model_copy(deep=True)
     baseline = run_backtest(bl_cfg, net_credit_enabled=False)
 
     eq = main_result.equity_curve

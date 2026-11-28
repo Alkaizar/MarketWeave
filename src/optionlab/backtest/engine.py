@@ -122,9 +122,28 @@ def run_backtest(
     roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
     dates = sorted(etf["date"].dropna().unique())
 
+    # 权益曲线起点 = 首个有可用期权的交易日（期权实际开始日），
+    # 避免把 ETF 上市后、期权上市前的空仓期计入曲线（与 ETF 买入持有对比口径一致）。
+    first_option_date: pd.Timestamp | None = None
+    for date in dates:
+        probe = available_contracts(
+            daily,
+            contracts,
+            pd.Timestamp(date),
+            "P",
+            cfg.filters.min_settle,
+            cfg.filters.min_volume,
+            cfg.filters.min_open_interest,
+        )
+        if not probe.empty:
+            first_option_date = pd.Timestamp(date)
+            break
+
     equity_rows: list[dict] = []
     for date in dates:
         current = pd.Timestamp(date)
+        if first_option_date is not None and current < first_option_date:
+            continue
         spot = _spot_on(etf, current)
         if spot is None:
             continue
@@ -147,6 +166,7 @@ def run_backtest(
                 cfg.filters.min_settle,
                 cfg.filters.min_volume,
                 cfg.filters.min_open_interest,
+                etf=etf,
             )
             if not frame.empty:
                 strategy.open_position(current, spot)

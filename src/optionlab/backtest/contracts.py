@@ -105,6 +105,7 @@ class Contract:
     name: str = ""  # 合约名称，如"创业板ETF沽10月2300"
     pre_settle: float = 0.0  # 合约前结算价（元/份）
     spot_pre_close: float = 0.0  # 标的前收盘价（元）
+    margin_buffer: float = 0.0  # 券商上浮比例（如 0.2 = 在交易所基础上下浮 20%）
 
     @property
     def premium_per_contract(self) -> float:
@@ -120,11 +121,13 @@ class Contract:
         认沽虚值 = max(标的前收盘价 − 行权价, 0)
         来源：上海证券交易所期权交易规则（ETF 期权保证金），参数 12%/7% 可调整。
 
+        券商通常在交易所标准上上浮，margin_buffer 为上浮比例（0.2 即上浮 20%）。
         当缺少 pre_settle/spot_pre_close 时（如合成测试数据）退化为名义市值 K×乘数，
         保证向后兼容。参数 12%/7% 来自上交所现行规则，可按规则调整。
         """
+        buffer = 1.0 + self.margin_buffer
         if self.pre_settle <= 0 or self.spot_pre_close <= 0:
-            return self.exercise_price * self.multiplier
+            return self.exercise_price * self.multiplier * buffer
         k = self.exercise_price
         s_prev = self.spot_pre_close
         if self.call_put == "P":
@@ -135,7 +138,7 @@ class Contract:
         else:
             otm = max(k - s_prev, 0.0)
             per_share = self.pre_settle + max(0.12 * s_prev - otm, 0.12 * s_prev)
-        return per_share * self.multiplier
+        return per_share * self.multiplier * buffer
 
     def moneyness(self, spot: float) -> float:
         """价内外程度：K/S - 1。负为 OTM，正为 ITM（认沽）。"""
@@ -147,7 +150,9 @@ def is_standard(name: str, multiplier: float) -> bool:
     return "A" not in name.upper() and multiplier == STANDARD_MULTIPLIER
 
 
-def frame_to_contracts(frame: pd.DataFrame, name_column: str = "name") -> list[Contract]:
+def frame_to_contracts(
+    frame: pd.DataFrame, name_column: str = "name", margin_buffer: float = 0.0
+) -> list[Contract]:
     """把合并后的行情表转为 Contract 列表。
 
     Args:
@@ -174,6 +179,7 @@ def frame_to_contracts(frame: pd.DataFrame, name_column: str = "name") -> list[C
                 open_interest=float(row.oi),
                 pre_settle=float(getattr(row, "pre_settle", 0.0) or 0.0),
                 spot_pre_close=float(getattr(row, "spot_pre_close", 0.0) or 0.0),
+                margin_buffer=margin_buffer,
                 is_standard=is_standard(str(name), float(row.opt_multiplier)),
                 call_put=str(row.call_put),
                 name=str(name),
@@ -248,6 +254,7 @@ def select_atm(
     spot: float,
     prefer_standard: bool = True,
     tie_break: str = "otm",
+    margin_buffer: float = 0.0,
 ) -> Contract | None:
     """选择严格平值合约（ATM, At-the-Money）。
 
@@ -288,7 +295,10 @@ def select_atm(
             if not itm.empty:
                 closest = itm
     chosen = closest.sort_values("oi", ascending=False).iloc[0]
-    return frame_to_contracts(closest[closest["ts_code"].eq(chosen["ts_code"])])[0]
+    return frame_to_contracts(
+        closest[closest["ts_code"].eq(chosen["ts_code"])],
+        margin_buffer=margin_buffer,
+    )[0]
 
 
 def select_roll(
@@ -302,6 +312,7 @@ def select_roll(
     min_collateral_ratio: float = 0.3,
     max_collateral_ratio: float = 0.8,
     fixed_count: int | None = None,
+    margin_buffer: float = 0.0,
 ) -> tuple[Contract | None, int]:
     """净贷记滚仓（Net Credit Roll / Roll Up and Out）。
 
@@ -342,7 +353,7 @@ def select_roll(
         ]
         if not standard.empty:
             candidates = standard
-    contracts = frame_to_contracts(candidates)
+    contracts = frame_to_contracts(candidates, margin_buffer=margin_buffer)
     if not contracts:
         return None, 0
 

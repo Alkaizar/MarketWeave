@@ -89,7 +89,7 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
     return sorted(events.values(), key=lambda e: e["date"])
 
 
-def _build_trade_rows(trades: list[dict], variant: str = "20_80") -> str:
+def _build_trade_rows(trades: list[dict], variant: str = "pyramid") -> str:
     """按日期生成移仓明细行（每个日期一行）。
 
     Args:
@@ -154,7 +154,7 @@ def build_html() -> str:
 
     dates_json = json.dumps(equity["dates"])
     buyhold_json = json.dumps(equity["buyhold"])
-    fixed_json = json.dumps(equity["curves"]["20_80"])
+    fixed_json = json.dumps(equity["curves"]["count_pyramid50"])
     dyn_json = json.dumps(equity["curves"]["dyn_band"])
     atm_json = json.dumps(equity["baseline"])
 
@@ -174,7 +174,7 @@ document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
     showVariant(btn.getAttribute('data-variant'));
   }});
 }});
-showVariant('fixed');
+showVariant('pyramid');
 
 // ===== 权益曲线：与绩效对比口径一致 =====
 const dates = {dates_json};
@@ -205,10 +205,10 @@ try {{
 }}
 """
 
-    # 明细表三个卖沽方案（与绩效表一致）
+    # 明细表三个卖沽方案：主方案（金字塔）、动态对照、无净贷记对照
     all_trade_rows: list[str] = []
     for key, label in (
-        ("fixed", data["trades"]),
+        ("pyramid", data["trades"]),
         ("dynamic", data["variants"]["dyn_band"]["trades"]),
         ("atm", data["trades_bl"]),
     ):
@@ -218,24 +218,22 @@ try {{
     # 三组参数对照行
     variant_rows: list[str] = []
     labels = {
-        "30_80": "30% / 80%（固定）",
-        "20_80": "20% / 80%（固定·主方案）",
-        "30_70": "30% / 70%（固定）",
-        "dyn_band": "动态区间 25%→0%（级差 5%）",
-        "dyn_formula": "动态公式 K=0.5（33%→12%）",
-        "dyn_step10": "动态区间 50%→0%（级差 10%）",
-        "count_linear": "按价格定张数 40→20（保底·线性）",
-        "count_pyramid": "按价格定张数 35→10（保底·金字塔）",
+        "20_80": "固定比例 20%/80%（对照）",
+        "dyn_band": "动态比例 25%→0%（对照）",
+        "count_linear30": "等差递减 30→0（对照）",
+        "count_linear20": "等差递减 20→0（对照）",
+        "count_pyramid35": "金字塔 35→0（递减）",
+        "count_pyramid45": "金字塔 45→0（递减）",
+        "count_pyramid50": "金字塔 50→0（主方案）",
     }
     for key in (
-        "30_80",
         "20_80",
-        "30_70",
         "dyn_band",
-        "dyn_step10",
-        "dyn_formula",
-        "count_linear",
-        "count_pyramid",
+        "count_linear30",
+        "count_linear20",
+        "count_pyramid35",
+        "count_pyramid45",
+        "count_pyramid50",
     ):
         perf = data["variants"][key]["perf"]
         variant_rows.append(
@@ -310,9 +308,9 @@ th.num {{ text-align: right; }}
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p><strong>口径重大修正</strong>：保证金占用已从上次的"名义市值（行权价×乘数）"改为<strong>上交所 ETF 期权官方保证金公式</strong>——认沽义务仓 = min[前结算价 + max(12%×标的前收盘价 − 认沽虚值, 7%×行权价), 行权价] × 合约单位。实际保证金仅为名义市值的 7~13%，此前严重低估了可开张数，所有历史结论因此失效。</p>
-<p>修正后八组对照（样本至 {last_day}）<strong>全部大幅转负</strong>：动态 5% 收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}；固定 20/80 为 {_fmt_pct(data['variants']['20_80']['perf']['total_return'])}。原因是按资金比例开仓在新口径下会开出远多于之前的张数（中位 60+ 张、最高 362 张），风险敞口剧增。按价格定绝对张数的方案（金字塔 35→10 收益 {_fmt_pct(data['variants']['count_pyramid']['perf']['total_return'])}）反而因张数受控而相对稳健——说明<strong>绝对张数上限比资金比例更适合当前保证金口径</strong>。</p>
-<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，当前卖沽策略在修正口径后未能体现回撤优势，参数需重新设计。</p>
+<p><strong>口径</strong>：保证金按<strong>上交所 ETF 期权公式 + 券商上浮 20%</strong>计算（认沽义务仓 = min[前结算价 + max(12%×标的前收盘价 − 认沽虚值, 7%×行权价), 行权价] × 合约单位 × 1.2）。权益曲线与 ETF 买入持有均从<strong>期权首个交易日 {first_day}</strong> 起算。</p>
+<p>七组对照：<strong>金字塔定张数 50→0 综合最优</strong>（收益 {_fmt_pct(perf_main['total_return'])}、年化 {_fmt_pct(perf_main['annualized_return'])}、回撤 {_fmt_pct(perf_main['max_drawdown'])}）——按标的价格越高、张数越少（50/22/10/4/2/0），4.0 以上 0 张。等差递减对照组全部亏损（等差 30→0 为 {_fmt_pct(data['variants']['count_linear30']['perf']['total_return'])}），动态比例对照同样为负（{_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}）。</p>
+<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，主方案以有限上行换取了显著更小的回撤。关键结论：<strong>在真实保证金口径下，控制绝对张数（金字塔结构）比按资金比例开仓更有效。</strong></p>
 <p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流。季月兜底（下月不满足时展期至季月）已启用，大跌月份通过提高行权价（Roll Up）与区间内加张数凑净贷记，但牺牲反弹时的上行。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
 </div>
@@ -329,7 +327,7 @@ th.num {{ text-align: right; }}
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr><th>指标 Metric</th><th>固定最优 Net Credit (20/80)<br><span class="en">Best Fixed</span></th><th>动态最优 Net Credit (区间)<br><span class="en">Best Dynamic</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
+<tr><th>指标 Metric</th><th>金字塔定张数 50→0（主方案）<br><span class="en">Pyramid Counts</span></th><th>动态比例 25%→0%（对照）<br><span class="en">Dynamic Floor</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
 <tr><td>累计收益 Total Return</td><td>{_fmt_pct(perf_main['total_return'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
 <tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_main['annualized_return'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
 <tr><td>最大回撤 Max Drawdown</td><td>{_fmt_pct(perf_main['max_drawdown'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
@@ -365,8 +363,8 @@ th.num {{ text-align: right; }}
 
 <h2>逐日移仓明细 Daily Roll Events（与绩效对比方案一致）</h2>
 <div class="btn-group" id="detailBtns">
-<button class="btn active" data-variant="fixed">固定最优 20/80</button>
-<button class="btn" data-variant="dynamic">动态最优 区间</button>
+<button class="btn active" data-variant="pyramid">金字塔定张数 50→0(主方案)</button>
+<button class="btn" data-variant="dynamic">动态区间 5%(对照)</button>
 <button class="btn" data-variant="atm">ATM 移仓(无净贷记)</button>
 </div>
 <div class="table-wrap">

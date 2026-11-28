@@ -11,6 +11,7 @@ strategy:
   # 现金担保区间 (Cash-Secured range)
   collateral_ratio: 0.2         # 静态下限（dynamic_floor.enabled=false 时生效）
   max_collateral_ratio: 0.8     # 上限：张数硬顶，凑净贷记不可超过此
+  margin_buffer: 0.2            # 券商在交易所保证金标准上上浮 20%
 
   # 动态下限 (Dynamic Floor): 标的价格越高，下限越低
   dynamic_floor:
