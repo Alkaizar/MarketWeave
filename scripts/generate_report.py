@@ -516,7 +516,7 @@ def build_html(symbol: str) -> str:
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
         if is_portfolio else
-        f"主方案「{primary['label']}」{mechanism}（按「收益达全组最高 70% 以上、再取卡玛最优」规则选取）；累计收益 "
+        f"主方案「{primary['label']}」{mechanism}。按参数平原法选取（排除孤峰后两阶段筛选），累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
@@ -996,7 +996,7 @@ tbody tr:hover { background:#fafbfc; }
 <div class="wrap">
   <div class="kpis">
     <div class="kpi"><div class="label">覆盖标的</div><div class="value">{len(symbols)}</div><div class="sub">各自独立档位</div></div>
-    <div class="kpi"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div><div class="sub">收益门槛 + 卡玛规则</div></div>
+    <div class="kpi"><div class="label">主方案平均收益</div><div class="value up">{_fmt_pct(avg_ret)}</div><div class="sub">参数平原法选参</div></div>
     <div class="kpi"><div class="label">收益最优标的</div><div class="value">{best_sym}</div><div class="sub">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</div></div>
     <div class="kpi"><div class="label">组合卡玛</div><div class="value">{_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}</div><div class="sub">共享池真实结果</div></div>
   </div>

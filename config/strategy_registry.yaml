@@ -1,10 +1,9 @@
 # 回测方案注册表（数据与报告的唯一方案来源）
 #
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
-# 主方案选择规则：收益门槛（全组最高收益×70%）内选卡玛最高——兼顾绝对收益与风险调整。
-# 每个标的有独立档位——绝对价格档位不可跨标的复用（见 docs/backtest_report.md「新增标的 SOP」）。
-# 新标的：在 symbols 下追加一段，档位必须落在该标的价格带内。
-# 调参：在对应 family 下追加 variant，写清 note；结果摘要自动回填。
+# 主方案选择：参数平原法（scripts/select_primary.py）——族内平原度最低者，
+# 再按收益门槛（最高收益×70%）筛，最后取卡玛最高。见 docs/backtest_report.md。
+# 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 
 symbols:
@@ -123,7 +122,7 @@ symbols:
       variants:
       - key: count_pyramid_50
         label: 倒金字塔分档 50→0
-        role: peer
+        role: sensitivity
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
           strategy.count_by_price.enabled: true
@@ -199,7 +198,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: count_linear_30
+    primary: dyn_300_boost
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -311,14 +310,14 @@ symbols:
             ratio: 0.0
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
-        role: sensitivity
+        role: primary
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
       variants:
       - key: count_pyramid_50
         label: '[510300] 倒金字塔分档 50→0'
-        role: peer
+        role: sensitivity
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
           strategy.count_by_price.enabled: true
@@ -352,7 +351,7 @@ symbols:
             count: 0
       - key: count_linear_30
         label: '[510300] 等差分档 30→0（主方案）'
-        role: primary
+        role: sensitivity
         note: 收益门槛规则：收益+63.40%(全组最高)、卡玛1.94，达门槛且卡玛合格；510300主方案
         params:
           strategy.count_by_price.enabled: true
@@ -388,7 +387,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510500':
-    primary: count_500_25
+    primary: dyn_pyramid_20_04
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -404,7 +403,7 @@ symbols:
       variants:
       - key: dyn_pyramid_20_04
         label: '[510500] 动态保证金率 20%→0%（衰减0.4）'
-        role: sensitivity
+        role: primary
         note: 低价区20%、价格越高衰减、8.0以上0；参数扫描基线（count族调优前的动态档位）
         params:
           strategy.dynamic_floor.enabled: true
@@ -480,7 +479,7 @@ symbols:
       variants:
       - key: count_pyramid_50
         label: '[510500] 倒金字塔分档 50→0'
-        role: peer
+        role: sensitivity
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
           strategy.count_by_price.enabled: true
@@ -548,7 +547,7 @@ symbols:
             count: 0
       - key: count_500_25
         label: '[510500] 倒金字塔分档 25→0（主方案）'
-        role: primary
+        role: sensitivity
         note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档为主方案；按收益门槛+卡玛规则选为主方案
         params:
           strategy.count_by_price.enabled: true
