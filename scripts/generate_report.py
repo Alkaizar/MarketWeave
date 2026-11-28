@@ -88,8 +88,13 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
     return sorted(events.values(), key=lambda e: e["date"])
 
 
-def _build_trade_rows(trades: list[dict]) -> str:
-    """按日期生成移仓明细行（每个日期一行）。"""
+def _build_trade_rows(trades: list[dict], variant: str = "20_80") -> str:
+    """按日期生成移仓明细行（每个日期一行）。
+
+    Args:
+        trades: 逐笔记录
+        variant: 参数组标识，用于前端切换显示
+    """
     rows: list[str] = []
     for e in _build_daily_events(trades):
         net = float(e["net_cf"])
@@ -109,7 +114,7 @@ def _build_trade_rows(trades: list[dict]) -> str:
             else "—"
         )
         rows.append(
-            "<tr>"
+            f"<tr class='detail-row' data-variant='{variant}'>"
             f"<td>{e['date']}</td>"
             f"<td class='tag'>{e['action']}</td>"
             f"<td class='num'>{e['spot']:.3f}</td>"
@@ -142,32 +147,73 @@ def build_html() -> str:
     equity = data["equity"]
 
     dates_json = json.dumps(equity["dates"])
-    values_json = json.dumps(equity["values"])
-    atm_json = json.dumps(equity["baseline"])
     buyhold_json = json.dumps(equity["buyhold"])
+    curves_json = json.dumps(equity["curves"])
 
     script = f"""
 const dates = {dates_json};
-const ncValues = {values_json};
-const atmValues = {atm_json};
+const curves = {curves_json};
 const bhValues = {buyhold_json};
+const seriesMeta = [
+  {{ key: '30_80', name: '固定 30/80' }},
+  {{ key: '20_80', name: '固定 20/80' }},
+  {{ key: '30_70', name: '固定 30/70' }},
+  {{ key: 'dyn_band', name: '动态区间 25→0' }},
+  {{ key: 'dyn_formula', name: '动态公式 K=0.5' }}
+];
+const colors = ['#7f8c8d', '#c0392b', '#8e44ad', '#16855a', '#d35400'];
 const chart = echarts.init(document.getElementById('equityChart'));
-chart.setOption({{
-  tooltip: {{ trigger: 'axis' }},
-  legend: {{ data: ['净贷记滚仓 Net Credit Roll', 'ATM 移仓(无净贷记)', 'ETF 买入持有 Buy & Hold'] }},
-  grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
-  xAxis: {{ type: 'category', data: dates }},
-  yAxis: {{ type: 'value', scale: true, axisLabel: {{ formatter: '{{value}}' }} }},
-  series: [
-    {{ name: '净贷记滚仓 Net Credit Roll', type: 'line', data: ncValues, showSymbol: false, lineStyle: {{ width: 2 }}, itemStyle: {{ color: '#c0392b' }} }},
-    {{ name: 'ATM 移仓(无净贷记)', type: 'line', data: atmValues, showSymbol: false, lineStyle: {{ width: 1.5 }}, itemStyle: {{ color: '#2980b9' }} }},
-    {{ name: 'ETF 买入持有 Buy & Hold', type: 'line', data: bhValues, showSymbol: false, lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#7f8c8d' }} }}
-  ]
+function renderChart(selectedKeys) {{
+  const series = selectedKeys.map(function (key, i) {{
+    const meta = seriesMeta.find(function (m) {{ return m.key === key; }});
+    return {{ name: meta.name, type: 'line', data: curves[key], showSymbol: false,
+      lineStyle: {{ width: key === '20_80' ? 2 : 1.5 }}, itemStyle: {{ color: colors[seriesMeta.findIndex(function (m) {{ return m.key === key; }})] }} }};
+  }});
+  series.push({{ name: 'ETF 买入持有', type: 'line', data: bhValues, showSymbol: false,
+    lineStyle: {{ width: 1.5, type: 'dashed' }}, itemStyle: {{ color: '#999' }} }});
+  chart.setOption({{
+    tooltip: {{ trigger: 'axis' }},
+    legend: {{ data: series.map(function (s) {{ return s.name; }}), top: 0 }},
+    grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
+    xAxis: {{ type: 'category', data: dates }},
+    yAxis: {{ type: 'value', scale: true }},
+    series: series
+  }}, true);
+}}
+document.querySelectorAll('#chartBtns .btn').forEach(function (btn) {{
+  btn.addEventListener('click', function () {{
+    document.querySelectorAll('#chartBtns .btn').forEach(function (b) {{ b.classList.remove('active'); }});
+    btn.classList.add('active');
+    const mode = btn.getAttribute('data-mode');
+    if (mode === 'best') {{ renderChart(['20_80', 'dyn_band']); }}
+    else if (mode === 'fixed') {{ renderChart(['30_80', '20_80', '30_70']); }}
+    else if (mode === 'dynamic') {{ renderChart(['dyn_band', 'dyn_formula']); }}
+    else {{ renderChart(['20_80']); }}
+  }});
 }});
-window.addEventListener('resize', function () {{ chart.resize(); }});
+document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
+  btn.addEventListener('click', function () {{
+    document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{ b.classList.remove('active'); }});
+    btn.classList.add('active');
+    const v = btn.getAttribute('data-variant');
+    document.querySelectorAll('.detail-row').forEach(function (row) {{
+      row.style.display = row.getAttribute('data-variant') === v ? '' : 'none';
+    }});
+  }});
+}});
+renderChart(['20_80', 'dyn_band']);
+// 明细表默认只显示主方案
+document.querySelectorAll('.detail-row').forEach(function (row) {{
+  row.style.display = row.getAttribute('data-variant') === '20_80' ? '' : 'none';
+}});
 """
 
-    trade_rows = _build_trade_rows(trades)
+    # 五组逐日明细（前端可切换）
+    all_trade_rows: list[str] = []
+    for key in ("30_80", "20_80", "30_70", "dyn_band", "dyn_formula"):
+        group_trades = data["variants"][key]["trades"]
+        all_trade_rows.append(_build_trade_rows(group_trades, variant=key))
+    trade_rows = "\n".join(all_trade_rows)
 
     # 三组参数对照行
     variant_rows: list[str] = []
@@ -238,6 +284,10 @@ th.num {{ text-align: right; }}
 .compare td, .compare th {{ padding: 10px 12px; }}
 .note {{ font-size: 13px; color: #4b5563; line-height: 1.8; }}
 .note li {{ margin-bottom: 6px; }}
+.btn-group {{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }}
+.btn {{ padding: 6px 12px; font-size: 12px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #4b5563; cursor: pointer; }}
+.btn:hover {{ background: #f3f4f6; }}
+.btn.active {{ background: #185FA5; color: #fff; border-color: #185FA5; }}
 .footer {{ margin-top: 30px; font-size: 12px; color: #9ca3af; text-align: center; }}
 </style>
 </head>
@@ -267,13 +317,13 @@ th.num {{ text-align: right; }}
 <h2>绩效对比 Performance Comparison</h2>
 <div class="panel">
 <table class="compare">
-<tr><th>指标 Metric</th><th>净贷记滚仓 (20/80)<br><span class="en">Net Credit Roll</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
-<tr><td>累计收益 Total Return</td><td>{_fmt_pct(perf_main['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
-<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_main['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
-<tr><td>最大回撤 Max Drawdown</td><td>{_fmt_pct(perf_main['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
-<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_main['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td><td>—</td></tr>
-<tr><td>已实现损益 Realized P&amp;L</td><td>{_fmt_money(perf_main['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>—</td></tr>
-<tr><td>滚仓净现金流 Net Roll CF</td><td>{_fmt_money(perf_main['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td><td>—</td></tr>
+<tr><th>指标 Metric</th><th>固定最优 Net Credit (20/80)<br><span class="en">Best Fixed</span></th><th>动态最优 Net Credit (区间)<br><span class="en">Best Dynamic</span></th><th>ATM 移仓(无净贷记)<br><span class="en">ATM Roll</span></th><th>ETF 买入持有<br><span class="en">Buy &amp; Hold</span></th></tr>
+<tr><td>累计收益 Total Return</td><td>{_fmt_pct(perf_main['total_return'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}</td><td>{_fmt_pct(perf_bl['total_return'])}</td><td>{_fmt_pct(perf_bh['total_return'])}</td></tr>
+<tr><td>年化收益 Annualized Return</td><td>{_fmt_pct(perf_main['annualized_return'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['annualized_return'])}</td><td>{_fmt_pct(perf_bl['annualized_return'])}</td><td>{_fmt_pct(perf_bh['annualized_return'])}</td></tr>
+<tr><td>最大回撤 Max Drawdown</td><td>{_fmt_pct(perf_main['max_drawdown'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}</td><td>{_fmt_pct(perf_bl['max_drawdown'])}</td><td>{_fmt_pct(perf_bh['max_drawdown'])}</td></tr>
+<tr><td>胜率 Win Rate</td><td>{_fmt_pct(perf_main['win_rate'])}</td><td>{_fmt_pct(data['variants']['dyn_band']['perf']['win_rate'])}</td><td>{_fmt_pct(perf_bl['win_rate'])}</td><td>—</td></tr>
+<tr><td>已实现损益 Realized P&amp;L</td><td>{_fmt_money(perf_main['realized_pnl'])}</td><td>{_fmt_money(data['variants']['dyn_band']['perf']['realized_pnl'])}</td><td>{_fmt_money(perf_bl['realized_pnl'])}</td><td>—</td></tr>
+<tr><td>滚仓净现金流 Net Roll CF</td><td>{_fmt_money(perf_main['net_roll_cash_flow'])}</td><td>{_fmt_money(data['variants']['dyn_band']['perf']['net_roll_cash_flow'])}</td><td>{_fmt_money(perf_bl['net_roll_cash_flow'])}</td><td>—</td></tr>
 </table>
 </div>
 
@@ -286,7 +336,15 @@ th.num {{ text-align: right; }}
 </div>
 
 <h2>权益曲线 Equity Curve</h2>
-<div class="panel"><div id="equityChart"></div></div>
+<div class="panel">
+<div class="btn-group" id="chartBtns">
+<button class="btn active" data-mode="best">各类最优 Best of Each</button>
+<button class="btn" data-mode="fixed">固定参数 Fixed</button>
+<button class="btn" data-mode="dynamic">动态下限 Dynamic</button>
+<button class="btn" data-mode="single">仅主方案 Main Only</button>
+</div>
+<div id="equityChart"></div>
+</div>
 
 <h2>策略规则 Strategy Rules</h2>
 <div class="panel">
@@ -301,7 +359,14 @@ th.num {{ text-align: right; }}
 </ul>
 </div>
 
-<h2>逐日移仓明细 Daily Roll Events（{len(_build_daily_events(trades))} 个日期）</h2>
+<h2>逐日移仓明细 Daily Roll Events（可切换参数组）</h2>
+<div class="btn-group" id="detailBtns">
+<button class="btn active" data-variant="20_80">固定 20/80（主方案）</button>
+<button class="btn" data-variant="dyn_band">动态区间</button>
+<button class="btn" data-variant="30_80">固定 30/80</button>
+<button class="btn" data-variant="30_70">固定 30/70</button>
+<button class="btn" data-variant="dyn_formula">动态公式 K=0.5</button>
+</div>
 <div class="table-wrap">
 <table class="daily">
 <colgroup>
