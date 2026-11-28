@@ -57,6 +57,7 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
                 "premium": float(t.get("entry_premium") or 0.0),
                 "net_cf": float(t.get("entry_premium") or 0.0),
                 "count": int(t.get("contracts_count") or 0),
+                "period_pnl": 0.0,
                 "cum_pnl": 0.0,
             }
 
@@ -81,6 +82,7 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
             "premium": float(t.get("new_premium") or 0.0) if is_roll else 0.0,
             "net_cf": float(t.get("net_roll_cash_flow") or 0.0),
             "count": int(t.get("contracts_count") or 0) if is_roll else 0,
+            "period_pnl": pnl,
             "cum_pnl": cumulative,
         }
     return sorted(events.values(), key=lambda e: e["date"])
@@ -91,8 +93,10 @@ def _build_trade_rows(trades: list[dict]) -> str:
     rows: list[str] = []
     for e in _build_daily_events(trades):
         net = float(e["net_cf"])
+        period = float(e.get("period_pnl") or 0.0)
         cum = float(e["cum_pnl"])
         net_class = "up" if net > 0 else "down" if net < 0 else ""
+        period_class = "up" if period > 0 else "down" if period < 0 else ""
         cum_class = "up" if cum > 0 else "down" if cum < 0 else ""
         closed_cell = (
             f"{e['closed']}<br><span class='sub'>到期 {e['closed_mat']}</span>"
@@ -115,6 +119,7 @@ def _build_trade_rows(trades: list[dict]) -> str:
             f"<td class='num'>{e['premium']:,.0f}</td>"
             f"<td class='num'>{e['close_cost']:,.0f}</td>"
             f"<td class='num {net_class}'>{_fmt_money(net)}</td>"
+            f"<td class='num {period_class}'>{_fmt_money(period)}</td>"
             f"<td class='num {cum_class}'>{_fmt_money(cum)}</td>"
             "</tr>"
         )
@@ -216,6 +221,10 @@ th {{ background: #f3f4f6; padding: 9px 8px; text-align: left; font-weight: 600;
 td {{ padding: 7px 8px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }}
 tr:hover td {{ background: #fafafa; }}
 .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+th.num {{ text-align: right; }}
+.daily th {{ vertical-align: bottom; }}
+.daily td {{ vertical-align: middle; }}
+.daily .code {{ white-space: normal; line-height: 1.35; min-width: 150px; }}
 .up {{ color: #c0392b; }}
 .down {{ color: #16855a; }}
 .tag {{ font-size: 11px; color: #6b7280; }}
@@ -291,18 +300,25 @@ tr:hover td {{ background: #fafafa; }}
 
 <h2>逐日移仓明细 Daily Roll Events（{len(_build_daily_events(trades))} 个日期）</h2>
 <div class="table-wrap">
-<table>
+<table class="daily">
+<colgroup>
+<col style="width:88px"><col style="width:130px"><col style="width:78px">
+<col style="width:160px"><col style="width:160px"><col style="width:56px">
+<col style="width:96px"><col style="width:96px"><col style="width:98px">
+<col style="width:98px"><col style="width:100px">
+</colgroup>
 <thead><tr>
 <th>日期<br><span class="en">Date</span></th>
 <th>动作<br><span class="en">Action</span></th>
-<th>ETF 价格<br><span class="en">Spot</span></th>
+<th class="num">ETF 价格<br><span class="en">Spot</span></th>
 <th>平仓合约<br><span class="en">Closed Contract</span></th>
 <th>开仓合约<br><span class="en">Opened Contract</span></th>
-<th>张数<br><span class="en">Contracts</span></th>
-<th>开仓权利金<br><span class="en">Premium</span></th>
-<th>平仓成本<br><span class="en">Close Cost</span></th>
-<th>净现金流<br><span class="en">Net CF</span></th>
-<th>累计损益<br><span class="en">Cumulative P&amp;L</span></th>
+<th class="num">张数<br><span class="en">Contracts</span></th>
+<th class="num">开仓权利金<br><span class="en">Premium</span></th>
+<th class="num">平仓成本<br><span class="en">Close Cost</span></th>
+<th class="num">净现金流<br><span class="en">Net CF</span></th>
+<th class="num">当期损益<br><span class="en">Period P&amp;L</span></th>
+<th class="num">累计损益<br><span class="en">Cumulative P&amp;L</span></th>
 </tr></thead>
 <tbody>
 {trade_rows}
