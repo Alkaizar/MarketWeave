@@ -117,7 +117,7 @@ python scripts/generate_report.py --symbols 159915 510300
 - patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
 - 实验逐笔记录全量落盘（6 组约 130KB），换标的后需重跑。
 
-**引擎已修缺陷（2026-11-28，详见 `docs/assumptions.md`）**：① `open_position` 不检查移仓日是否已过——现注入 `roll_dates` 排除，远月在日历外的除外；② 担保 double-release 与到期强平漏释放；③ 开仓成本未计入 pnl；④ 无列空帧 KeyError；⑤ 移仓选约不过滤；⑥ 行缺失时按最近结算价兜底；⑦ fee/slippage 字段重复；⑧ 删 `_openable_dates()` 死代码。诊断确认 8 个正式方案均只开仓 1 次，全部修复对它们零影响，主方案 +22.49% 不变。新增 7 项状态一致性回归测试（`tests/backtest/test_state_consistency.py`）。
+**引擎缺陷**：2026-11-28 修复 8 项（选约不过滤移仓日、担保 double-release、开仓成本未计入 pnl 等），诊断确认 8 个正式方案均只开仓 1 次，全部修复零影响，主方案 +22.49% 不变。清单与账户层指标口径见 `docs/engineering_notes.md`；回归测试在 `tests/backtest/test_state_consistency.py`。
 
 实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
 

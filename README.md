@@ -27,7 +27,7 @@ Option/
 ├─ notebooks/                # 探索性分析，稳定后迁入 src
 ├─ scripts/                  # fetch_data.py、audit_data.py
 ├─ tests/                    # 单测，使用合成数据，不依赖原始 CSV
-└─ docs/                     # 数据字典、模型假设与口径说明
+└─ docs/                     # 数据字典、模型假设、账户口径与工程缺陷记录
 ```
 
 ## 环境
@@ -57,6 +57,13 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
 
 回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`，调参只改配置。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——绝对价格档位不可跨标的直接套用。探索性实验走 `scripts/experiments/strategy_experiments.py`，记录见 `research/experiments/`。
+
+### 当前状态速查（159915，2022-09~2026-11）
+
+- **综合表现最优方案**：动态保证金率 20%→0%（衰减0.4），累计收益 +22.49%、最大回撤 −4.85%、卡玛 1.02；次高收益方案 +23.17%/卡玛 0.50，详见报告「风险收益」表。
+- **探索性实验**：6 组（价格分位 3 + 趋势过滤 3）均未超越基准；回撤自适应因设计死锁已撤下。
+- **回测边界**：`equity = cash + collateral`，担保按开仓锁定，不反映浮亏与维持保证金动态变化；成交价用结算价代理、滑点 0。详见 `docs/engineering_notes.md`。
+- **主交付**：`outputs/backtest/report.html`；`report.md` 为自动生成的文本版，以 HTML 为准。
 
 ## 可复现约定
 

@@ -1,5 +1,12 @@
 # 研究发现登记
 
+本目录分两类记录，**不要混用**：
+
+- **`findings/`**：逐日定价分析（`optionlab run` 自动生成），固化证据链——数据 SHA256、参数、commit、生成命令。示例记录见 `F001_159915_20260924.md`（研究问题待研究者补全，仅作格式示例）。
+- **`experiments/`**：策略层面的探索性实验（价格分位、趋势过滤等），用 monkey-patch 框架验证，记录思路、实现、逐笔与结论。索引与写作模板见 `experiments/README.md`。
+
+## findings 登记流程
+
 每跑一次 `optionlab run` 自动生成一条登记：
 
 - `findings/Fxxx_{symbol}_{date}.md`：假设与范围、数据 SHA256、参数、commit、生成命令、结果。
