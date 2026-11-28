@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 if TYPE_CHECKING:
-    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.config import CountByPriceParams, DynamicFloorParams
 
 STANDARD_MULTIPLIER = 10000.0
 
@@ -57,6 +57,24 @@ def resolve_floor(spot: float, config: DynamicFloorParams) -> float:
             raise ValueError("标的价格必须为正")
         return math.floor(config.formula_k / spot * 100) / 100.0
     raise ValueError(f"未知动态下限模式: {config.mode}")
+
+
+def resolve_count(spot: float, config: CountByPriceParams) -> int | None:
+    """按标的价格区间查表返回固定张数。
+
+    Args:
+        spot: 标的 ETF 收盘价
+        config: 按价格定张数配置
+
+    Returns:
+        张数；配置未启用或表为空时返回 None（回退到资金比例计算）。
+    """
+    if not config.enabled or not config.bands:
+        return None
+    for band in config.bands:
+        if spot < band.upper:
+            return band.count
+    return config.bands[-1].count
 
 
 @dataclass(frozen=True)
@@ -252,6 +270,7 @@ def select_roll(
     max_steps: int = 12,
     min_collateral_ratio: float = 0.3,
     max_collateral_ratio: float = 0.8,
+    fixed_count: int | None = None,
 ) -> tuple[Contract | None, int]:
     """净贷记滚仓（Net Credit Roll / Roll Up and Out）。
 
@@ -276,6 +295,7 @@ def select_roll(
         max_steps: 最多向上试多少档
         min_collateral_ratio: 担保下限比例
         max_collateral_ratio: 担保上限比例
+        fixed_count: 固定张数（按价格定张数时传入），忽略比例计算
 
     Returns:
         (选中的合约, 张数)；找不到满足条件的返回 (None, 0)。
@@ -300,14 +320,17 @@ def select_roll(
     for idx in range(start, min(start + max_steps + 1, len(contracts))):
         contract = contracts[idx]
         per_collateral = contract.collateral_per_contract
-        n_min = int(collateral_budget * min_collateral_ratio // per_collateral)
-        n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
-        if n_max < 1:
-            continue
-        # 凑净贷记所需张数
-        n_need = int(-(-required // contract.premium_per_contract))
-        # 区间内取：保底与所需取大，不超硬顶
-        count = min(max(n_min, n_need), n_max)
+        if fixed_count is not None:
+            count = fixed_count
+        else:
+            n_min = int(collateral_budget * min_collateral_ratio // per_collateral)
+            n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
+            if n_max < 1:
+                continue
+            # 凑净贷记所需张数
+            n_need = int(-(-required // contract.premium_per_contract))
+            # 区间内取：保底与所需取大，不超硬顶
+            count = min(max(n_min, n_need), n_max)
         if count >= 1 and contract.premium_per_contract * count >= required:
             return contract, count
     return None, 0

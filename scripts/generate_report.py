@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -146,6 +147,11 @@ def build_html() -> str:
     trades = data["trades"]
     equity = data["equity"]
 
+    # 副标题动态显示样本区间（数据已补到最新交易日）
+    n_days = len(equity["dates"])
+    first_day, last_day = equity["dates"][0], equity["dates"][-1]
+    today = date.today().isoformat()
+
     dates_json = json.dumps(equity["dates"])
     buyhold_json = json.dumps(equity["buyhold"])
     fixed_json = json.dumps(equity["curves"]["20_80"])
@@ -218,6 +224,8 @@ try {{
         "dyn_band": "动态区间 25%→0%（级差 5%）",
         "dyn_formula": "动态公式 K=0.5（33%→12%）",
         "dyn_step10": "动态区间 50%→0%（级差 10%）",
+        "count_linear": "按价格定张数 40→20（线性）",
+        "count_pyramid": "按价格定张数 35→10（金字塔·交易停摆）",
     }
     for key in (
         "30_80",
@@ -226,6 +234,8 @@ try {{
         "dyn_band",
         "dyn_step10",
         "dyn_formula",
+        "count_linear",
+        "count_pyramid",
     ):
         perf = data["variants"][key]["perf"]
         variant_rows.append(
@@ -296,12 +306,12 @@ th.num {{ text-align: right; }}
 <body>
 <div class="container">
 <h1>159915 ETF 卖沽移仓回测报告</h1>
-<div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · 全样本 975 个交易日 · 生成于 2026-11-28</div>
+<div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p>六组参数对照：<strong>固定 20%/80% 收益最高</strong>（{_fmt_pct(data['variants']['20_80']['perf']['total_return'])}）；<strong>动态区间级差 5% 回撤最小</strong>（{_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}，收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}）。级差加大到 10% 后反而恶化（收益 {_fmt_pct(data['variants']['dyn_step10']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_step10']['perf']['max_drawdown'])}）——低位 50% 下限过重，抵消了高位空仓的优势。</p>
-<p>核心结论：价格越高下限越低的方向有效，但级差不宜过大；5% 级差（25%→0%）在收益与回撤间取得最佳平衡。</p>
+<p>八组参数对照（样本已更新至 {last_day}）：<strong>动态区间级差 5% 综合最优</strong>（收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}），是唯一正收益且回撤可控的方案。固定比例组全部转负（20/80 为 {_fmt_pct(data['variants']['20_80']['perf']['total_return'])}），10% 级差与动态公式同样为负。</p>
+<p>按价格直接定张数：线性 40→20 收益 {_fmt_pct(data['variants']['count_linear']['perf']['total_return'])} 但回撤达 {_fmt_pct(data['variants']['count_linear']['perf']['max_drawdown'])}；金字塔 35→10 因高价档张数不足、净贷记凑不出，仅 11 笔即停摆，收益数字不可比。<strong>结论：固定张数提高收益的代价是回撤失控或策略停摆，动态比例仍是更稳的框架。</strong></p>
 <p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，卖沽策略以放弃上行为代价，换取显著更小的回撤。</p>
 <p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流。季月兜底（下月不满足时展期至季月）已启用，大跌月份通过提高行权价（Roll Up）与区间内加张数凑净贷记，但牺牲反弹时的上行。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>

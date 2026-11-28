@@ -57,6 +57,35 @@ class DynamicFloorParams(BaseModel):
         return value
 
 
+class CountBandParams(BaseModel):
+    """价格区间张数档位：价格 < upper 时取 count 张。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    upper: float = Field(gt=0)
+    count: int = Field(ge=0)
+
+
+class CountByPriceParams(BaseModel):
+    """按标的价格区间直接指定张数（替代资金比例计算）。
+
+    张数固定，不随权益变化，更直观。需按 upper 升序排列。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    bands: list[CountBandParams] = Field(default_factory=list)
+
+    @field_validator("bands")
+    @classmethod
+    def _bands_sorted(cls, value: list[CountBandParams]) -> list[CountBandParams]:
+        uppers = [b.upper for b in value]
+        if uppers != sorted(uppers):
+            raise ValueError("count bands 必须按 upper 升序排列")
+        return value
+
+
 class NetCreditParams(BaseModel):
     """净贷记滚仓参数。"""
 
@@ -79,6 +108,7 @@ class StrategyParams(BaseModel):
     collateral_ratio: float = Field(gt=0, le=1)  # 下限（保底仓位）
     max_collateral_ratio: float = Field(gt=0, le=1)  # 上限（张数硬顶）
     dynamic_floor: DynamicFloorParams = Field(default_factory=DynamicFloorParams)
+    count_by_price: CountByPriceParams = Field(default_factory=CountByPriceParams)
     entry_moneyness: str = Field(pattern=r"^atm$")
     tie_break: str = Field(pattern=r"^(otm|itm)$")
     roll_days_before_expiry: int = Field(gt=0, le=30)

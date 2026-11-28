@@ -214,3 +214,19 @@ def test_resolve_floor_formula() -> None:
     config = DynamicFloorParams(enabled=True, mode="formula", formula_k=0.5)
     assert resolve_floor(2.0, config) == 0.25
     assert resolve_floor(4.0, config) == 0.12
+
+
+def test_resolve_count() -> None:
+    """按价格定张数：区间查表，未启用返回 None。"""
+    from optionlab.backtest.config import CountBandParams, CountByPriceParams
+    from optionlab.backtest.contracts import resolve_count
+
+    config = CountByPriceParams(
+        enabled=True,
+        bands=[CountBandParams(upper=u, count=c) for u, c in [(2.0, 30), (3.0, 15), (999.0, 5)]],
+    )
+    assert resolve_count(1.8, config) == 30
+    assert resolve_count(2.5, config) == 15
+    assert resolve_count(5.0, config) == 5
+    config.enabled = False
+    assert resolve_count(1.8, config) is None

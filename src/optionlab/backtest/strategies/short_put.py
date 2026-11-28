@@ -26,6 +26,7 @@ from optionlab.backtest.config import BacktestConfig
 from optionlab.backtest.contracts import (
     Contract,
     available_contracts,
+    resolve_count,
     resolve_floor,
     select_atm,
     select_roll,
@@ -127,6 +128,14 @@ class ShortPutStrategy:
             return resolve_floor(spot, floor_cfg)
         return self.config.strategy.collateral_ratio
 
+    def _contract_count(self, spot: float, collateral_per_contract: float) -> int:
+        """张数：若启用按价格定张数则查表，否则按资金比例算。"""
+        fixed = resolve_count(spot, self.config.strategy.count_by_price)
+        if fixed is not None:
+            return fixed
+        budget = self.equity * self._floor_ratio(spot)
+        return int(budget // collateral_per_contract)
+
     def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
         """开仓：严格平值（ATM），现金担保。"""
         frame = self._available(trade_date)
@@ -138,8 +147,7 @@ class ShortPutStrategy:
         )
         if chosen is None:
             return
-        budget = self.equity * self._floor_ratio(spot)
-        count = int(budget // chosen.collateral_per_contract)
+        count = self._contract_count(spot, chosen.collateral_per_contract)
         if count < 1:
             return
         premium = chosen.premium_per_contract * count
@@ -215,6 +223,7 @@ class ShortPutStrategy:
                     max_steps=params.max_strike_steps,
                     min_collateral_ratio=self._floor_ratio(spot),
                     max_collateral_ratio=self.config.strategy.max_collateral_ratio,
+                    fixed_count=resolve_count(spot, self.config.strategy.count_by_price),
                 )
                 if new_contract is not None:
                     direction = (
@@ -237,8 +246,7 @@ class ShortPutStrategy:
                 tie_break=self.config.strategy.tie_break,
             )
             if new_contract is not None:
-                budget = self.equity * self._floor_ratio(spot)
-                new_count = int(budget // new_contract.collateral_per_contract)
+                new_count = self._contract_count(spot, new_contract.collateral_per_contract)
                 direction = (
                     "Roll Up and Out"
                     if new_contract.exercise_price > pos.contract.exercise_price

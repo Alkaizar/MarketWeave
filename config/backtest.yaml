@@ -38,6 +38,18 @@ strategy:
       - {upper: 999.0, ratio: 0.00}
     # mode=formula: floor(K / price * 100) / 100
     formula_k: 0.5
+
+  # 按价格区间直接定张数 (Count by Price)
+  # 启用后替代资金比例计算，张数固定不随权益变化；高价档张数须足够大以凑净贷记
+  count_by_price:
+    enabled: false              # 默认关闭，用资金比例
+    bands:                      # 示例：低价 40 张线性递减到高价 20 张
+      - {upper: 2.0, count: 40}
+      - {upper: 2.5, count: 36}
+      - {upper: 3.0, count: 32}
+      - {upper: 3.5, count: 28}
+      - {upper: 4.0, count: 24}
+      - {upper: 999.0, count: 20}
   # 开仓：严格平值 (ATM, |K - S| 最小)，等距时取虚值档
   entry_moneyness: atm
   tie_break: otm
