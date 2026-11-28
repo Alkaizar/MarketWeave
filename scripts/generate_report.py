@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 from datetime import date
 from pathlib import Path
@@ -125,16 +126,59 @@ def _build_trade_rows(trades: list[dict], variant: str) -> str:
     return "\n".join(rows)
 
 
+def _fmt_ratio(value: float | None) -> str:
+    """比率指标（Calmar），空值显示 —。"""
+    return f"{value:.2f}" if value is not None else "—"
+
+
+def _sign_class_ratio(value: float | None) -> str:
+    if value is None:
+        return ""
+    return _sign_class(value)
+
+
 def _perf_cells(perf: dict) -> str:
-    """绩效表的 6 个指标单元格。"""
+    """绩效表的指标单元格。"""
     return (
         f"<td class='{_sign_class(perf['total_return'])}'>{_fmt_pct(perf['total_return'])}</td>"
         f"<td>{_fmt_pct(perf['annualized_return'])}</td>"
         f"<td class='down'>{_fmt_pct(perf['max_drawdown'])}</td>"
+        f"<td class='{_sign_class_ratio(perf.get('calmar_ratio'))}'>{_fmt_ratio(perf.get('calmar_ratio'))}</td>"
         f"<td>{_fmt_pct(perf['win_rate'])}</td>"
         f"<td class='{_sign_class(perf['realized_pnl'])}'>{_fmt_money(perf['realized_pnl'])}</td>"
         f"<td class='{_sign_class(perf['net_roll_cash_flow'])}'>{_fmt_money(perf['net_roll_cash_flow'])}</td>"
     )
+
+
+def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[str], str]:
+    """把一个参数组展开成各价格区间的单元格值，返回 (cells, unit)。
+
+    edges 是 (lower, upper) 区间列表；按 variant.family 决定读哪组参数。
+    """
+    family = variant["family"]
+    bands = variant.get("params", {}).get(f"strategy.{family}.bands")
+    if not bands:
+        # 固定比例族：无价格区间，返回空占位
+        return (["—"] * len(edges), "static")
+    unit = "张" if family == "count_by_price" else "%"
+    value_key = "count" if family == "count_by_price" else "ratio"
+    cells: list[str] = []
+    for low, _high in edges:
+        # 找该区间对应的 band：bands 按 upper 升序，取第一个 upper > low 的档
+        matched = None
+        for b in bands:
+            if b["upper"] > low:
+                matched = b
+                break
+        if matched is None:
+            matched = bands[-1]
+        val = matched[value_key]
+        if unit == "%":
+            val = round(val * 100, 4)
+            cells.append(f"{val:g}%")
+        else:
+            cells.append(f"{val:g}张")
+    return (cells, unit)
 
 
 def build_html(symbol: str) -> str:
@@ -155,7 +199,9 @@ def build_html(symbol: str) -> str:
     first_day, last_day = equity["dates"][0], equity["dates"][-1]
     today = date.today().isoformat()
 
-    # 绩效对比：主方案 + 其他策略族代表 + 基准（跨策略族）
+    # 风险收益：全部方案 + 基准（横向比较所有策略与参数组）
+    perf_keys = [k for k in variants if k != primary_key]
+    # 曲线与明细只放跨族对照，避免线条和按钮过多
     peer_keys = [
         k for k, v in variants.items()
         if v["role"] == "peer" and v["family"] != primary["family"]
@@ -165,7 +211,7 @@ def build_html(symbol: str) -> str:
         f"<td><strong>{primary['label']}</strong><br><span class='en'>主方案 · {primary['family_label']}</span></td>"
         + _perf_cells(perf_main) + "</tr>"
     ]
-    for key in peer_keys:
+    for key in perf_keys:
         v = variants[key]
         perf_rows.append(
             "<tr>"
@@ -180,22 +226,41 @@ def build_html(symbol: str) -> str:
             f"<td class='{_sign_class(b['perf']['total_return'])}'>{_fmt_pct(b['perf']['total_return'])}</td>"
             f"<td>{_fmt_pct(b['perf']['annualized_return'])}</td>"
             f"<td class='down'>{_fmt_pct(b['perf']['max_drawdown'])}</td>"
+            f"<td class='{_sign_class_ratio(b['perf'].get('calmar_ratio'))}'>{_fmt_ratio(b['perf'].get('calmar_ratio'))}</td>"
             "<td>—</td><td>—</td><td>—</td></tr>"
         )
     perf_table = "\n".join(perf_rows)
 
-    # 参数对照：主方案所在族内的参数敏感性
+    # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
+    # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
+    uppers: set[float] = set()
+    for v in variants.values():
+        for b in v.get("params", {}).get(f"strategy.{v['family']}.bands", []):
+            if b["upper"] < 999:
+                uppers.add(b["upper"])
+    upper_list = sorted(uppers)
+    edges: list[tuple[float, float]] = [(0.0, upper_list[0])]
+    for lo, hi in itertools.pairwise(upper_list):
+        edges.append((lo, hi))
+    edges.append((upper_list[-1], 999.0))
+
     sens_rows: list[str] = []
     for key, v in variants.items():
-        if v["family"] != primary["family"]:
-            continue
         marker = " ★" if key == primary_key else ""
+        cells, _unit = _param_cells(v, edges)
+        note = f"<br><span class='sub'>{v['note']}</span>" if v["role"] == "primary" else ""
         sens_rows.append(
             "<tr>"
-            f"<td><strong>{v['label']}{marker}</strong><br><span class='sub'>{v['note']}</span></td>"
-            + _perf_cells(v["perf"]) + "</tr>"
+            f"<td><strong>{v['label']}{marker}</strong>{note}</td>"
+            + "".join(f"<td class='num'>{c}</td>" for c in cells)
+            + "</tr>"
         )
     sens_table = "\n".join(sens_rows)
+    sens_header = "".join(
+        (f"<th>&lt;{hi:g}</th>" if lo == 0 else f"<th>{lo:g}–{hi:g}</th>")
+        if hi < 999 else f"<th>≥{lo:g}</th>"
+        for lo, hi in edges
+    )
 
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
@@ -348,25 +413,27 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 <div class="card"><div class="label">已实现损益 Realized P&L</div><div class="value {_sign_class(perf_main['realized_pnl'])}">{_fmt_money(perf_main['realized_pnl'])}</div></div>
 </div>
 
-<h2>绩效对比<span class="en">Performance Comparison · 跨策略族</span></h2>
-<div class="panel">
-<table class="compare">
-<tr><th>策略 Strategy</th><th>累计收益<br><span class="en">Total Return</span></th><th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th><th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th><th>滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
-{perf_table}
-</table>
-<p class="hint">此表回答"做哪种策略"：比较不同策略逻辑。次页参数对照回答"这个策略参数怎么选"。</p>
-<div class="risk">⚠ 风险提示：动态比例方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于按绝对张数封顶的方案。</div>
-</div>
-
-<h2>参数对照<span class="en">Parameter Sensitivity · 主方案族内</span></h2>
+<h2>风险收益<span class="en">Risk–Return Profile · 跨策略族</span></h2>
 <div class="panel">
 <div class="table-wrap">
 <table class="compare">
-<tr><th>{primary['family_label']} 参数组</th><th>累计收益<br><span class="en">Total Return</span></th><th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th><th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th><th>滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+<tr><th>策略 Strategy</th><th>累计收益<br><span class="en">Total Return</span></th><th>年化收益<br><span class="en">Annualized</span></th><th>最大回撤<br><span class="en">Max Drawdown</span></th><th>Calmar<br><span class="en">年化收益÷回撤</span></th><th>胜率<br><span class="en">Win Rate</span></th><th>已实现损益<br><span class="en">Realized P&amp;L</span></th><th>滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+{perf_table}
+</table>
+</div>
+<p class="hint">Calmar = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。</p>
+<div class="risk">⚠ 风险提示：动态比例方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于按绝对张数封顶的方案。</div>
+</div>
+
+<h2>参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
+<div class="panel">
+<div class="table-wrap">
+<table class="compare">
+<tr><th>方案 Variant</th>{sens_header}</tr>
 {sens_table}
 </table>
 </div>
-<p class="hint">★ 为主方案。每组参数的调参说明见方案注册表 <code>config/strategy_registry.yaml</code>。</p>
+<p class="hint">单元格为该价格区间内的参数值（比例方案为担保下限 %，定张数方案为保底张数）；固定比例不分区间，全列同值。★ 为主方案，调参说明见 <code>config/strategy_registry.yaml</code>。</p>
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>

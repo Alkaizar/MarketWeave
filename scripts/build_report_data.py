@@ -58,11 +58,18 @@ def apply_params(variant: dict) -> BacktestConfig:
     return cfg
 
 
-def all_variants(registry: dict) -> list[dict]:
-    """展平所有参数组，附族信息。"""
+def all_variants(registry: dict, report_only: bool = False) -> list[dict]:
+    """展平参数组，附族信息。
+
+    report_only=True 时只保留 registry.report_variants 列出的组（报告精简），
+    其余参数组仍留在注册表供回溯。
+    """
+    selected = set(registry.get("report_variants") or [])
     flat: list[dict] = []
     for family in registry["families"]:
         for variant in family["variants"]:
+            if report_only and variant["key"] not in selected:
+                continue
             item = dict(variant)
             item["family"] = family["key"]
             item["family_label"] = family["label"]
@@ -87,6 +94,9 @@ def _buy_hold(spot: list[float], capital: float, dates: list[str]) -> dict:
             "total_return": round(total, 6),
             "annualized_return": round((1 + total) ** (1 / years) - 1, 6),
             "max_drawdown": round(mdd, 6),
+            "calmar_ratio": (
+                round(((1 + total) ** (1 / years) - 1) / abs(mdd), 4) if mdd < 0 else None
+            ),
         },
         "values": [round(v, 2) for v in values],
     }
@@ -94,7 +104,7 @@ def _buy_hold(spot: list[float], capital: float, dates: list[str]) -> dict:
 
 def build_symbol(symbol: str, registry: dict) -> dict:
     """跑单个标的的全部参数组，返回该标的的完整数据块。"""
-    variants = all_variants(registry)
+    variants = all_variants(registry, report_only=True)
     results: dict[str, dict] = {}
 
     for variant in variants:
@@ -136,6 +146,7 @@ def build_symbol(symbol: str, registry: dict) -> dict:
             "label": v["label"],
             "role": v["role"],
             "note": v["note"],
+            "params": v.get("params", {}),
             "perf": result.performance.to_dict(),
             "trades": result.strategy.trades_frame().to_dict("records"),
         }

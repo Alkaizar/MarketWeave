@@ -24,6 +24,7 @@ class Performance:
     realized_pnl: float
     net_roll_cash_flow: float
     final_equity: float
+    calmar_ratio: float | None = None  # 年化收益 ÷ |最大回撤|（简化口径，Rf=0）
 
     def to_dict(self) -> dict[str, float | int]:
         """转为字典便于落盘。"""
@@ -36,6 +37,7 @@ class Performance:
             "realized_pnl": self.realized_pnl,
             "net_roll_cash_flow": self.net_roll_cash_flow,
             "final_equity": self.final_equity,
+            "calmar_ratio": self.calmar_ratio,
         }
 
 
@@ -55,7 +57,17 @@ def compute_performance(
         绩效汇总。
     """
     if equity_curve.empty:
-        return Performance(0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, initial_capital)
+        return Performance(
+            total_return=0.0,
+            annualized_return=0.0,
+            max_drawdown=0.0,
+            win_rate=0.0,
+            total_trades=0,
+            realized_pnl=0.0,
+            net_roll_cash_flow=0.0,
+            final_equity=initial_capital,
+            calmar_ratio=None,
+        )
 
     equity = equity_curve["equity"].to_numpy(dtype=float)
     final_equity = float(equity[-1])
@@ -93,4 +105,7 @@ def compute_performance(
         realized_pnl=round(realized, 2),
         net_roll_cash_flow=round(net_flow, 2),
         final_equity=round(final_equity, 2),
+        calmar_ratio=(
+            round(annualized / abs(max_dd), 4) if max_dd < 0 else None
+        ),
     )

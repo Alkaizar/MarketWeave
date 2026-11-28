@@ -19,8 +19,16 @@
 
 symbol: "159915"
 
-# 主方案标记（绩效对比与绩效卡以此为准）
+# 主方案标记（绩效卡以此为准）
 primary: dyn_pyramid_20_04
+
+# 报告展示的参数组（精简，其余参数组仍保留在注册表供回溯）
+report_variants:
+  - dyn_pyramid_20_04     # 主方案：动态比例金字塔
+  - dyn_pyramid_20_05     # 族内对照：衰减率
+  - count_pyramid_50      # 跨族对照：按价格定张数
+  - count_linear_30       # 跨族对照：等差结构
+  - fixed_20_80           # 基线：固定比例
 
 families:
   - key: dynamic_floor
