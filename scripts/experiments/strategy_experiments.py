@@ -44,7 +44,8 @@ def run_experiment(
     patch_floor: Callable | None = None,
     patch_roll: Callable | None = None,
     symbol: str = "159915",
-) -> Performance:
+    return_trades: bool = False,
+):
     """跑一次实验，实验结束后自动恢复原方法。
 
     Args:
@@ -68,7 +69,10 @@ def run_experiment(
             ShortPutStrategy.roll_position = patch_roll
         cfg = load_backtest_config()
         cfg.backtest.symbol = symbol
-        return run_backtest(cfg).performance
+        result = run_backtest(cfg)
+        if return_trades:
+            return result.performance, result.strategy.trades_frame().to_dict("records")
+        return result.performance
     finally:
         ShortPutStrategy.open_position = orig_open
         ShortPutStrategy._floor_ratio = orig_floor
@@ -76,7 +80,11 @@ def run_experiment(
 
 
 # ---------- 实验 A：价格分位 ----------
-def quantile_experiment(window: int = 250, table: list[tuple[float, float]] | None = None):
+def quantile_experiment(
+    window: int = 250,
+    table: list[tuple[float, float]] | None = None,
+    return_trades: bool = False,
+):
     """用 ETF 滚动分位替代绝对价格档位。
 
     table: [(分位上限, 保证金率), ...]，按分位升序；最后一项上限应 >1。
@@ -110,12 +118,15 @@ def quantile_experiment(window: int = 250, table: list[tuple[float, float]] | No
         return orig_roll(self, trade_date, spot)
 
     return run_experiment(
-        patch_open=patch_open, patch_floor=patch_floor, patch_roll=patch_roll
+        patch_open=patch_open, patch_floor=patch_floor, patch_roll=patch_roll,
+        return_trades=return_trades,
     )
 
 
 # ---------- 实验 D：趋势过滤 ----------
-def trend_experiment(ma: int = 60, symbol: str = "159915") -> Performance:
+def trend_experiment(
+    ma: int = 60, symbol: str = "159915", return_trades: bool = False
+):
     """标的在均线之上才开新仓。"""
     etf = load_etf(symbol)
     orig_open = ShortPutStrategy.open_position
@@ -126,11 +137,13 @@ def trend_experiment(ma: int = 60, symbol: str = "159915") -> Performance:
             return
         return orig_open(self, trade_date, spot)
 
-    return run_experiment(patch_open=patch_open, symbol=symbol)
+    return run_experiment(patch_open=patch_open, symbol=symbol, return_trades=return_trades)
 
 
 # ---------- 实验 E：回撤自适应 ----------
-def drawdown_experiment(threshold: float = 0.05, symbol: str = "159915") -> Performance:
+def drawdown_experiment(
+    threshold: float = 0.05, symbol: str = "159915", return_trades: bool = False
+):
     """账户权益回撤超阈值时不开新仓。"""
     orig_open = ShortPutStrategy.open_position
 
@@ -144,7 +157,7 @@ def drawdown_experiment(threshold: float = 0.05, symbol: str = "159915") -> Perf
             return
         return orig_open(self, trade_date, spot)
 
-    return run_experiment(patch_open=patch_open, symbol=symbol)
+    return run_experiment(patch_open=patch_open, symbol=symbol, return_trades=return_trades)
 
 
 def collect_experiments() -> list[dict]:
@@ -176,9 +189,10 @@ def collect_experiments() -> list[dict]:
     }
 
     for w in (120, 250, 500):
-        p = quantile_experiment(window=w)
+        p, trades = quantile_experiment(window=w, return_trades=True)
         rows.append(
             {
+                "trades": trades,
                 "group": "A",
                 "group_detail": group_details["A"],
                 "label": f"价格分位 {w}日",
@@ -192,9 +206,10 @@ def collect_experiments() -> list[dict]:
         )
 
     for ma in (20, 60, 120):
-        p = trend_experiment(ma=ma)
+        p, trades = trend_experiment(ma=ma, return_trades=True)
         rows.append(
             {
+                "trades": trades,
                 "group": "D",
                 "group_detail": group_details["D"],
                 "label": f"趋势过滤 MA{ma}",
@@ -208,9 +223,10 @@ def collect_experiments() -> list[dict]:
         )
 
     for th in (0.02, 0.05, 0.10):
-        p = drawdown_experiment(threshold=th)
+        p, trades = drawdown_experiment(threshold=th, return_trades=True)
         rows.append(
             {
+                "trades": trades,
                 "group": "E",
                 "group_detail": group_details["E"],
                 "label": f"回撤自适应 {th:.0%}",

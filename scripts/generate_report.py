@@ -412,6 +412,14 @@ def build_html(symbol: str) -> str:
     detail_specs = [("primary", short_names["primary"], primary["trades"])]
     for key in peer_keys:
         detail_specs.append((key, short_names.get(key, variants[key]["label"]), variants[key]["trades"]))
+    # 收益最优的两个实验加入明细（价格分位500日 / 趋势过滤MA20）
+    for target, short in (
+        ("价格分位 500日", "实验 · 价格分位"),
+        ("趋势过滤 MA20", "实验 · 趋势过滤"),
+    ):
+        exp = next((e for e in data.get("experiments", []) if e["label"] == target), None)
+        if exp:
+            detail_specs.append((f"exp_{exp['group']}", short, exp["trades"]))
     # 基准放最后
     detail_specs.append(("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]))
     detail_rows = "\n".join(
