@@ -24,19 +24,19 @@ primary: dyn_pyramid_20_04
 
 # 报告展示的参数组（精简，其余参数组仍保留在注册表供回溯）
 report_variants:
-  - dyn_pyramid_20_04     # 主方案：动态比例金字塔
+  - dyn_pyramid_20_04     # 主方案：动态保证金率金字塔式
   - dyn_pyramid_20_05     # 族内对照：衰减率
-  - count_pyramid_50      # 跨族对照：按价格定张数
-  - count_linear_30       # 跨族对照：等差结构
+  - count_pyramid_50      # 跨族对照：倒金字塔分档
+  - count_linear_30       # 跨族对照：等差分档
   - fixed_20_80           # 基线：固定比例
 
 families:
   - key: dynamic_floor
-    label: 动态比例区间
-    description: 标的价格越高，担保下限比例越低；按资金比例开仓，80% 保证金为硬顶
+    label: 动态保证金率
+    description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
     variants:
       - key: dyn_pyramid_20_04
-        label: 动态比例 20%→0%（金字塔式）
+        label: 动态保证金率 20%→0%（金字塔式）
         role: primary
         note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优
         params:
@@ -52,7 +52,7 @@ families:
             - {upper: 4.0, ratio: 0.005}
             - {upper: 999.0, ratio: 0.00}
       - key: dyn_pyramid_20_05
-        label: 动态比例 20%→0%（衰减0.5）
+        label: 动态保证金率 20%→0%（衰减0.5）
         role: sensitivity
         note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
         params:
@@ -68,7 +68,7 @@ families:
             - {upper: 4.0, ratio: 0.013}
             - {upper: 999.0, ratio: 0.00}
       - key: dyn_pyramid_12_05
-        label: 动态比例 12%→0%（金字塔式）
+        label: 动态保证金率 12%→0%（金字塔式）
         role: sensitivity
         note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
         params:
@@ -84,7 +84,7 @@ families:
             - {upper: 4.0, ratio: 0.007}
             - {upper: 999.0, ratio: 0.00}
       - key: dyn_step08
-        label: 动态比例 8%→0%（等差2%）
+        label: 动态保证金率 8%→0%（等差2%）
         role: sensitivity
         note: 等差递减、4.0以上0；作为金字塔结构的对照
         params:
@@ -101,11 +101,11 @@ families:
             - {upper: 999.0, ratio: 0.00}
 
   - key: count_by_price
-    label: 按价格定张数
-    description: 按标的价格区间直接指定保底张数，不随权益变化；4.0以上0张
+    label: 倒金字塔分档
+    description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
     variants:
       - key: count_pyramid_50
-        label: 金字塔定张数 50→0
+        label: 倒金字塔分档 50→0
         role: peer
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
@@ -118,7 +118,7 @@ families:
             - {upper: 4.0, count: 2}
             - {upper: 999.0, count: 0}
       - key: count_pyramid_35
-        label: 金字塔定张数 35→0
+        label: 倒金字塔分档 35→0
         role: sensitivity
         note: 底档缩小，验证张数尺度敏感性
         params:
@@ -131,7 +131,7 @@ families:
             - {upper: 4.0, count: 1}
             - {upper: 999.0, count: 0}
       - key: count_linear_30
-        label: 等差定张数 30→0
+        label: 等差分档 30→0
         role: sensitivity
         note: 等差递减对照，验证金字塔结构是否优于等差
         params:

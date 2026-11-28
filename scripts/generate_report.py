@@ -452,7 +452,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 </table>
 </div>
 <p class="hint">Calmar = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
-<div class="risk">⚠ 风险提示：动态比例方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于按绝对张数封顶的方案。</div>
+<div class="risk">⚠ 风险提示：动态保证金率方案在低价档可能开出 100~260 张，单笔最大亏损约 15 万，尾部风险高于倒金字塔分档（张数封顶）方案。</div>
 </div>
 
 <h2>参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
@@ -463,7 +463,7 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 {sens_table}
 </table>
 </div>
-<p class="hint">单元格为该价格区间内的参数值（比例方案为担保下限 %，定张数方案为保底张数）；固定比例不分区间，全列同值。★ 为主方案，调参说明见 <code>config/strategy_registry.yaml</code>。</p>
+<p class="hint">单元格为该价格区间内的参数值（动态保证金率为占用比例 %，倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案，调参说明见 <code>config/strategy_registry.yaml</code>。</p>
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>

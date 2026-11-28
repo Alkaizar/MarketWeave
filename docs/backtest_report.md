@@ -22,7 +22,7 @@ outputs/backtest/report.html
 
 `config/strategy_registry.yaml` 是方案的唯一来源，结构：
 
-- **策略族（families）**：一种策略逻辑，如动态比例、按价格定张数、固定比例。
+- **策略族（families）**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/assumptions.md`）。
 - **参数组（variants）**：族内的具体参数，每组带 `key`、`label`、`role`、`note`、`params`。
   - `role: primary` 主方案（全表唯一）
   - `role: peer` 跨策略族对照（进绩效对比表）
@@ -35,7 +35,7 @@ outputs/backtest/report.html
 
 ```yaml
 - key: dyn_pyramid_18_04
-  label: 动态比例 18%→0%（金字塔式）
+  label: 动态保证金率 18%→0%（金字塔式）
   role: sensitivity
   note: 底档18%，验证比例敏感性
   params:
