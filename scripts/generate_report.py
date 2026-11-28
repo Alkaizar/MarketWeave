@@ -325,12 +325,11 @@ def build_html(symbol: str) -> str:
         "count_pyramid_50": "对照 · 倒金字塔分档",
         "count_linear_30": "对照 · 等差分档",
     }
-    detail_specs = [
-        ("primary", short_names["primary"], primary["trades"]),
-        ("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]),
-    ]
+    detail_specs = [("primary", short_names["primary"], primary["trades"])]
     for key in peer_keys:
         detail_specs.append((key, short_names.get(key, variants[key]["label"]), variants[key]["trades"]))
+    # 基准放最后
+    detail_specs.append(("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]))
     detail_rows = "\n".join(
         _build_trade_rows(trades, variant=key) for key, _, trades in detail_specs
     )
