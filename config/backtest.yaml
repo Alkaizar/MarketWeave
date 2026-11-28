@@ -15,7 +15,7 @@ strategy:
 
   # 动态下限 (Dynamic Floor): 标的价格越高，下限越低
   dynamic_floor:
-    enabled: false              # 默认关闭，用静态 collateral_ratio
+    enabled: true               # 主方案：动态比例区间（金字塔式，见下方 bands）
     mode: band                  # band=价格区间映射 | formula=常数/价格
     # mode=band: 每 0.5 一档，含冗余档位（1.5 以下、4.0 以上）
     # 优化后参数（2026-11-28）：金字塔式比例，低价区 20%、快速衰减、4.0 以上 0

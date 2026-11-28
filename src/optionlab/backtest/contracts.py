@@ -255,6 +255,7 @@ def select_atm(
     prefer_standard: bool = True,
     tie_break: str = "otm",
     margin_buffer: float = 0.0,
+    strike_offset: int = 0,
 ) -> Contract | None:
     """选择严格平值合约（ATM, At-the-Money）。
 
@@ -266,6 +267,7 @@ def select_atm(
         spot: 标的收盘价
         prefer_standard: 标准合约优先
         tie_break: 等距时的取向，"otm" 或 "itm"
+        strike_offset: 选约偏移档数，正数表示选更虚值的 put（K 更低）
 
     Returns:
         选中的 Contract，无候选时返回 None。
@@ -280,20 +282,34 @@ def select_atm(
         ]
         if not standard.empty:
             candidates = standard
-    candidates["distance"] = (candidates["exercise_price"] - spot).abs()
-    min_distance = candidates["distance"].min()
-    # 浮点容差：2.20-2.10 与 2.30-2.20 存在表示误差，需视为等距
-    tolerance = 1e-9 * max(1.0, abs(spot))
-    closest = candidates[candidates["distance"].le(min_distance + tolerance)].copy()
-    if len(closest) > 1:
-        if tie_break == "otm":
-            otm = closest[closest["exercise_price"] < spot]
-            if not otm.empty:
-                closest = otm
-        else:
-            itm = closest[closest["exercise_price"] > spot]
-            if not itm.empty:
-                closest = itm
+    if strike_offset > 0:
+        # 虚值 put：从低于 spot 的行权价中取第 offset 档（按距 spot 由近到远）
+        otm_candidates = candidates[candidates["exercise_price"] < spot].copy()
+        if otm_candidates.empty:
+            return None
+        otm_candidates["distance"] = (spot - otm_candidates["exercise_price"]).abs()
+        levels = sorted(otm_candidates["distance"].round(6).unique())
+        if strike_offset > len(levels):
+            return None
+        target_dist = levels[strike_offset - 1]
+        closest = otm_candidates[
+            otm_candidates["distance"].round(6).eq(target_dist)
+        ].copy()
+    else:
+        candidates["distance"] = (candidates["exercise_price"] - spot).abs()
+        min_distance = candidates["distance"].min()
+        # 浮点容差：2.20-2.10 与 2.30-2.20 存在表示误差，需视为等距
+        tolerance = 1e-9 * max(1.0, abs(spot))
+        closest = candidates[candidates["distance"].le(min_distance + tolerance)].copy()
+        if len(closest) > 1:
+            if tie_break == "otm":
+                otm = closest[closest["exercise_price"] < spot]
+                if not otm.empty:
+                    closest = otm
+            else:
+                itm = closest[closest["exercise_price"] > spot]
+                if not itm.empty:
+                    closest = itm
     chosen = closest.sort_values("oi", ascending=False).iloc[0]
     return frame_to_contracts(
         closest[closest["ts_code"].eq(chosen["ts_code"])],

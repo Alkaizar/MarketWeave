@@ -44,6 +44,7 @@ class Position:
     entry_premium: float  # 开仓权利金总额（元）
     collateral: float  # 现金担保（元）
     spot_at_entry: float = 0.0  # 开仓日标的 ETF 收盘价
+    roll_count: int = 0  # 同一仓位已滚动次数
 
 
 @dataclass
@@ -159,6 +160,7 @@ class ShortPutStrategy:
             prefer_standard=self.config.strategy.prefer_standard_contract,
             tie_break=self.config.strategy.tie_break,
             margin_buffer=self.config.strategy.margin_buffer,
+            strike_offset=self.config.strategy.strike_offset,
         )
         if chosen is None:
             return
@@ -205,6 +207,21 @@ class ShortPutStrategy:
         close_settle = float(old_row["settle"].iloc[0])
         close_cost = close_settle * pos.contract.multiplier * pos.contracts_count
         close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
+
+        # 出场规则（可选）：滚动次数上限 / 浮亏达初始权利金 N 倍
+        # 触发则平仓离场，不再开新仓，防止"越救越深"。
+        rules = self.config.strategy.exit_rules
+        if rules.enabled:
+            exit_reason = None
+            if rules.max_rolls is not None and pos.roll_count >= rules.max_rolls:
+                exit_reason = f"MAX_ROLLS({pos.roll_count})"
+            if rules.stop_loss_premium_multiple is not None and pos.entry_premium > 0:
+                loss = close_cost - pos.entry_premium
+                if loss >= rules.stop_loss_premium_multiple * pos.entry_premium:
+                    exit_reason = f"STOP_LOSS({rules.stop_loss_premium_multiple}x)"
+            if exit_reason:
+                self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+                return
 
         # 释放旧仓担保，支付平仓成本；旧仓已平，清空持仓
         # 此后 self.equity == self.cash，作为新仓张数的预算基数（避免重复计入旧担保）
@@ -329,6 +346,7 @@ class ShortPutStrategy:
             entry_premium=new_premium,
             collateral=new_contract.collateral_per_contract * new_count,
             spot_at_entry=spot,
+            roll_count=pos.roll_count + 1,
         )
 
     def _finalize_no_roll(

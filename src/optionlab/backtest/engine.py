@@ -139,6 +139,18 @@ def run_backtest(
             first_option_date = pd.Timestamp(date)
             break
 
+    # 波动率开关：用 ETF 收盘价算滚动已实现波动率的历史分位（检索到的 IV 状态机思路）
+    vol_filter = cfg.strategy.vol_filter
+    rv_percentile: dict[pd.Timestamp, float] = {}
+    if vol_filter.enabled:
+        closes = etf.set_index("date")["close"].sort_index()
+        ret = closes.pct_change()
+        rv = ret.rolling(vol_filter.window).std() * (252 ** 0.5)
+        for d, val in rv.items():
+            hist = rv.loc[:d].dropna()
+            if len(hist) >= 60 and pd.notna(val):
+                rv_percentile[pd.Timestamp(d)] = float((hist <= val).mean())
+
     equity_rows: list[dict] = []
     for date in dates:
         current = pd.Timestamp(date)
@@ -147,6 +159,24 @@ def run_backtest(
         spot = _spot_on(etf, current)
         if spot is None:
             continue
+
+        # 到期强制平仓：中途出场后重开的仓位可能错过移仓日，
+        # 到期日已过仍未平仓时强制离场，避免一直持有到数据末端。
+        if (
+            strategy.position is not None
+            and current >= strategy.position.contract.maturity_date
+        ):
+            frame_exp = available_contracts(
+                daily, contracts, current, "P",
+                cfg.filters.min_settle, cfg.filters.min_volume,
+                cfg.filters.min_open_interest, etf=etf,
+            )
+            row = frame_exp[frame_exp["ts_code"].eq(strategy.position.contract.ts_code)]
+            if not row.empty:
+                settle = float(row["settle"].iloc[0])
+                pos = strategy.position
+                close_cost = settle * pos.contract.multiplier * pos.contracts_count
+                strategy._finalize_no_roll(pos, current, close_cost, 0.0)
 
         # 移仓优先（Roll Out）：仅当今天是当前持仓到期日对应的移仓日
         should_roll = (
@@ -157,6 +187,19 @@ def run_backtest(
         if should_roll:
             strategy.roll_position(current, spot)
         elif strategy.position is None:
+            # 波动率开关：RV 分位低于阈值时不开新仓（低波动权利金薄）
+            if (
+                vol_filter.enabled
+                and current in rv_percentile
+                and rv_percentile[current] < vol_filter.min_percentile
+            ):
+                equity_rows.append(
+                    {
+                        "date": current, "equity": strategy.equity,
+                        "cash": strategy.cash, "position": "", "spot": spot,
+                    }
+                )
+                continue
             # 空仓时：若当日有可用合约则开仓
             frame = available_contracts(
                 daily,

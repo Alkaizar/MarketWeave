@@ -66,6 +66,35 @@ class CountBandParams(BaseModel):
     count: int = Field(ge=0)
 
 
+class VolFilterParams(BaseModel):
+    """波动率开关（检索到的中金状态机思路）：RV 高于分位才开仓。
+
+    enabled: 是否启用
+    window: 已实现波动率窗口（交易日）
+    min_percentile: RV 60 日滚动分位下限，低于则不卖 Put
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    window: int = Field(default=20, ge=5, le=120)
+    min_percentile: float = Field(default=0.5, ge=0, le=1)
+
+
+class ExitRulesParams(BaseModel):
+    """检索到的卖方风控规则（默认关闭，不影响基准回测）。
+
+    max_rolls: 同一仓位最多滚动次数，超过则平仓离场（防"越救越深"）。
+    stop_loss_premium_multiple: 浮亏达初始权利金的 N 倍时平仓离场。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    max_rolls: int | None = Field(default=None, ge=1, le=20)
+    stop_loss_premium_multiple: float | None = Field(default=None, gt=0, le=20)
+
+
 class CountByPriceParams(BaseModel):
     """按标的价格区间直接指定张数（替代资金比例计算）。
 
@@ -112,12 +141,15 @@ class StrategyParams(BaseModel):
     count_by_price: CountByPriceParams = Field(default_factory=CountByPriceParams)
     entry_moneyness: str = Field(pattern=r"^atm$")
     tie_break: str = Field(pattern=r"^(otm|itm)$")
+    strike_offset: int = Field(default=0, ge=0, le=5)  # 虚值档数偏移（0=严格ATM）
     roll_days_before_expiry: int = Field(gt=0, le=30)
     target_month: str = Field(pattern=r"^next$")
     allow_quarterly_fallback: bool = True
     prefer_standard_contract: bool = True
     hold_through_dividend: bool = True
     net_credit_roll: NetCreditParams = Field(default_factory=NetCreditParams)
+    exit_rules: ExitRulesParams = Field(default_factory=ExitRulesParams)
+    vol_filter: VolFilterParams = Field(default_factory=VolFilterParams)
 
     @field_validator("max_collateral_ratio")
     @classmethod

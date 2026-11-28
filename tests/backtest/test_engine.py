@@ -137,3 +137,11 @@ def test_contract_count_respects_collateral_cap() -> None:
     assert strategy._contract_count(1.8, 20000.0) == 40
     # 低价区保底 10 张，远低于上限，取保底
     assert strategy._contract_count(3.0, 20000.0) == 10
+
+
+def test_optional_risk_rules_default_off() -> None:
+    """检索到的风控规则默认关闭，不影响基准回测。"""
+    config = _config()
+    assert config.strategy.exit_rules.enabled is False
+    assert config.strategy.vol_filter.enabled is False
+    assert config.strategy.strike_offset == 0
