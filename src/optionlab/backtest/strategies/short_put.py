@@ -92,6 +92,7 @@ class ShortPutStrategy:
         self.cash = config.backtest.capital
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
+        self._etf: pd.DataFrame | None = None
 
     @property
     def equity(self) -> float:
@@ -114,12 +115,16 @@ class ShortPutStrategy:
             min_settle=self.config.filters.min_settle,
             min_volume=self.config.filters.min_volume,
             min_open_interest=self.config.filters.min_open_interest,
+            etf=self._etf,
         )
 
-    def set_data(self, daily: pd.DataFrame, contracts: pd.DataFrame) -> None:
-        """注入行情数据。"""
+    def set_data(
+        self, daily: pd.DataFrame, contracts: pd.DataFrame, etf: pd.DataFrame | None = None
+    ) -> None:
+        """注入行情数据（ETF 日线用于保证金公式的标的前收盘价）。"""
         self._daily = daily
         self._contracts = contracts
+        self._etf = etf
 
     def _floor_ratio(self, spot: float) -> float:
         """当前下限比例：动态开启时按标的价格算，否则用静态配置。"""

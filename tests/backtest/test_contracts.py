@@ -230,3 +230,47 @@ def test_resolve_count() -> None:
     assert resolve_count(5.0, config) == 5
     config.enabled = False
     assert resolve_count(1.8, config) is None
+
+
+def test_collateral_uses_sse_margin_formula() -> None:
+    """保证金按上交所 ETF 认沽期权公式，不是名义市值 K×乘数。"""
+    import pandas as pd
+
+    from optionlab.backtest.contracts import Contract
+
+    contract = Contract(
+        ts_code="X",
+        exercise_price=2.30,
+        multiplier=10000.0,
+        maturity_date=pd.Timestamp("2026-12-23"),
+        settle=0.04,
+        volume=10.0,
+        open_interest=10.0,
+        is_standard=True,
+        pre_settle=0.05,
+        spot_pre_close=2.35,
+    )
+    # 认沽虚值 = max(2.35-2.30, 0) = 0.05
+    # min[0.05+max(0.12*2.35-0.05, 0.07*2.30), 2.30] * 10000
+    expected = min(0.05 + max(0.12 * 2.35 - 0.05, 0.07 * 2.30), 2.30) * 10000
+    assert contract.collateral_per_contract == pytest.approx(expected)
+    assert contract.collateral_per_contract < 2.30 * 10000  # 明显低于名义市值
+
+
+def test_collateral_falls_back_to_notional() -> None:
+    """缺少 pre_settle/spot_pre_close 时退化为名义市值（合成数据兼容）。"""
+    import pandas as pd
+
+    from optionlab.backtest.contracts import Contract
+
+    contract = Contract(
+        ts_code="X",
+        exercise_price=2.30,
+        multiplier=10000.0,
+        maturity_date=pd.Timestamp("2026-12-23"),
+        settle=0.04,
+        volume=10.0,
+        open_interest=10.0,
+        is_standard=True,
+    )
+    assert contract.collateral_per_contract == pytest.approx(2.30 * 10000)

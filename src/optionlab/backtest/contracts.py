@@ -103,6 +103,8 @@ class Contract:
     is_standard: bool
     call_put: str = "P"
     name: str = ""  # 合约名称，如"创业板ETF沽10月2300"
+    pre_settle: float = 0.0  # 合约前结算价（元/份）
+    spot_pre_close: float = 0.0  # 标的前收盘价（元）
 
     @property
     def premium_per_contract(self) -> float:
@@ -111,8 +113,29 @@ class Contract:
 
     @property
     def collateral_per_contract(self) -> float:
-        """每张合约的现金担保（元）。"""
-        return self.exercise_price * self.multiplier
+        """每张合约的开仓保证金（元），按上交所 ETF 期权公式。
+
+        认沽义务仓开仓保证金 =
+            min[前结算价 + max(12%×标的前收盘价 − 认沽虚值, 7%×行权价), 行权价] × 合约单位
+        认沽虚值 = max(标的前收盘价 − 行权价, 0)
+        来源：上海证券交易所期权交易规则（ETF 期权保证金），参数 12%/7% 可调整。
+
+        当缺少 pre_settle/spot_pre_close 时（如合成测试数据）退化为名义市值 K×乘数，
+        保证向后兼容。参数 12%/7% 来自上交所现行规则，可按规则调整。
+        """
+        if self.pre_settle <= 0 or self.spot_pre_close <= 0:
+            return self.exercise_price * self.multiplier
+        k = self.exercise_price
+        s_prev = self.spot_pre_close
+        if self.call_put == "P":
+            otm = max(s_prev - k, 0.0)
+            per_share = min(
+                self.pre_settle + max(0.12 * s_prev - otm, 0.07 * k), k
+            )
+        else:
+            otm = max(k - s_prev, 0.0)
+            per_share = self.pre_settle + max(0.12 * s_prev - otm, 0.12 * s_prev)
+        return per_share * self.multiplier
 
     def moneyness(self, spot: float) -> float:
         """价内外程度：K/S - 1。负为 OTM，正为 ITM（认沽）。"""
@@ -149,6 +172,8 @@ def frame_to_contracts(frame: pd.DataFrame, name_column: str = "name") -> list[C
                 settle=float(row.settle),
                 volume=float(row.vol),
                 open_interest=float(row.oi),
+                pre_settle=float(getattr(row, "pre_settle", 0.0) or 0.0),
+                spot_pre_close=float(getattr(row, "spot_pre_close", 0.0) or 0.0),
                 is_standard=is_standard(str(name), float(row.opt_multiplier)),
                 call_put=str(row.call_put),
                 name=str(name),
@@ -165,6 +190,7 @@ def available_contracts(
     min_settle: float = 0.0001,
     min_volume: float = 1.0,
     min_open_interest: float = 1.0,
+    etf: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """取某交易日可交易的合约，已完成流动性过滤。
 
@@ -179,6 +205,7 @@ def available_contracts(
         min_settle: 最小结算价
         min_volume: 最小成交量
         min_open_interest: 最小持仓量
+        etf: ETF 日线（含 date/pre_close），用于算标的前收盘价与保证金
 
     Returns:
         合并后的 DataFrame，含 name/opt_multiplier/settle 等列。
@@ -186,6 +213,10 @@ def available_contracts(
     day = daily.loc[daily["trade_date"].eq(pd.Timestamp(trade_date))].copy()
     if day.empty:
         return pd.DataFrame()
+    if etf is not None and not etf.empty:
+        prev_close = etf.loc[etf["date"].eq(pd.Timestamp(trade_date)), "pre_close"]
+        if not prev_close.empty:
+            day["spot_pre_close"] = float(prev_close.iloc[0])
     merged = day.merge(
         contracts[
             [

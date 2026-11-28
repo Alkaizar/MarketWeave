@@ -117,7 +117,7 @@ def run_backtest(
     ].copy()
 
     strategy = ShortPutStrategy(cfg)
-    strategy.set_data(daily, contracts)
+    strategy.set_data(daily, contracts, etf)
 
     roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
     dates = sorted(etf["date"].dropna().unique())

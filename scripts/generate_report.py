@@ -225,7 +225,7 @@ try {{
         "dyn_formula": "动态公式 K=0.5（33%→12%）",
         "dyn_step10": "动态区间 50%→0%（级差 10%）",
         "count_linear": "按价格定张数 40→20（保底·线性）",
-        "count_pyramid": "按价格定张数 35→10（保底·金字塔·后期停摆）",
+        "count_pyramid": "按价格定张数 35→10（保底·金字塔）",
     }
     for key in (
         "30_80",
@@ -310,9 +310,9 @@ th.num {{ text-align: right; }}
 
 <div class="tldr">
 <h3>结论先行 TL;DR</h3>
-<p>八组参数对照（样本已更新至 {last_day}）：<strong>动态区间级差 5% 综合最优</strong>（收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}），是唯一正收益且回撤可控的方案。固定比例组全部转负（20/80 为 {_fmt_pct(data['variants']['20_80']['perf']['total_return'])}），10% 级差与动态公式同样为负。</p>
-<p>按价格直接定张数作为<strong>保底张数</strong>（上限统一为 80% 保证金）：线性 40→20 收益 {_fmt_pct(data['variants']['count_linear']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['count_linear']['perf']['max_drawdown'])}；金字塔 35→10 在 2023-09 后因净贷记规则无法凑出而停摆，仅 13 笔，收益数字不可比。<strong>结论：把保底当硬顶会制造"停摆高收益"假象；统一 80% 上限后，动态比例仍是最稳的框架。</strong></p>
-<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，卖沽策略以放弃上行为代价，换取显著更小的回撤。</p>
+<p><strong>口径重大修正</strong>：保证金占用已从上次的"名义市值（行权价×乘数）"改为<strong>上交所 ETF 期权官方保证金公式</strong>——认沽义务仓 = min[前结算价 + max(12%×标的前收盘价 − 认沽虚值, 7%×行权价), 行权价] × 合约单位。实际保证金仅为名义市值的 7~13%，此前严重低估了可开张数，所有历史结论因此失效。</p>
+<p>修正后八组对照（样本至 {last_day}）<strong>全部大幅转负</strong>：动态 5% 收益 {_fmt_pct(data['variants']['dyn_band']['perf']['total_return'])}、回撤 {_fmt_pct(data['variants']['dyn_band']['perf']['max_drawdown'])}；固定 20/80 为 {_fmt_pct(data['variants']['20_80']['perf']['total_return'])}。原因是按资金比例开仓在新口径下会开出远多于之前的张数（中位 60+ 张、最高 362 张），风险敞口剧增。按价格定绝对张数的方案（金字塔 35→10 收益 {_fmt_pct(data['variants']['count_pyramid']['perf']['total_return'])}）反而因张数受控而相对稳健——说明<strong>绝对张数上限比资金比例更适合当前保证金口径</strong>。</p>
+<p>与 ETF 买入持有（Buy &amp; Hold，收益 {_fmt_pct(perf_bh['total_return'])}、回撤 {_fmt_pct(perf_bh['max_drawdown'])}）相比，当前卖沽策略在修正口径后未能体现回撤优势，参数需重新设计。</p>
 <p>净贷记滚仓（Net Credit Roll）在 {int(sum(1 for t in trades if float(t['net_roll_cash_flow']) > 0))}/{len(trades)} 笔实现正现金流。季月兜底（下月不满足时展期至季月）已启用，大跌月份通过提高行权价（Roll Up）与区间内加张数凑净贷记，但牺牲反弹时的上行。</p>
 <p><strong>净贷记是滚仓当日现金流（Net roll cash flow），不是利润（Not profit）。</strong>旧仓亏损在买回时已实现，新权利金不能追溯修复。</p>
 </div>
