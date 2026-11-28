@@ -1,0 +1,343 @@
+"""卖沽移仓策略（Short Put Rolling）。
+
+规则摘要（详见 docs/glossary.md 与 config/backtest.yaml）：
+
+1. 开仓：严格平值（ATM），|K - S| 最小，等距取 OTM。
+2. 现金担保（Cash-Secured）：担保资金 = K × Multiplier × 张数，
+   张数受 collateral_ratio × 可用资金约束。
+3. 移仓（Roll Out）：到期前 N 个交易日，N 默认 5。
+4. 目标月：下月（next month），优先标准合约（Standard Contract）。
+5. 净贷记滚仓（Net Credit Roll）：若开启，从 ATM 逐档向上（Roll Up）
+   提高行权价，找满足新仓权利金 >= 平旧仓成本 × (1+buffer) 的合约；
+   下月不满足则向后展期到季月（Roll Out to quarterly）。
+6. 分红：持仓期间不因分红移仓（hold_through_dividend）。
+7. 无止损（纯日历移仓）。
+
+注意：净贷记是滚仓当日现金流，不代表旧仓亏损被修复。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+from optionlab.backtest.config import BacktestConfig
+from optionlab.backtest.contracts import (
+    Contract,
+    available_contracts,
+    select_atm,
+    select_roll,
+    target_expiry,
+)
+from optionlab.backtest.costs import calculate_cost
+
+
+@dataclass
+class Position:
+    """当前持仓（Short Put）。"""
+
+    contract: Contract
+    contracts_count: int
+    entry_date: pd.Timestamp
+    entry_premium: float  # 开仓权利金总额（元）
+    collateral: float  # 现金担保（元）
+
+
+@dataclass
+class TradeRecord:
+    """逐笔记录。"""
+
+    entry_date: str
+    exit_date: str
+    entry_strike: float
+    exit_strike: float
+    contracts_count: int
+    entry_premium: float
+    close_cost: float
+    new_premium: float
+    net_roll_cash_flow: float
+    fee: float
+    slippage: float
+    pnl: float
+    roll_target: str
+
+
+class ShortPutStrategy:
+    """卖沽移仓策略实现。"""
+
+    def __init__(self, config: BacktestConfig) -> None:
+        """初始化策略。
+
+        Args:
+            config: 回测配置
+        """
+        self.config = config
+        self.position: Position | None = None
+        self.cash = config.backtest.capital
+        self.trades: list[TradeRecord] = []
+        self._roll_log: list[dict] = []
+
+    @property
+    def equity(self) -> float:
+        """当前权益 = 可用现金 + 冻结担保（Cash-Secured）。
+
+        担保资金仍属账户所有，只是被冻结，因此计入权益；
+        权利金收入已体现在现金增加中，不重复计入。
+        """
+        if self.position is None:
+            return self.cash
+        return self.cash + self.position.collateral
+
+    def _available(self, trade_date: pd.Timestamp) -> pd.DataFrame:
+        """取当日可交易合约。"""
+        return available_contracts(
+            daily=self._daily,
+            contracts=self._contracts,
+            trade_date=trade_date,
+            call_put="P",
+            min_settle=self.config.filters.min_settle,
+            min_volume=self.config.filters.min_volume,
+            min_open_interest=self.config.filters.min_open_interest,
+        )
+
+    def set_data(self, daily: pd.DataFrame, contracts: pd.DataFrame) -> None:
+        """注入行情数据。"""
+        self._daily = daily
+        self._contracts = contracts
+
+    def open_position(self, trade_date: pd.Timestamp, spot: float) -> None:
+        """开仓：严格平值（ATM），现金担保。"""
+        frame = self._available(trade_date)
+        chosen = select_atm(
+            frame,
+            spot,
+            prefer_standard=self.config.strategy.prefer_standard_contract,
+            tie_break=self.config.strategy.tie_break,
+        )
+        if chosen is None:
+            return
+        budget = self.equity * self.config.strategy.collateral_ratio
+        count = int(budget // chosen.collateral_per_contract)
+        if count < 1:
+            return
+        premium = chosen.premium_per_contract * count
+        cost = calculate_cost(premium, count, self.config.costs)
+        collateral = chosen.collateral_per_contract * count
+        # 开仓：现金担保被冻结（从可用现金扣除），权利金收入计入现金
+        self.cash += premium - cost.total - collateral
+        self.position = Position(
+            contract=chosen,
+            contracts_count=count,
+            entry_date=trade_date,
+            entry_premium=premium,
+            collateral=collateral,
+        )
+        self._roll_log.append(
+            {
+                "date": trade_date.strftime("%Y-%m-%d"),
+                "action": "OPEN",
+                "strike": chosen.exercise_price,
+                "maturity": chosen.maturity_date.strftime("%Y-%m-%d"),
+                "count": count,
+                "premium": premium,
+                "net_cash_flow": premium - cost.total,
+                "note": "ATM entry, strict |K-S| minimum",
+            }
+        )
+
+    def roll_position(self, trade_date: pd.Timestamp, spot: float) -> None:
+        """移仓（Roll Out）：平旧仓、开新仓，可选净贷记滚仓。"""
+        if self.position is None:
+            return
+        pos = self.position
+        frame = self._available(trade_date)
+
+        # 买回旧仓（Buy to Close）
+        old_row = frame[frame["ts_code"].eq(pos.contract.ts_code)]
+        if old_row.empty:
+            return
+        close_settle = float(old_row["settle"].iloc[0])
+        close_cost = close_settle * pos.contract.multiplier * pos.contracts_count
+        close_tx_cost = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
+
+        # 释放旧仓担保，支付平仓成本
+        self.cash += pos.collateral - close_cost - close_tx_cost.total
+
+        # 确定目标到期月：下月，必要时季月
+        expiries = sorted(frame["maturity_date"].unique().tolist())
+        target = target_expiry(
+            expiries,
+            pos.contract.maturity_date,
+            self.config.strategy.allow_quarterly_fallback,
+        )
+        if target is None:
+            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+            return
+        target_frame = frame[frame["maturity_date"].eq(target)].copy()
+
+        # 净贷记滚仓（Net Credit Roll / Roll Up and Out）
+        new_contract: Contract | None = None
+        new_count = 0
+        roll_note = "Net Debit Roll (credit not achievable)"
+        params = self.config.strategy.net_credit_roll
+        if params.enabled:
+            budget = self.equity * self.config.strategy.collateral_ratio
+            new_contract, new_count = select_roll(
+                target_frame,
+                spot,
+                close_cost,
+                budget,
+                prefer_standard=self.config.strategy.prefer_standard_contract,
+                buffer=params.buffer,
+                max_steps=params.max_strike_steps,
+            )
+            if new_contract is not None:
+                direction = (
+                    "Roll Up and Out"
+                    if new_contract.exercise_price > pos.contract.exercise_price
+                    else "Roll Down and Out"
+                    if new_contract.exercise_price < pos.contract.exercise_price
+                    else "Roll Out"
+                )
+                roll_note = f"Net Credit Roll ({direction})"
+
+        # 若净贷记不可达，退化为严格平值（仍受担保约束）
+        if new_contract is None:
+            new_contract = select_atm(
+                target_frame,
+                spot,
+                prefer_standard=self.config.strategy.prefer_standard_contract,
+                tie_break=self.config.strategy.tie_break,
+            )
+            if new_contract is not None:
+                budget = self.equity * self.config.strategy.collateral_ratio
+                new_count = int(budget // new_contract.collateral_per_contract)
+                direction = (
+                    "Roll Up and Out"
+                    if new_contract.exercise_price > pos.contract.exercise_price
+                    else "Roll Down and Out"
+                    if new_contract.exercise_price < pos.contract.exercise_price
+                    else "Roll Out"
+                )
+                roll_note = f"ATM {direction}, net debit accepted"
+
+        if new_contract is None or new_count < 1:
+            self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost.total)
+            return
+
+        new_premium = new_contract.premium_per_contract * new_count
+        open_tx_cost = calculate_cost(new_premium, new_count, self.config.costs)
+        new_collateral = new_contract.collateral_per_contract * new_count
+        # 开新仓：冻结新担保，收新权利金
+        self.cash += new_premium - open_tx_cost.total - new_collateral
+
+        net_flow = new_premium - close_cost
+        realized = pos.entry_premium - close_cost
+        self.trades.append(
+            TradeRecord(
+                entry_date=pos.entry_date.strftime("%Y-%m-%d"),
+                exit_date=trade_date.strftime("%Y-%m-%d"),
+                entry_strike=pos.contract.exercise_price,
+                exit_strike=new_contract.exercise_price,
+                contracts_count=new_count,
+                entry_premium=pos.entry_premium,
+                close_cost=close_cost,
+                new_premium=new_premium,
+                net_roll_cash_flow=net_flow,
+                fee=close_tx_cost.total + open_tx_cost.total,
+                slippage=close_tx_cost.slippage + open_tx_cost.slippage,
+                pnl=realized - close_tx_cost.total - open_tx_cost.total,
+                roll_target=roll_note,
+            )
+        )
+        self._roll_log.append(
+            {
+                "date": trade_date.strftime("%Y-%m-%d"),
+                "action": "ROLL",
+                "strike": new_contract.exercise_price,
+                "maturity": new_contract.maturity_date.strftime("%Y-%m-%d"),
+                "count": new_count,
+                "premium": new_premium,
+                "net_cash_flow": net_flow,
+                "note": roll_note,
+            }
+        )
+        self.position = Position(
+            contract=new_contract,
+            contracts_count=new_count,
+            entry_date=trade_date,
+            entry_premium=new_premium,
+            collateral=new_contract.collateral_per_contract * new_count,
+        )
+
+    def _finalize_no_roll(
+        self,
+        pos: Position,
+        trade_date: pd.Timestamp,
+        close_cost: float,
+        tx_cost: float,
+    ) -> None:
+        """无可用合约时平旧仓离场。"""
+        realized = pos.entry_premium - close_cost - tx_cost
+        self.trades.append(
+            TradeRecord(
+                entry_date=pos.entry_date.strftime("%Y-%m-%d"),
+                exit_date=trade_date.strftime("%Y-%m-%d"),
+                entry_strike=pos.contract.exercise_price,
+                exit_strike=pos.contract.exercise_price,
+                contracts_count=pos.contracts_count,
+                entry_premium=pos.entry_premium,
+                close_cost=close_cost,
+                new_premium=0.0,
+                net_roll_cash_flow=-close_cost,
+                fee=tx_cost,
+                slippage=0.0,
+                pnl=realized,
+                roll_target="NO ROLL - position closed",
+            )
+        )
+        self.position = None
+
+    def close_final_position(self, trade_date: pd.Timestamp) -> None:
+        """回测结束时按最后可得结算价平仓。"""
+        if self.position is None:
+            return
+        pos = self.position
+        frame = self._available(trade_date)
+        row = frame[frame["ts_code"].eq(pos.contract.ts_code)]
+        settle = float(row["settle"].iloc[0]) if not row.empty else 0.0
+        close_cost = settle * pos.contract.multiplier * pos.contracts_count
+        tx = calculate_cost(close_cost, pos.contracts_count, self.config.costs)
+        self.cash += pos.collateral - close_cost - tx.total
+        realized = pos.entry_premium - close_cost - tx.total
+        self.trades.append(
+            TradeRecord(
+                entry_date=pos.entry_date.strftime("%Y-%m-%d"),
+                exit_date=trade_date.strftime("%Y-%m-%d"),
+                entry_strike=pos.contract.exercise_price,
+                exit_strike=pos.contract.exercise_price,
+                contracts_count=pos.contracts_count,
+                entry_premium=pos.entry_premium,
+                close_cost=close_cost,
+                new_premium=0.0,
+                net_roll_cash_flow=-close_cost,
+                fee=tx.total,
+                slippage=tx.slippage,
+                pnl=realized,
+                roll_target="FINAL CLOSE",
+            )
+        )
+        self.position = None
+
+    def trades_frame(self) -> pd.DataFrame:
+        """逐笔记录转 DataFrame。"""
+        if not self.trades:
+            return pd.DataFrame()
+        return pd.DataFrame([t.__dict__ for t in self.trades])
+
+    def roll_log_frame(self) -> pd.DataFrame:
+        """移仓日志转 DataFrame。"""
+        if not self._roll_log:
+            return pd.DataFrame()
+        return pd.DataFrame(self._roll_log)

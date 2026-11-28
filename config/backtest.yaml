@@ -1,0 +1,49 @@
+# 卖沽移仓回测配置 (Short Put Rolling Backtest)
+# 所有路径相对于项目根目录；术语见 docs/glossary.md
+
+backtest:
+  capital: 1000000.0            # 初始资金 (CNY)
+  symbol: "159915"              # 标的 ETF
+  start: null                   # null = 全样本
+  end: null
+
+strategy:
+  # 账户基线 A：固定担保比例 (Fixed collateral ratio)
+  collateral_ratio: 0.4         # 担保资金占净值上限
+  # 开仓：严格平值 (ATM, |K - S| 最小)，等距时取虚值档
+  entry_moneyness: atm
+  tie_break: otm
+  # 移仓：到期前 N 个交易日 (Roll Out, N trading days before expiry)
+  roll_days_before_expiry: 5
+  # 移仓目标月：优先下月 (next month)，不满足时向后展期到季月 (Roll Out to quarterly)
+  target_month: next
+  allow_quarterly_fallback: true
+  # 分红处理：持仓期不因分红移仓；移仓时标准合约优先
+  prefer_standard_contract: true
+  hold_through_dividend: true
+
+  # 净贷记滚仓 (Net Credit Roll) 变体
+  net_credit_roll:
+    enabled: true
+    # 缓冲：新仓权利金 >= 平旧仓成本 × (1 + buffer)
+    buffer: 0.0
+    # 提高行权价逐档试 (Roll Up and Out) 的最大档数
+    max_strike_steps: 12
+
+costs:
+  # 单边手续费（元/张），中国 ETF 期权按张计
+  fee_per_contract: 2.0
+  # 滑点（权利金比例），结算价成交假设下的保守估计
+  slippage_pct: 0.0
+
+filters:
+  min_settle: 0.0001            # 排除 settle=0 (到期归零)
+  min_volume: 1.0               # 排除零成交
+  min_open_interest: 1.0        # 排除零持仓
+
+output:
+  trades: outputs/backtest/trades.csv
+  equity: outputs/backtest/equity_curve.csv
+  rolls: outputs/backtest/roll_details.csv
+  report: outputs/backtest/report.md
+  figure: outputs/backtest/equity_curve.pdf

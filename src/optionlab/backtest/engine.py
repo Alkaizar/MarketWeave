@@ -1,0 +1,224 @@
+"""回测事件循环。
+
+负责：
+1. 加载本地行情（不访问网络）
+2. 按交易日驱动开仓/移仓
+3. 记录权益曲线、逐笔交易、移仓日志
+4. 计算绩效指标
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from optionlab.backtest.config import BacktestConfig, load_backtest_config
+from optionlab.backtest.metrics import Performance, compute_performance
+from optionlab.backtest.strategies.short_put import ShortPutStrategy
+from optionlab.config import load_config
+from optionlab.io.loaders import (
+    load_option_contracts,
+    load_option_daily,
+    load_underlying,
+)
+
+from .contracts import available_contracts
+
+
+@dataclass(frozen=True)
+class BacktestResult:
+    """回测结果。"""
+
+    strategy: ShortPutStrategy
+    equity_curve: pd.DataFrame
+    performance: Performance
+    config: BacktestConfig
+
+
+def _roll_dates(
+    etf: pd.DataFrame, contracts: pd.DataFrame, days: int
+) -> dict[pd.Timestamp, pd.Timestamp]:
+    """计算移仓日映射：{移仓日: 对应到期日}。
+
+    每个到期日前 N 个交易日为移仓日（Roll Out）。
+    返回映射而非集合，便于精确判断"今天是否为当前持仓的移仓日"。
+    """
+    calendar = pd.Series(sorted(etf["date"].dropna().unique()))
+    cal_set = set(calendar)
+    result: dict[pd.Timestamp, pd.Timestamp] = {}
+    for maturity in sorted(contracts["maturity_date"].dropna().unique()):
+        target = pd.Timestamp(maturity)
+        if target not in cal_set:
+            continue
+        pos = int(calendar[calendar == target].index[0])
+        if pos >= days:
+            result[pd.Timestamp(calendar.iloc[pos - days])] = target
+    return result
+
+
+def _openable_dates(etf: pd.DataFrame, roll_dates: set[pd.Timestamp]) -> list[pd.Timestamp]:
+    """可开仓日 = 交易日序列中，每个到期月首次出现日。"""
+    dates = sorted(etf["date"].dropna().unique())
+    if not dates:
+        return []
+    # 首个可开仓日：第一个交易日（若无持仓则开仓）
+    return [pd.Timestamp(d) for d in dates]
+
+
+def _spot_on(etf: pd.DataFrame, date: pd.Timestamp) -> float | None:
+    """取当日标的收盘价。"""
+    row = etf.loc[etf["date"].eq(pd.Timestamp(date)), "close"]
+    if row.empty or pd.isna(row.iloc[0]):
+        return None
+    return float(row.iloc[0])
+
+
+def run_backtest(
+    config: BacktestConfig | None = None,
+    net_credit_enabled: bool | None = None,
+) -> BacktestResult:
+    """运行卖沽移仓回测。
+
+    Args:
+        config: 回测配置；为空时加载默认配置。
+        net_credit_enabled: 覆盖净贷记滚仓开关；用于跑对照实验。
+
+    Returns:
+        回测结果。
+    """
+    cfg = config or load_backtest_config()
+    if net_credit_enabled is not None:
+        cfg.strategy.net_credit_roll.enabled = net_credit_enabled
+
+    project_config = load_config()
+    symbol = cfg.backtest.symbol
+    etf = load_underlying(project_config, symbol)
+    contracts = load_option_contracts(project_config, symbol)
+    daily = load_option_daily(project_config, symbol)
+
+    if cfg.backtest.start:
+        start = pd.to_datetime(cfg.backtest.start, format="%Y%m%d")
+        etf = etf[etf["date"].ge(start)].copy()
+    if cfg.backtest.end:
+        end = pd.to_datetime(cfg.backtest.end, format="%Y%m%d")
+        etf = etf[etf["date"].le(end)].copy()
+    etf = etf.reset_index(drop=True)
+    if etf.empty:
+        raise ValueError("回测区间无 ETF 行情数据")
+
+    daily = daily.loc[
+        daily["trade_date"].ge(etf["date"].min())
+        & daily["trade_date"].le(etf["date"].max())
+    ].copy()
+
+    strategy = ShortPutStrategy(cfg)
+    strategy.set_data(daily, contracts)
+
+    roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
+    dates = sorted(etf["date"].dropna().unique())
+
+    equity_rows: list[dict] = []
+    for date in dates:
+        current = pd.Timestamp(date)
+        spot = _spot_on(etf, current)
+        if spot is None:
+            continue
+
+        # 移仓优先（Roll Out）：仅当今天是当前持仓到期日对应的移仓日
+        should_roll = (
+            strategy.position is not None
+            and current in roll_map
+            and roll_map[current] == strategy.position.contract.maturity_date
+        )
+        if should_roll:
+            strategy.roll_position(current, spot)
+        elif strategy.position is None:
+            # 空仓时：若当日有可用合约则开仓
+            frame = available_contracts(
+                daily,
+                contracts,
+                current,
+                "P",
+                cfg.filters.min_settle,
+                cfg.filters.min_volume,
+                cfg.filters.min_open_interest,
+            )
+            if not frame.empty:
+                strategy.open_position(current, spot)
+
+        equity_rows.append(
+            {
+                "date": current,
+                "equity": strategy.equity,
+                "cash": strategy.cash,
+                "position": strategy.position.contract.ts_code
+                if strategy.position
+                else "",
+                "spot": spot,
+            }
+        )
+
+    # 期末平仓
+    if strategy.position is not None and dates:
+        strategy.close_final_position(pd.Timestamp(dates[-1]))
+        if equity_rows:
+            equity_rows[-1]["equity"] = strategy.equity
+            equity_rows[-1]["cash"] = strategy.cash
+            equity_rows[-1]["position"] = ""
+
+    equity_curve = pd.DataFrame(equity_rows)
+    trades = strategy.trades_frame()
+    performance = compute_performance(
+        equity_curve, trades, cfg.backtest.capital
+    )
+
+    return BacktestResult(
+        strategy=strategy,
+        equity_curve=equity_curve,
+        performance=performance,
+        config=cfg,
+    )
+
+
+def export_result(result: BacktestResult, path_config: BacktestConfig | None = None) -> dict:
+    """导出回测结果到配置指定路径。
+
+    Returns:
+        输出文件路径字典。
+    """
+    cfg = path_config or result.config
+    paths = {name: cfg.resolve(getattr(cfg.output, name)) for name in cfg.output.model_fields}
+    for key in ("trades", "equity", "rolls"):
+        path = paths[key]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame = (
+            result.strategy.trades_frame()
+            if key == "trades"
+            else result.equity_curve
+            if key == "equity"
+            else result.strategy.roll_log_frame()
+        )
+        if not frame.empty:
+            frame.to_csv(path, index=False, encoding="utf-8-sig")
+
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    if not result.equity_curve.empty:
+        ax.plot(
+            result.equity_curve["date"],
+            result.equity_curve["equity"] / cfg.backtest.capital,
+            linewidth=1.2,
+            color="#185FA5",
+        )
+        ax.axhline(1.0, color="#888780", linewidth=0.8, linestyle="--")
+    ax.set_title(f"{cfg.backtest.symbol} Short Put Rolling - Equity Curve")
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Equity / Initial Capital")
+    fig.tight_layout()
+    fig.savefig(paths["figure"], format="pdf")
+    plt.close(fig)
+    return {key: str(path) for key, path in paths.items()}

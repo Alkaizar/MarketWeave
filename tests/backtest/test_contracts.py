@@ -1,0 +1,184 @@
+"""合约选择与净贷记滚仓单测（合成数据）。"""
+
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from optionlab.backtest.contracts import (
+    Contract,
+    is_standard,
+    select_atm,
+    select_roll,
+    target_expiry,
+)
+
+
+def _frame(rows: list[dict]) -> pd.DataFrame:
+    return pd.DataFrame(rows)
+
+
+def test_is_standard() -> None:
+    assert is_standard("159915沽3月2100", 10000.0)
+    assert not is_standard("300ETF沽1月4540A", 10132.0)
+    assert not is_standard("159915沽3月2100", 10132.0)
+
+
+def test_select_atm_prefers_otm_on_tie() -> None:
+    """等距时取 OTM（虚值，K < S for put）。"""
+    frame = _frame(
+        [
+            {
+                "ts_code": "LOW",
+                "name": "沽2100",
+                "call_put": "P",
+                "exercise_price": 2.10,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-03-25"),
+                "settle": 0.05,
+                "vol": 100.0,
+                "oi": 500.0,
+            },
+            {
+                "ts_code": "HIGH",
+                "name": "沽2300",
+                "call_put": "P",
+                "exercise_price": 2.30,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-03-25"),
+                "settle": 0.10,
+                "vol": 100.0,
+                "oi": 800.0,
+            },
+        ]
+    )
+    chosen = select_atm(frame, spot=2.20, tie_break="otm")
+    assert chosen is not None
+    assert chosen.ts_code == "LOW"
+    assert chosen.exercise_price == 2.10
+
+
+def test_select_atm_prefers_standard_contract() -> None:
+    """标准合约优先于分红调整合约。"""
+    frame = _frame(
+        [
+            {
+                "ts_code": "ADJ",
+                "name": "沽2190A",
+                "call_put": "P",
+                "exercise_price": 2.19,
+                "opt_multiplier": 10132.0,
+                "maturity_date": pd.Timestamp("2026-03-25"),
+                "settle": 0.06,
+                "vol": 100.0,
+                "oi": 900.0,
+            },
+            {
+                "ts_code": "STD",
+                "name": "沽2200",
+                "call_put": "P",
+                "exercise_price": 2.20,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-03-25"),
+                "settle": 0.05,
+                "vol": 100.0,
+                "oi": 500.0,
+            },
+        ]
+    )
+    chosen = select_atm(frame, spot=2.20, prefer_standard=True)
+    assert chosen is not None
+    assert chosen.ts_code == "STD"
+
+
+def test_select_atm_empty() -> None:
+    assert select_atm(pd.DataFrame(), spot=2.0) is None
+
+
+def test_select_roll_credit_achievable() -> None:
+    """净贷记可达：Roll Up and Out，提高行权价凑足权利金。"""
+    frame = _frame(
+        [
+            {
+                "ts_code": "K180",
+                "name": "沽1800",
+                "call_put": "P",
+                "exercise_price": 1.80,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-04-23"),
+                "settle": 0.0100,
+                "vol": 100.0,
+                "oi": 500.0,
+            },
+            {
+                "ts_code": "K205",
+                "name": "沽2050",
+                "call_put": "P",
+                "exercise_price": 2.05,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-04-23"),
+                "settle": 0.1828,
+                "vol": 100.0,
+                "oi": 500.0,
+            },
+        ]
+    )
+    # 平仓成本 30000 元，预算 40 万：K=2.05 每张担保 20500，最多 19 张
+    # 19 × 1828 = 34732 >= 30000，净贷记可达
+    contract, count = select_roll(
+        frame, spot=1.87, close_cost=30000.0, collateral_budget=400000.0
+    )
+    assert contract is not None
+    assert contract.exercise_price == 2.05
+    assert count >= 1
+    assert contract.premium_per_contract * count >= 30000.0
+
+
+def test_select_roll_credit_not_achievable() -> None:
+    """净贷记不可达：返回 None。"""
+    frame = _frame(
+        [
+            {
+                "ts_code": "K180",
+                "name": "沽1800",
+                "call_put": "P",
+                "exercise_price": 1.80,
+                "opt_multiplier": 10000.0,
+                "maturity_date": pd.Timestamp("2026-04-23"),
+                "settle": 0.0010,
+                "vol": 100.0,
+                "oi": 500.0,
+            }
+        ]
+    )
+    contract, count = select_roll(
+        frame, spot=1.87, close_cost=600000.0, collateral_budget=400000.0
+    )
+    assert contract is None
+    assert count == 0
+
+
+def test_target_expiry_next_month() -> None:
+    expiries = [
+        pd.Timestamp("2026-03-25"),
+        pd.Timestamp("2026-04-23"),
+        pd.Timestamp("2026-06-25"),
+    ]
+    target = target_expiry(expiries, pd.Timestamp("2026-03-25"))
+    assert target == pd.Timestamp("2026-04-23")
+
+
+def test_contract_properties() -> None:
+    c = Contract(
+        ts_code="X",
+        exercise_price=2.0,
+        multiplier=10000.0,
+        maturity_date=pd.Timestamp("2026-04-23"),
+        settle=0.05,
+        volume=100.0,
+        open_interest=500.0,
+        is_standard=True,
+    )
+    assert c.premium_per_contract == 500.0
+    assert c.collateral_per_contract == 20000.0
+    assert c.moneyness(2.2) == pytest.approx(2.0 / 2.2 - 1.0)
