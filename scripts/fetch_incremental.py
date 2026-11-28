@@ -128,47 +128,43 @@ def fetch_symbol_incremental(
     )
     contracts_merged = _merge(contracts_old, contracts_new, ["ts_code"])
 
-    # 3. 期权日线（按合约逐个拉取，避开 15000 行上限）
+    # 3. 期权日线：按 exchange + 日期分段拉取，再按合约白名单过滤。
+    # opt_daily 不支持 opt_code 参数（传了被静默忽略，返回全市场数据）；
+    # 单次上限 15000 行，交易所单日约 620~650 行，20 天一段安全。
     daily_old = pd.read_csv(daily_path, encoding="utf-8-sig", dtype={"trade_date": str})
     daily_old["trade_date"] = daily_old["trade_date"].astype(str).str.replace("-", "")
-    # 候选合约：合并后的合约表中 delist_date >= 起点的全部合约。
-    # 注意：不能用 opt_basic 按 opt_code 过滤的结果直接当候选——部分深度虚值合约
-    # 可能不在过滤结果中，但区间内确实有行情（实测 510300/510500 均出现此情况）。
-    candidates = contracts_merged.copy()
-    candidates["delist_date"] = candidates["delist_date"].fillna("99999999").astype(str)
-    candidates = candidates[candidates["delist_date"] >= start]
-    codes = candidates["ts_code"].tolist()
-
-    # 补漏：本地在区间末月（最后 30 天）无数据的合约，无论候选筛选结果都要重拉。
-    # 这是针对接口偶发限流导致部分合约拉取失败的兜底。
-    last_month = _shift_days(end, 30)
-    have_last_month = set(
-        daily_old.loc[daily_old["trade_date"] >= last_month, "ts_code"]
-    )
-    backfill = [c for c in codes if c not in have_last_month]
-    codes = list(dict.fromkeys(codes + backfill))
-    print(f"[{symbol}] 候选合约 {len(codes)} 个（含末月补漏 {len(backfill)} 个）")
+    allowed_codes = set(contracts_merged["ts_code"])
 
     frames: list[pd.DataFrame] = []
     failed: list[str] = []
-    for i, code in enumerate(codes):
+    chunk = pd.Timestamp(start)
+    end_ts = pd.Timestamp(end)
+    segments = 0
+    while chunk <= end_ts:
+        chunk_end = min(chunk + pd.Timedelta(days=20), end_ts)
+        seg_start = chunk.strftime("%Y%m%d")
+        seg_end = chunk_end.strftime("%Y%m%d")
         for attempt in range(3):
             try:
-                df = pro.opt_daily(ts_code=code, start_date=start, end_date=end)  # type: ignore[attr-defined]
-                if df is not None and not df.empty:
-                    frames.append(df)
+                part = pro.opt_daily(  # type: ignore[attr-defined]
+                    exchange=cfg["exchange"], start_date=seg_start, end_date=seg_end
+                )
+                if part is not None and not part.empty:
+                    frames.append(part[part["ts_code"].isin(allowed_codes)])
                 break
             except Exception as exc:
                 if attempt == 2:
-                    failed.append(f"{code}: {type(exc).__name__}")
+                    failed.append(f"{seg_start}~{seg_end}: {type(exc).__name__}")
                 time.sleep(1.0)
-        time.sleep(0.3)  # 节流，避免触发接口限流
-        if (i + 1) % 50 == 0:
-            print(f"[{symbol}]   已处理 {i + 1}/{len(codes)}")
+        segments += 1
+        chunk = chunk_end + pd.Timedelta(days=1)
+        time.sleep(0.3)
+    print(f"[{symbol}] 期权日线拉取 {segments} 个日期分段，失败 {len(failed)} 段")
 
     daily_new = (
         pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=daily_old.columns)
     )
+    daily_new["trade_date"] = daily_new["trade_date"].astype(str).str.replace("-", "")
     daily_report = _check_overlap(
         daily_old,
         daily_new,

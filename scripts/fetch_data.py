@@ -57,12 +57,30 @@ def fetch_symbol(symbol: str, start: str, end: str, exchange: str, opt_code: str
         pro, "fund_daily", ts_code=etf_ts_code, start_date=start, end_date=end
     )
     contracts = _fetch_dataset(pro, "opt_basic", opt_code=opt_code)
-    daily = _fetch_dataset(
-        pro,
-        "opt_daily",
-        opt_code=opt_code,
-        start_date=start,
-        end_date=end,
+
+    # opt_daily 不支持 opt_code 参数（传了会被静默忽略，返回全市场数据）。
+    # 正确做法：按 exchange 拉该交易所全部期权，再按 opt_basic 合约白名单过滤。
+    # 单次上限 15000 行，长区间需按日期分段。
+    allowed_codes = set(contracts["ts_code"])
+    daily_parts: list[pd.DataFrame] = []
+    chunk = pd.Timestamp(start)
+    end_ts = pd.Timestamp(end)
+    while chunk <= end_ts:
+        chunk_end = min(chunk + pd.Timedelta(days=30), end_ts)
+        part = _fetch_dataset(
+            pro,
+            "opt_daily",
+            exchange=exchange,
+            start_date=chunk.strftime("%Y%m%d"),
+            end_date=chunk_end.strftime("%Y%m%d"),
+        )
+        if part is not None and not part.empty:
+            daily_parts.append(part[part["ts_code"].isin(allowed_codes)])
+        chunk = chunk_end + pd.Timedelta(days=1)
+    daily = (
+        pd.concat(daily_parts, ignore_index=True)
+        if daily_parts
+        else pd.DataFrame()
     )
 
     # fund_daily 返回 trade_date=YYYYMMDD；按本地契约改为 date=YYYY-MM-DD
