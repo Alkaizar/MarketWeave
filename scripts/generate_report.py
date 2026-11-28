@@ -532,9 +532,11 @@ details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding
 
 <div class="tldr">
 <h3>回测结论 Backtest Conclusion</h3>
-<p>主方案「{primary['label']}」累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 {_fmt_ratio(perf_main.get('calmar_ratio'))}；同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}。主方案回撤约为买入持有的 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
+<p><strong>综合表现最优的方案</strong>「{primary['label']}」累计收益 <strong>{_fmt_pct(perf_main['total_return'])}</strong>（次高）、最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 <strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>（全场最高）。</p>
+<p>同期 ETF 买入持有 {_fmt_pct(benchmarks['buy_hold']['perf']['total_return'])}、最大回撤 {_fmt_pct(benchmarks['buy_hold']['perf']['max_drawdown'])}——该方案回撤约为其 {dd_ratio:.1f} 倍（即 1/{1 / dd_ratio:.0f}），收益约为其 {ret_ratio:.1f} 倍。</p>
 <p><strong>口径</strong>：上交所期权保证金公式 + 券商上浮 20%；权益曲线自期权首日 {first_day} 起算。</p>
-<p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。风险：低价档可能开 100~260 张，尾部敞口高于张数封顶方案。</p>
+<p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
+<p><strong>风险</strong>：低价档可能开 100~260 张，尾部敞口高于张数封顶方案。</p>
 </div>
 
 <div class="cards">
