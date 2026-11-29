@@ -42,7 +42,23 @@ source .venv/Scripts/activate      # Windows Git Bash
 pip install -e ".[dev]"
 ```
 
+## 数据获取
+
+原始数据不随仓库分发（体积与授权限制），但只需一个 Tushare Pro 令牌即可从零重建全部数据，流程已脚本化：
+
+```bash
+export TUSHARE_TOKEN="你的令牌"          # 从 tushare.pro 注册获取
+python scripts/fetch_all_etf_options.py --end 20261127
+python scripts/audit_data.py --symbols 510300 510500 159915
+```
+
+`--end` 按需改为目标日期；标的清单在 `config/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。令牌只从环境变量读取，不写入任何文件、日志或提交信息。
+
 ## 快速开始
+
+只想看成果可直接访问 [在线报告](https://zetaursae.github.io/MarketWeave/)，无需 clone 或准备数据。
+
+本地运行前需先完成上节的数据获取。就绪后：
 
 ```bash
 optionlab validate                       # 校验 data/ 下原始数据的主键与覆盖
@@ -68,6 +84,10 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 - **研究登记**：每条发现记录数据指纹、参数、假设与结果，登记入 `research/registry.csv`。
 
 回测口径与已知边界见 `docs/engineering_notes.md`；具体结果与结论以 `outputs/backtest/report.html` 及各策略页为准，README 不复述数字。
+
+### 在线报告
+
+**https://zetaursae.github.io/MarketWeave/**
 
 回测结果 JSON 入库（约 4 MB），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
 
