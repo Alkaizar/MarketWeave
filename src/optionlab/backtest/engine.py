@@ -60,6 +60,8 @@ class PreloadedData:
     dates: list
     first_option_date: pd.Timestamp | None
     put_by_date: dict | None = None  # 预处理按日字典：{date: 已过滤P腿DataFrame}
+    settle_by_date: dict | None = None  # {date: {ts_code: settle}}，市值重估 O(1)
+    spot_by_date: dict | None = None  # {date: close}，标的收盘价 O(1)
 
 
 def prepare_data(config: BacktestConfig | None = None) -> PreloadedData:
@@ -128,10 +130,20 @@ def prepare_data(config: BacktestConfig | None = None) -> PreloadedData:
         if not probe.empty:
             first_option_date = pd.Timestamp(date)
             break
+    # 派生 O(1) 查询字典：市值重估与标的价每天各查一次，避免全表字符串比对
+    settle_by_date: dict | None = None
+    if put_by_date:
+        settle_by_date = {
+            dt: dict(zip(g["ts_code"], g["settle"], strict=False))
+            for dt, g in put_by_date.items()
+        }
+    spot_by_date = dict(zip(etf["date"], etf["close"], strict=False))
+
     return PreloadedData(
         symbol=symbol, etf=etf, contracts=contracts, daily=daily,
         roll_map=roll_map, dates=dates, first_option_date=first_option_date,
-        put_by_date=put_by_date,
+        put_by_date=put_by_date, settle_by_date=settle_by_date,
+        spot_by_date=spot_by_date,
     )
 
 
@@ -140,6 +152,7 @@ def _position_market_value(
     contracts: pd.DataFrame,
     position,
     date: pd.Timestamp,
+    settle_by_date: dict | None = None,
 ) -> float:
     """当前持仓市值（卖方为负值）= −结算价 × 合约乘数 × 张数。
 
@@ -148,20 +161,35 @@ def _position_market_value(
     变动，构成权益曲线的波动来源。
 
     当日无有效结算价时用最近历史价兜底（只用过去数据，无前视偏差）。
+    settle_by_date: {date: {ts_code: settle}}，提供时 O(1) 查价。
     """
     if position is None:
         return 0.0
     code = position.contract.ts_code
-    frame = daily.loc[
-        daily["ts_code"].eq(code) & daily["trade_date"].eq(date)
-    ]
-    if not frame.empty and pd.notna(frame["settle"].iloc[0]):
-        settle = float(frame["settle"].iloc[0])
-    else:
-        past = daily.loc[daily["ts_code"].eq(code) & daily["trade_date"].le(date)]
-        if past.empty:
+    if settle_by_date is not None:
+        # O(1) 查当日结算价；兜底时按日期倒序找最近有该合约价的一天
+        day_map = settle_by_date.get(date)
+        settle = day_map.get(code) if day_map else None
+        if settle is None or pd.isna(settle):
+            for past_date in sorted(
+                (d for d in settle_by_date if d <= date), reverse=True
+            ):
+                past_map = settle_by_date[past_date]
+                if code in past_map and pd.notna(past_map[code]):
+                    settle = past_map[code]
+                    break
+        if settle is None or pd.isna(settle):
             return 0.0
-        settle = float(past["settle"].iloc[-1])
+    else:
+        # 原路径：全表扫描（无缓存时兼容）
+        frame = daily.loc[daily["ts_code"].eq(code) & daily["trade_date"].eq(date)]
+        if not frame.empty and pd.notna(frame["settle"].iloc[0]):
+            settle = float(frame["settle"].iloc[0])
+        else:
+            past = daily.loc[daily["ts_code"].eq(code) & daily["trade_date"].le(date)]
+            if past.empty:
+                return 0.0
+            settle = float(past["settle"].iloc[-1])
     return -settle * position.contract.multiplier * position.contracts_count
 
 
@@ -186,9 +214,15 @@ def _roll_dates(
     return result
 
 
-def _spot_on(etf: pd.DataFrame, date: pd.Timestamp) -> float | None:
-    """取当日标的收盘价。"""
-    row = etf.loc[etf["date"].eq(pd.Timestamp(date)), "close"]
+def _spot_on(
+    etf: pd.DataFrame, date: pd.Timestamp, spot_by_date: dict | None = None
+) -> float | None:
+    """取当日标的收盘价。spot_by_date 提供时 O(1) 查。"""
+    ts = pd.Timestamp(date)
+    if spot_by_date is not None:
+        value = spot_by_date.get(ts)
+        return None if value is None or pd.isna(value) else float(value)
+    row = etf.loc[etf["date"].eq(ts), "close"]
     if row.empty or pd.isna(row.iloc[0]):
         return None
     return float(row.iloc[0])
@@ -244,6 +278,8 @@ def run_backtest(
         first_option_date = None
 
     prepared = preloaded.put_by_date if preloaded is not None else None
+    settle_by_date = preloaded.settle_by_date if preloaded is not None else None
+    spot_by_date = preloaded.spot_by_date if preloaded is not None else None
     strategy = ShortPutStrategy(cfg)
     strategy.set_data(daily, contracts, etf, prepared=prepared)
     # 注入移仓日映射，供 open_position 排除"移仓日已过"的合约
@@ -285,7 +321,7 @@ def run_backtest(
         current = pd.Timestamp(date)
         if first_option_date is not None and current < first_option_date:
             continue
-        spot = _spot_on(etf, current)
+        spot = _spot_on(etf, current, spot_by_date)
         if spot is None:
             continue
 
@@ -354,7 +390,9 @@ def run_backtest(
                 strategy.open_position(current, spot)
 
         # 持仓市值（卖方为负）+ 市值口径权益
-        mv = _position_market_value(daily, contracts, strategy.position, current)
+        mv = _position_market_value(
+            daily, contracts, strategy.position, current, settle_by_date
+        )
         equity_mtm = strategy.equity + mv
         equity_rows.append(
             {
