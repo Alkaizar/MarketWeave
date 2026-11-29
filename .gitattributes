@@ -11,3 +11,6 @@
 # CSV 保留原始字节：Tushare 原始文件带 BOM，不做换行转换，避免校验哈希漂移
 *.csv -text
 *.json text eol=lf
+
+# GitHub 定时任务生成的行情数据：统一 LF，避免 Windows 本地 CRLF 与 Actions LF 冲突导致全文件 diff
+data/github_feed/**/*.csv text eol=lf
