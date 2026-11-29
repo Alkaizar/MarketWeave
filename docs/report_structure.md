@@ -10,11 +10,11 @@
 |---:|---|---|---|
 | 1 | 总览 | 该策略三标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
 | 2-4 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
-| 5 | 专项扫描 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
+| 5 | 稳健性复核 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
 
 当前展示一个大类：
 
-- **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 专项扫描
+- **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 稳健性复核
 
 **卖宽跨（key=`strangle`）暂隐（2026-11-29）**：口径待逐项复核，页面不生成、不入导航；结构与脚本保留，`config/report_categories.yaml` 中有恢复注释，取消注释并恢复 `ci.yml` / `pages.yml` 的 `generate_strangle_report.py` 步骤即可。届时其 5 页与卖沽一一对应、顺序一致、命名对称：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
 
@@ -45,8 +45,8 @@
 | 脚本 | 产出 |
 |---|---|
 | `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav` |
-| `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
-| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描（暂隐，工作流不调用） |
+| `generate_shortput_scan.py` | 卖沽稳健性复核页（参数平原复核） |
+| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、稳健性复核（暂隐，工作流不调用） |
 | `generate_home.py` | 首页 `report.html`（当前为卖沽专属总览） |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
@@ -58,7 +58,7 @@
 
 1. 回测结论（整体思路 / 主方案 / 对照基准 / 净贷记 / 风险）
 2. 风险收益（本策略参数组对照 + 跨策略族对照 + 买入持有基准）
-3. 参数敏感（该策略的专项扫描最优组）
+3. 参数敏感（该策略的稳健性复核最优组）
 4. 权益曲线（ECharts）
 5. 策略规则（开仓 / 移仓 / 动态比例 / 约束）
 6. 方法边界（滑点、保证金口径、回撤路径、尾部风险）

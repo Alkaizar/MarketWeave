@@ -1,7 +1,7 @@
-"""生成卖沽专项扫描页 report_shortput_scan.html。
+"""生成卖沽稳健性复核页 report_shortput_scan.html。
 
 展示局部扰动参数平原复核：以预设方案原型做 scale × decay_offset 扰动，
-验证方案是否落在参数高原上（而非孤峰）。与卖宽跨专项扫描页视觉一致。
+验证方案是否落在参数高原上（而非孤峰）。与卖宽跨稳健性复核页视觉一致。
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
+LEDGER = BT / "trial_ledger.json"
 OUTPUT = BT / "report_shortput_scan.html"
 SYMBOL_ORDER = ("510300", "510500", "159915")
 
@@ -81,6 +82,39 @@ def build_html() -> str:
         "、".join(f"{s[0]} {s[1]}" for s in spikes) if spikes else "无"
     )
 
+    # 多重检验校正（DSR）：从 trial_ledger 读取，按实际数值标注，不硬编码结论
+    dsr_rows = []
+    ledger_path = LEDGER
+    if ledger_path.exists():
+        ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        for sym in SYMBOL_ORDER:
+            rec = ledger.get("symbols", {}).get(sym)
+            if not rec:
+                continue
+            d = rec["dsr"]
+            v = d["dsr_empirical"]
+            verdict = "不显著" if v < 0.05 else ("显著" if v > 0.95 else "边缘")
+            cls = "neg" if v < 0.05 else ("pos" if v > 0.95 else "")
+            dsr_rows.append(
+                f"<tr><td>{sym}</td>"
+                f"<td class='num'>{rec['trials']['N_total']}</td>"
+                f"<td class='num'>{rec['returns']['annualized_sharpe']:.3f}</td>"
+                f"<td class='num'>{d['expected_max_sharpe_noise']:.3f}</td>"
+                f"<td class='num {cls}'><b>{v:.4f}</b>（{verdict}）</td></tr>"
+            )
+    dsr_html = ""
+    if dsr_rows:
+        dsr_html = (
+            "<div class='section'><h2>多重检验校正 · DSR</h2>"
+            "<p class='hint'>Deflated Sharpe Ratio（Bailey &amp; López de Prado 2014）："
+            "扣除参数搜索次数带来的多重检验偏差后，检验主方案夏普是否仍显著。"
+            "DSR &gt; 0.95 显著，&lt; 0.05 不显著。</p>"
+            "<table><thead><tr><th>标的</th><th class='num'>试验次数 N</th>"
+            "<th class='num'>年化夏普</th><th class='num'>噪声期望最大夏普</th>"
+            "<th class='num'>DSR（判定）</th></tr></thead><tbody>"
+            + "".join(dsr_rows) + "</tbody></table></div>"
+        )
+
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
@@ -110,22 +144,23 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖沽专项扫描 · 参数平原复核</title><style>{css}</style></head><body>
+<title>卖沽 · 参数平原与稳健性复核</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Short Put Parameter Plateau · Robustness Check</div>
-  <h1>卖沽 · 参数平原专项扫描</h1>
+  <h1>卖沽 · 参数平原与稳健性复核</h1>
   <div class="lede">以各预设方案为原型，保持档位形态，只扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
-  <div class="takeaway"><strong>复核结论</strong>：充分调参后，原先被稀疏点误判为"孤峰"的 159915/510300 的 count 族实为平原。七个原型中唯一真实孤峰是 <strong>{spike_text}</strong>，不应据此否定整个策略族。判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+  <div class="takeaway"><strong>复核结论</strong>：共检验 {len(all_stats)} 个方案原型，判定为孤峰的有 <strong>{spike_text}</strong>。{'各原型邻域稳健性均达平原标准，未发现孤峰；这不等于方案显著——DSR 汇总见下节。' if not spikes else '孤峰方案不应据此否定整个策略族，需结合 DSR 与样本外检验判断。'}判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+{dsr_html}
   {''.join(sections)}
-  <div class="src">数据基础：各策略族参数局部扰动回测（每族 25 点）· 口径：参数平原稳健性检验 · 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：各策略族参数局部扰动回测（每族 25 点）+ 多重检验校正（trial_ledger.json）· 口径：参数平原稳健性检验与 DSR · 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
 
 
 def main() -> None:
     OUTPUT.write_text(build_html(), encoding="utf-8")
-    print(f"卖沽专项扫描已生成: {OUTPUT}")
+    print(f"卖沽稳健性复核已生成: {OUTPUT}")
 
 
 if __name__ == "__main__":

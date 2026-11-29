@@ -481,13 +481,23 @@ def build_html(symbol: str) -> str:
             + _perf_cells(v["perf"]) + "</tr>"
         )
 
+    # 全部标签按实际绩效排名生成，不硬编码"Calmar 最高"——
+    # 调参或口径修正后主方案未必仍是最优，标签必须跟着数据走。
+    ranked_calmar = sorted(
+        variants, key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9, reverse=True
+    )
+    ranked_return = sorted(
+        variants, key=lambda k: variants[k]["perf"]["total_return"], reverse=True
+    )
+    top_calmar, top_return = ranked_calmar[0], ranked_return[0]
+
     def reason(key: str) -> str:
         tags = []
         if key == primary_key:
-            tags.append("主方案 · Calmar 最高")
-        if key == calmar_key and key != primary_key:
+            tags.append("主方案")
+        if key == top_calmar:
             tags.append("Calmar 最高")
-        if key == return_key:
+        if key == top_return:
             tags.append("收益最高")
         return " · ".join(tags) or "同类代表"
 
@@ -1019,9 +1029,21 @@ def build_overview_html(kind: str) -> str:
         f"主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>取得正收益；"
         f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。"
     )
+    # 逐标的与买入持有比回撤，按实际结果措辞——不能硬编码"均显著低于"
+    dd_better = [
+        s for s in symbols
+        if abs(primaries[s]["perf"]["max_drawdown"])
+        < abs(data["symbols"][s]["benchmarks"]["buy_hold"]["perf"]["max_drawdown"])
+    ]
+    if len(dd_better) == len(symbols):
+        dd_text = "各标的回撤均低于同期买入持有。"
+    elif dd_better:
+        dd_text = (f"仅 {'、'.join(dd_better)} 回撤低于同期买入持有，"
+                   f"{'、'.join(s for s in symbols if s not in dd_better)} 反而更深。")
+    else:
+        dd_text = "各标的回撤均未低于同期买入持有。"
     findings.append(
-        f"回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
-        "各标的回撤均显著低于同期买入持有。"
+        f"回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；{dd_text}"
     )
     if common_keys:
         diffs = []
@@ -1164,7 +1186,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   </section>
 
   <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a>
-    <a href="report_shortput_scan.html">参数专项扫描 →</a></div>
+    <a href="report_shortput_scan.html">参数平原与稳健性复核 →</a></div>
   <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
 </body></html>

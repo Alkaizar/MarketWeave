@@ -63,6 +63,9 @@ def band_table(bands: list[dict], spot: float) -> str:
 def build_html() -> str:
     nav = build_nav("home")
     put = _load("report_data.json")
+    # 稳健性结论按数据生成，避免调参后残留旧措辞
+    ledger = _load("trial_ledger.json") if (BT / "trial_ledger.json").exists() else None
+    wf = _load("walk_forward.json") if (BT / "walk_forward.json").exists() else None
     registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
 
     advice_path = BT / "advice.json"
@@ -170,6 +173,25 @@ def build_html() -> str:
             "<th class='num'>当前比例</th><th class='num'>建议张数</th><th class='num'>历史卡玛</th>"
             "</tr></thead><tbody>" + "".join(plan_rows) + "</tbody></table>"
         )
+
+    # ===== 稳健性结论（数据驱动）=====
+    dsr_note = "各标的已做多重检验校正（DSR），结果见各报告页。"
+    if ledger and ledger.get("symbols"):
+        vals = {
+            s: rec["dsr"]["dsr_empirical"]
+            for s, rec in ledger["symbols"].items() if "dsr" in rec
+        }
+        if vals:
+            n_sig = sum(1 for v in vals.values() if v > 0.95)
+            n_none = sum(1 for v in vals.values() if v < 0.05)
+            dsr_note = (
+                f"{len(vals)} 标的已做多重检验校正（DSR）："
+                f"{n_sig} 个显著、{n_none} 个不显著。"
+            )
+    wf_note = ""
+    if wf and wf.get("symbols"):
+        n_pos = sum(1 for r in wf["symbols"].values() if r.get("both_positive"))
+        wf_note = f"分段检验：{n_pos}/{len(wf['symbols'])} 标的后段同为盈利，但参数由全样本调出、并非严格样本外。"
 
     # ===== 回测证据（原策略卡片与结论）=====
     put_rows = "".join(
@@ -360,7 +382,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <div class="verdict">
     <div class="verdict-kicker">依据 · The Evidence</div>
-    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，最优卡玛 {_ratio(put_perfs[best_sym]['calmar_ratio'])}（{best_sym}）。<strong>各标的独立选参、不可跨标的套用区间——参数平原法过滤孤峰后，主方案按收益与卡玛的几何平均综合分选出。</strong>三标的卡玛均低于 1，仓位需保守。</p>
+    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，最优卡玛 {_ratio(put_perfs[best_sym]['calmar_ratio'])}（{best_sym}）。<strong>各标的独立选参、不可跨标的套用区间——参数平原法过滤孤峰后，主方案按收益与卡玛的几何平均综合分选出。</strong>{"三标的卡玛均低于 1，仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
   </div>
 
   <div class="entries-head"><h2>回测证据 · 卖沽研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
@@ -368,7 +390,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 {section_html}
   </div>
 
-  <div class="note"><strong>方法边界</strong>：建议张数按当前点位对应的仓位区间与账户权益测算，是策略规定的新开仓参考，不是回测中的真实持仓——真实持仓是历史移仓累积的结果，张数可能更多。卖沽承担单边下行风险，最大回撤来自标的持续下跌。三标的均已做多重检验校正（DSR）——扣除选参试验次数后夏普均<b>不显著</b>；分段检验显示前后两段均盈利，但参数由全样本调出、并非严格样本外。本页仅作样本内探索，<b>不构成投资建议</b>。方法边界见各页末章。</div>
+  <div class="note"><strong>方法边界</strong>：建议张数按当前点位对应的仓位区间与账户权益测算，是策略规定的新开仓参考，不是回测中的真实持仓——真实持仓是历史移仓累积的结果，张数可能更多。卖沽承担单边下行风险，最大回撤来自标的持续下跌。{dsr_note}{wf_note}本页仅作样本内探索，<b>不构成投资建议</b>。方法边界见各页末章。</div>
   <div class="src">行情来源：公开源日度快照（新浪 ETF 日 K + 期权链）· 方案来源：全样本回测定稿主方案 · 口径与更新机制见 docs/public_data_update.md · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>

@@ -27,7 +27,7 @@ categories:
       - {key: shortput_510300, label: "510300", file: report_510300.html}
       - {key: shortput_510500, label: "510500", file: report_510500.html}
       - {key: shortput_159915, label: "159915", file: report_159915.html}
-      - {key: shortput_scan, label: 专项扫描, file: report_shortput_scan.html}
+      - {key: shortput_scan, label: 稳健性复核, file: report_shortput_scan.html}
 
   # 卖宽跨（strangle）暂时隐藏：回测口径尚未逐项复核，避免未经验证的结论被引用。
   # 恢复方法：取消下方注释；同时恢复 scripts/generate_home.py 的宽跨卡片/KPI/结论，
@@ -41,4 +41,4 @@ categories:
   #     - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
   #     - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
   #     - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
-  #     - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}
+  #     - {key: strangle_scan, label: 稳健性复核, file: report_strangle_scan.html}

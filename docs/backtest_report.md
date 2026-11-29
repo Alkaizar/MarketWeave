@@ -13,9 +13,9 @@ scripts/build_report_data.py    ← 按注册表跑回测 + 跑实验，产出 J
         ↓
 outputs/backtest/report_data.json  ← 统一 schema（meta + symbols + experiments）
         ↓
-scripts/generate_report.py      ← 渲染 5 页（总览/三标的/专项扫描）
+scripts/generate_report.py      ← 渲染 5 页（总览/三标的/稳健性复核）
         ↓
-scripts/generate_shortput_scan.py ← 参数平原专项扫描页
+scripts/generate_shortput_scan.py ← 参数平原稳健性复核页
         ↓
 outputs/backtest/report_shortput*.html + report_{symbol}.html
 ```
@@ -30,7 +30,7 @@ scripts/scan_dynamic_ratio.py    ← 动态比例（低位多卖沽/高位收窄
         ↓
 outputs/backtest/{strangle_scan,dynamic_ratio}.json
         ↓
-scripts/generate_strangle_report.py ← 渲染 5 页（总览/三标的/专项扫描）
+scripts/generate_strangle_report.py ← 渲染 5 页（总览/三标的/稳健性复核）
         ↓
 outputs/backtest/report_strangle*.html
 ```
@@ -43,12 +43,12 @@ outputs/backtest/report_strangle*.html
 # === 卖沽 ===
 python scripts/build_report_data.py              # 三标的回测 + 实验（可 --symbols 指定单标的）
 python scripts/generate_report.py                # 总览 + 三标的详情
-python scripts/generate_shortput_scan.py         # 专项扫描（参数平原复核）
+python scripts/generate_shortput_scan.py         # 稳健性复核（参数平原复核）
 
 # === 卖宽跨（暂隐：口径待复核，以下命令仅维护用，不生成页面） ===
 python scripts/scan_strangle.py                  # 跨度×比例×价格调整四组扫描
 python scripts/scan_dynamic_ratio.py             # 动态比例验证（须在 scan_strangle 之后）
-python scripts/generate_strangle_report.py       # 总览 + 三标的详情 + 专项扫描
+python scripts/generate_strangle_report.py       # 总览 + 三标的详情 + 稳健性复核
 
 # === 研究首页 ===
 python scripts/generate_home.py                  # report.html（须在上述数据生成后运行）
@@ -120,7 +120,7 @@ python scripts/generate_home.py                  # report.html（须在上述数
 - **统一视觉**：各页（三个标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
 - **首页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，现为**卖沽专属总览**——三标的 KPI（最优卡玛/平均收益/平均回撤/最高收益）与卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留三标的独立回测。
-- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/专项扫描）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
+- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/稳健性复核）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
 - 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/收益/回撤/卡玛/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（几何平均综合分，与 `select_primary.py` 同公式）的四项画像——标的/收益率/卡玛/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的 KPI 为三标的横向画像（最优卡玛/平均收益/平均回撤/最高收益）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 参数敏感 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
@@ -237,11 +237,11 @@ python scripts/generate_home.py                  # report.html（须在上述数
 
 - `report_strangle.html` —— 策略总览：三标的绩效对比（静态最优 vs 动态比例最优）+ 入口
 - `report_strangle_{symbol}.html` —— 三标的详情页：绩效卡、参数对照表、ECharts 权益曲线、逐笔移仓明细（最近 40 笔）
-- `report_strangle_scan.html` —— 专项扫描：跨度 × 比例 × 按价格动态调整的四组正交扫描（额外的分析页，不对应卖沽结构）
+- `report_strangle_scan.html` —— 稳健性复核：跨度 × 比例 × 按价格动态调整的四组正交扫描（额外的分析页，不对应卖沽结构）
 
-5 页与卖沽结构一一对应（总览/510300/510500/159915/专项扫描）。数据来自 `multileg_data.json`、`dynamic_ratio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日）。
+5 页与卖沽结构一一对应（总览/510300/510500/159915/稳健性复核）。数据来自 `multileg_data.json`、`dynamic_ratio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日）。
 
-## 卖宽跨专项扫描
+## 卖宽跨稳健性复核
 
 对卖出宽跨式做四组正交参数扫描（`scripts/scan_strangle.py` → `outputs/backtest/report_strangle.html`）：
 

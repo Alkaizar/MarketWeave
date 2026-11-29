@@ -1,4 +1,4 @@
-"""生成卖宽跨策略族报告：总览、三标的详情、专项扫描。"""
+"""生成卖宽跨策略族报告：总览、三标的详情、稳健性复核。"""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def build_scan_html() -> str:
 </div>""")
         sections.append(f"""
 <section class="section">
-  <h2>{sym} · 专项扫描</h2>
+  <h2>{sym} · 稳健性复核</h2>
   <p class="hint">中位价作为"高价/低价"分界；★ 为该组卡玛最优</p>
   {dynamic_html}
   {''.join(groups_html)}
@@ -119,7 +119,7 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖宽跨专项扫描 · ETF 期权回测</title><style>{css}</style></head><body>
+<title>卖宽跨稳健性复核 · ETF 期权回测</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Short Strangle Deep Dive · Parameter Scan</div>
@@ -332,7 +332,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">Short Strangle · Research Summary</div>
   <h1>ETF 期权卖宽跨 · 多标的回测</h1>
-  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整——追求更高收益，但须承受远深于卖沽的回撤。</div>
+  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，稳健性复核跨度、P:C 比例与按价格动态调整——追求更高收益，但须承受远深于卖沽的回撤。</div>
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {date.today().isoformat()}</div>
 
   <div class="kpis">{kpi_html}</div>
@@ -351,7 +351,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   {matrix_html}
 
   <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a>
-    <a href="report_strangle_scan.html">参数专项扫描 →</a></div>
+    <a href="report_strangle_scan.html">参数稳健性复核 →</a></div>
   <div class="src">数据基础：卖宽跨回测与动态比例扫描 · 口径：引擎级回测，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
@@ -523,10 +523,10 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
 <p class="hint">买入持有为一次性投资，无逐笔交易，胜率不适用。卡玛 = 年化收益 ÷ |最大回撤|（Rf=0）。</p>
 <div class="risk">⚠ 风险提示：卖宽跨双向暴露，极端行情下亏损理论上无限；上表卡玛不替代对尾部风险与流动性的判断。</div>
 
-<h2>参数敏感<span class="en">Parameter Sensitivity · 专项扫描</span></h2>
+<h2>参数敏感<span class="en">Parameter Sensitivity · 稳健性复核</span></h2>
 <div class="table-wrap"><table><thead><tr><th>扫描组</th><th>最优档位 / 方案</th>
 <th class="num">收益</th><th class="num">卡玛</th></tr></thead><tbody>{sens_html}</tbody></table></div>
-<p class="hint">四组正交扫描（卖购跨度→卖沽跨度→P:C比例→按价格调整）与一组动态比例，各组取卡玛最优。完整参数表见专项扫描页。</p>
+<p class="hint">四组正交扫描（卖购跨度→卖沽跨度→P:C比例→按价格调整）与一组动态比例，各组取卡玛最优。完整参数表见稳健性复核页。</p>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>
 <div id="equity"></div>
@@ -571,7 +571,7 @@ window.addEventListener('resize', function(){{ chart.resize(); }});
 
 def main() -> None:
     OUTPUT.write_text(build_scan_html(), encoding="utf-8")
-    print(f"卖宽跨专项扫描已生成: {OUTPUT}")
+    print(f"卖宽跨稳健性复核已生成: {OUTPUT}")
     overview = BT_DIR / "report_strangle.html"
     overview.write_text(build_strangle_overview(), encoding="utf-8")
     print(f"卖宽跨总览已生成: {overview}")
