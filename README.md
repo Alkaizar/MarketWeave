@@ -1,6 +1,6 @@
 # ETF 期权分析工程
 
-面向 ETF 期权历史行情的本地分析工程，覆盖数据核验、期权链构建、隐含波动率与 Greeks 计算、策略收益分析，以及面向论文的研究登记与图表素材导出。
+面向 ETF 期权历史行情的本地分析工程，覆盖数据核验、期权链构建、隐含波动率与 Greeks 计算、策略回测与研究登记。
 
 原始数据来自 Tushare Pro 官方 REST API，令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
 
@@ -23,7 +23,7 @@ Option/
 ├─ research/
 │  ├─ registry.csv           # 研究发现索引
 │  └─ findings/              # 逐条发现记录（假设、数据指纹、参数、结果）
-├─ outputs/paper_ready/      # 论文素材：矢量图、LaTeX 表、统计 JSON
+├─ outputs/paper_ready/      # 导出素材：矢量图、统计 JSON
 ├─ notebooks/                # 探索性分析，稳定后迁入 src
 ├─ scripts/                  # fetch_data.py、audit_data.py
 ├─ tests/                    # 单测，使用合成数据，不依赖原始 CSV
@@ -71,7 +71,6 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 - 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。
 - 每条研究发现写入 `research/findings/`，并在 `research/registry.csv` 登记：数据 SHA256、截止日期、代码 commit、配置摘要、生成命令。
-- 论文素材统一导出到 `outputs/paper_ready/`，图像为 PDF/SVG 矢量格式，表格为 LaTeX。
 - 提交信息用 Conventional Commits 中文正文；main 稳定，功能开发走 feature 分支；令牌仅用于 git 认证，不出现在输出、日志或提交信息中。
 
 ## 许可证
