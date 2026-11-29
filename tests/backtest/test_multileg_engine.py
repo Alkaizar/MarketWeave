@@ -11,7 +11,7 @@ from optionlab.backtest.multileg_engine import (
     run_multileg_backtest,
 )
 
-
+pytestmark = pytest.mark.realdata
 def _cfg(symbol: str = "510500"):
     cfg = load_backtest_config()
     cfg.backtest.symbol = symbol

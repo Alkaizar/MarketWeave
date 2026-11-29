@@ -10,7 +10,7 @@ from optionlab.backtest.costs import TradeCost
 from optionlab.backtest.strategies.short_put import Contract, Position, ShortPutStrategy
 from tests.backtest.test_engine import _config
 
-
+pytestmark = pytest.mark.realdata
 def _position(collateral: float = 200000.0) -> Position:
     contract = Contract(
         ts_code="TEST.SZ",

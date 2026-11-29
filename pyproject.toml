@@ -58,6 +58,9 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["error::FutureWarning"]
+markers = [
+    "realdata: 依赖原始行情CSV的测试，CI环境无数据故跳过",
+]
 
 [tool.optionlab]
 default_config = "config/default.yaml"

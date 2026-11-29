@@ -18,7 +18,13 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Lint
         run: ruff check src tests scripts
-      - name: Test (synthetic data only)
-        run: pytest
+      - name: Generate reports from committed JSON
+        run: |
+          python scripts/generate_report.py
+          python scripts/generate_strangle_report.py
+          python scripts/generate_shortput_scan.py
+          python scripts/generate_home.py
+      - name: Test (no raw market data)
+        run: pytest -m "not realdata"
       - name: Validate schema modules import
         run: python -c "import optionlab.config, optionlab.pipeline"
