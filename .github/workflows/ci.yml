@@ -19,9 +19,9 @@ jobs:
       - name: Lint
         run: ruff check src tests scripts
       - name: Generate reports from committed JSON
+        # 卖宽跨暂隐：不加回 generate_strangle_report.py（恢复见 report_categories.yaml）
         run: |
           python scripts/generate_report.py
-          python scripts/generate_strangle_report.py
           python scripts/generate_shortput_scan.py
           python scripts/generate_home.py
       - name: Test (no raw market data)

@@ -7,8 +7,8 @@
 # 页面 key 全表唯一（脚本校验）。pages[0] 视为该大类的总览页。
 #
 # 当前页识别：build_nav(active_key) 匹配页面 key 或 label。
-# 文件产出：卖沽页由 generate_report.py；卖宽跨页由 generate_strangle_report.py；
-#          跨策略总览由 generate_home.py。
+# 文件产出：卖沽页由 generate_report.py；首页（卖沽总览）由 generate_home.py。
+# 卖宽跨暂隐，其生成器 generate_strangle_report.py 已从工作流移除（见下方注释）。
 # 已停用：横向研究页（早期数据待复核）。
 # 已删除：多标的组合页（保证金为开仓锁定模型，未模拟维持保证金活变化/追保强平，
 #        口径易错）——引擎、脚本、数据、页面及相关测试均已移除。
@@ -29,12 +29,16 @@ categories:
       - {key: shortput_159915, label: "159915", file: report_159915.html}
       - {key: shortput_scan, label: 专项扫描, file: report_shortput_scan.html}
 
-  - key: strangle
-    label: 卖宽跨
-    order: 20
-    pages:
-      - {key: strangle_overview, label: 总览, file: report_strangle.html}
-      - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
-      - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
-      - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
-      - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}
+  # 卖宽跨（strangle）暂时隐藏：回测口径尚未逐项复核，避免未经验证的结论被引用。
+  # 恢复方法：取消下方注释；同时恢复 scripts/generate_home.py 的宽跨卡片/KPI/结论，
+  # 以及 .github/workflows/{ci,pages}.yml 中的 generate_strangle_report.py 步骤。
+  # 数据与脚本均保留（multileg_data.json / strangle_scan.json / 相关生成器），无需重跑回测。
+  # - key: strangle
+  #   label: 卖宽跨
+  #   order: 20
+  #   pages:
+  #     - {key: strangle_overview, label: 总览, file: report_strangle.html}
+  #     - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
+  #     - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
+  #     - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
+  #     - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}

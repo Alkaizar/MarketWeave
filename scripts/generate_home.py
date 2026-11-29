@@ -1,7 +1,10 @@
-"""生成跨策略总览页 report.html（全站默认页）。
+"""生成首页 report.html（全站默认页，当前为卖沽总览）。
 
-研究首页风格：大标语 + 四个 KPI + 三张策略卡片（hero 数字 + 迷你表）+ 结论条。
+研究首页风格：大标语 + 四个 KPI + 一张策略卡片（hero 数字 + 迷你表）+ 结论条。
 所有数字从 JSON 自动读取，不手写。
+
+卖宽跨暂时隐藏（口径待复核）：本页只展示卖沽；宽跨的 KPI、卡片与结论已移除。
+恢复方法见 config/report_categories.yaml 中 strangle 的注释。
 """
 
 from __future__ import annotations
@@ -32,7 +35,6 @@ def _load(name: str) -> dict:
 def build_html() -> str:
     nav = build_nav("home")
     put = _load("report_data.json")
-    dynamic = _load("dynamic_ratio.json")
 
     symbols = list(put["symbols"])
     order = [s for s in ("510300", "510500", "159915") if s in symbols]
@@ -47,33 +49,20 @@ def build_html() -> str:
         put["symbols"][sym]["variants"][put["symbols"][sym]["primary"]]["perf"]["total_return"]
         for sym in order
     ) / len(order)
-    st_bests = {}
-    for s in order:
-        rows = dynamic["symbols"].get(s, [])
-        if rows:
-            st_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
-    # 卖宽跨平均收益（各标的动态比例卡玛最优方案的收益）
-    avg_st_ret = (
-        sum(r["ret"] for r in st_bests.values()) / len(st_bests) if st_bests else 0.0
-    )
-    # 卖宽跨最高收益（用于与卖沽对比"收益换风险"）
-    top_st_key = max(st_bests, key=lambda s: st_bests[s]["ret"]) if st_bests else None
-    top_st = st_bests[top_st_key] if top_st_key else None
-    # 两策略平均回撤——核心结论的量化依据
-    avg_put_dd = sum(
-        put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"]["max_drawdown"]
+    # 卖沽各项绩效（主方案口径）
+    put_perfs = {
+        s: put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"]
         for s in order
-    ) / len(order)
-    avg_st_dd = (
-        sum(r["dd"] for r in st_bests.values()) / len(st_bests) if st_bests else 0.0
-    )
-    # 两策略各占两项 KPI，避免偏重单一策略
+    }
+    avg_put_dd = sum(p["max_drawdown"] for p in put_perfs.values()) / len(order)
+    best_ret_key = max(order, key=lambda s: put_perfs[s]["total_return"])
+    # 四项 KPI 均为卖沽自身画像
     kpi = [
-        ("卖沽最优卡玛", _ratio(best_put[1]), f"{best_put[0]} · 主方案"),
-        ("卖沽平均收益", _pct(avg_put_ret), "三标的独立回测"),
-        ("卖宽跨最高收益", _pct(top_st["ret"]) if top_st else "—",
-         f"{top_st['group']} · {_ratio(top_st['calmar'])} 卡玛" if top_st else ""),
-        ("卖宽跨平均收益", _pct(avg_st_ret), "动态比例最优"),
+        ("最优卡玛", _ratio(best_put[1]), f"{best_put[0]} · 主方案"),
+        ("平均收益", _pct(avg_put_ret), "三标的独立回测"),
+        ("平均最大回撤", _pct(avg_put_dd), "主方案口径"),
+        ("最高收益", _pct(put_perfs[best_ret_key]["total_return"]),
+         f"{best_ret_key} · 卡玛 {_ratio(put_perfs[best_ret_key]['calmar_ratio'])}"),
     ]
     kpi_html = "".join(
         f"<div class='kpi'><div class='klabel'>{label}</div>"
@@ -89,31 +78,15 @@ def build_html() -> str:
         f"<td class='num'>{_ratio(put['symbols'][s]['variants'][put['symbols'][s]['primary']]['perf']['calmar_ratio'])}</td></tr>"
         for s in order
     )
-    # ===== 卖宽跨卡片 =====
-    st_rows = "".join(
-        f"<tr><td>{s}</td><td>{r['group']}</td>"
-        f"<td class='num'>{_pct(r['ret'])}</td><td class='num'>{_ratio(r['calmar'])}</td></tr>"
-        for s, r in st_bests.items()
-    )
-
-    # 策略条目：新增策略只需在此追加一项
+    # 策略条目：卖宽跨暂隐，仅保留卖沽
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。相对卖宽跨回撤更浅，但卡玛也更低——代价与收益需并看。",
+            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。参数平原法过滤孤峰，主方案按几何平均综合分选出。",
             "hero": _ratio(best_put[1]), "hero_label": f"最优卡玛 · {best_put[0]}",
             "sub": f"平均收益 {avg_put_ret:+.1%}",
             "href": "report_shortput.html", "cta": "进入卖沽研究",
             "table_head": "标的 / 收益 / 卡玛", "rows": put_rows,
-        },
-        {
-            "no": "02", "name": "卖宽跨", "en": "Short Strangle · Dynamic Ratio",
-            "desc": "双向卖出虚值期权，低位多卖沽、高位收窄；跨度与比例经正交扫描验证。收益显著更高，但回撤与尾部风险同步放大。",
-            "hero": _pct(top_st["ret"]) if top_st else "—",
-            "hero_label": f"最高收益 · {top_st_key}" if top_st else "",
-            "sub": f"卡玛仅 {_ratio(top_st['calmar'])}" if top_st else "",
-            "href": "report_strangle.html", "cta": "进入卖宽跨研究",
-            "table_head": "标的 / 方案 / 收益 / 卡玛", "rows": st_rows,
         },
     ]
     section_html = "".join(f"""
@@ -212,27 +185,27 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ETF 期权策略研究：回测与稳健性分析</title><style>{css}</style></head><body>
+<title>ETF 期权卖沽研究：回测与稳健性分析</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
-  <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
-  <h1>ETF 期权策略研究：回测与稳健性分析</h1>
-  <div class="lede">三标的、两类卖权策略，覆盖独立回测与参数平原复核。所有结论来自引擎级回测，口径统一、可复现。</div>
+  <div class="kicker">Short Put Options Research · {date.today().isoformat()}</div>
+  <h1>ETF 期权卖沽研究：回测与稳健性分析</h1>
+  <div class="lede">三标的独立回测，参数平原法过滤孤峰、几何平均综合分选主方案。所有结论来自引擎级回测，口径统一、可复现。</div>
 
   <div class="rule"></div>
   <div class="kpis">{kpi_html}</div>
 
   <div class="verdict">
     <div class="verdict-kicker">核心结论 · The Verdict</div>
-    <p>两类策略是<strong>收益与风险的两种取舍</strong>，不是同一维度的高低之分：卖沽平均收益 {_pct(avg_put_ret)}、平均回撤 {_pct(avg_put_dd)}，最优卡玛 {_ratio(best_put[1])}；卖宽跨平均收益 {_pct(avg_st_ret)} 高出 {avg_st_ret - avg_put_ret:.0%}，但平均回撤深达 {_pct(avg_st_dd)}。<strong>卖沽以更浅的回撤换较低收益，卖宽跨以深回撤博取高收益——两类策略的卡玛都在 1 以下，均需警惕尾部风险。</strong></p>
+    <p>三标的卖沽主方案平均收益 {_pct(avg_put_ret)}、平均最大回撤 {_pct(avg_put_dd)}，最优卡玛 {_ratio(best_put[1])}（{best_put[0]}）。<strong>各标的独立选参、不可跨标的套用档位——参数平原法过滤孤峰后，主方案按收益与卡玛的几何平均综合分选出，卡玛偏低时自动偏向风险控制。</strong>三标的卡玛均低于 1，需警惕尾部风险。</p>
   </div>
 
-  <div class="entries-head"><h2>两类策略 · 研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
+  <div class="entries-head"><h2>卖沽研究 · 入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
   <div class="entries">
 {section_html}
   </div>
 
-  <div class="note"><strong>阅读提示</strong>：两类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向且理论上无限。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断。方法边界见各页末章。</div>
+  <div class="note"><strong>阅读提示</strong>：卖沽承担单边下行风险，最大回撤来自标的持续下跌。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断；本回测为单一样本内区间，未做样本外验证。方法边界见各页末章。</div>
   <div class="src">数据基础：三标的期权日行情与合约数据（2019-12 起）· 口径：引擎级回测与参数平原复核，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>
@@ -241,7 +214,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
 def main() -> None:
     OUTPUT.write_text(build_html(), encoding="utf-8")
-    print(f"跨策略总览已生成: {OUTPUT}")
+    print(f"卖沽首页已生成: {OUTPUT}")
 
 
 if __name__ == "__main__":
