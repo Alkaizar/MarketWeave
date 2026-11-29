@@ -1002,6 +1002,7 @@ h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }
 .symbol-table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
 .symbol-table th { border-bottom:1px solid var(--ink); padding:9px 10px; text-align:left; font-weight:600; font-size:11px; }
+.symbol-table th.num { text-align:right; }
 .symbol-table td { border-bottom:1px solid var(--rule); padding:11px 10px; }
 .symbol-table tr:hover td { background:rgba(184,39,45,.04); }
 .symbol-table .rank { font-size:10px; font-weight:700; color:var(--accent); }
@@ -1073,7 +1074,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     <h2>标的概览</h2>
     <p class="hint">各标的独立回测的主方案对比，点击行尾进入完整详情页</p>
     <table class="symbol-table">
-      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th class="go">详情</th></tr></thead>
       <tbody>{symbol_rows}</tbody>
     </table>
   </section>
