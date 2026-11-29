@@ -121,6 +121,16 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
     return sorted(events.values(), key=lambda e: e["date"])
 
 
+def _short_option_name(name: str) -> str:
+    """合约名缩写：'创业板ETF沽10月2300' → '10月2300沽'，节约表格宽度。"""
+    import re
+
+    m = re.search(r"(?:ETF)?(沽|购)(\d+月\d+)", name)
+    if m:
+        return f"{m.group(2)}{m.group(1)}"
+    return name
+
+
 def _build_trade_rows(trades: list[dict], variant: str) -> str:
     """按日期生成移仓明细行（每日期一行）。"""
     rows: list[str] = []
@@ -129,14 +139,8 @@ def _build_trade_rows(trades: list[dict], variant: str) -> str:
         period = float(e.get("period_pnl") or 0.0)
         cum = float(e["cum_pnl"])
         cum_cf = float(e.get("cum_cf") or 0.0)
-        closed_cell = (
-            f"{e['closed']}<br><span class='sub'>到期 {e['closed_mat']}</span>"
-            if e["closed"] != "—" else "—"
-        )
-        opened_cell = (
-            f"{e['opened']}<br><span class='sub'>到期 {e['opened_mat']}</span>"
-            if e["opened"] != "—" else "—"
-        )
+        closed_cell = _short_option_name(e["closed"]) if e["closed"] != "—" else "—"
+        opened_cell = _short_option_name(e["opened"]) if e["opened"] != "—" else "—"
         rows.append(
             f"<tr class='detail-row' data-variant='{variant}'>"
             f"<td>{e['date']}</td>"
@@ -722,7 +726,7 @@ tr:hover td {{ background:rgba(184,39,45,.03); }}
 .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 .daily th {{ vertical-align:bottom; }}
 .daily td {{ vertical-align:middle; }}
-.daily .code {{ white-space:normal; line-height:1.35; min-width:150px; }}
+.daily .code {{ white-space:nowrap; line-height:1.35; font-size:11px; }}
 .up {{ color:var(--accent); }} .down,.neg {{ color:#16705a; }} .pos {{ color:var(--accent); }}
 .tag {{ font-size:11px; color:var(--muted); }}
 .code {{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; }}
@@ -849,10 +853,10 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <div class="table-wrap">
 <table class="daily">
 <colgroup>
-<col style="width:88px"><col style="width:130px"><col style="width:78px">
-<col style="width:160px"><col style="width:160px"><col style="width:56px">
-<col style="width:96px"><col style="width:96px"><col style="width:98px">
-<col style="width:98px"><col style="width:100px"><col style="width:110px">
+<col style="width:88px"><col style="width:130px"><col style="width:72px">
+<col style="width:92px"><col style="width:92px"><col style="width:52px">
+<col style="width:88px"><col style="width:88px"><col style="width:88px">
+<col style="width:88px"><col style="width:92px"><col style="width:100px">
 </colgroup>
 <thead><tr>
 <th>日期<br><span class="en">Date</span></th>

@@ -96,6 +96,7 @@ class ShortPutStrategy:
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
         self._etf: pd.DataFrame | None = None
+        self._prepared: dict | None = None  # 预处理按日字典（回测提速用）
         self._settle_history: dict[str, pd.Series] = {}  # 合约 → 日期结算价序列（平仓兜底用）
         # 由引擎注入：{移仓日: 对应到期日}；用于排除移仓日已过的合约
         self.roll_dates: dict = {}
@@ -131,25 +132,24 @@ class ShortPutStrategy:
             min_volume=self.config.filters.min_volume,
             min_open_interest=self.config.filters.min_open_interest,
             etf=self._etf,
+            prepared=self._prepared,
         )
 
     def set_data(
-        self, daily: pd.DataFrame, contracts: pd.DataFrame, etf: pd.DataFrame | None = None
+        self, daily: pd.DataFrame, contracts: pd.DataFrame, etf: pd.DataFrame | None = None,
+        prepared: dict | None = None,
     ) -> None:
-        """注入行情数据（ETF 日线用于保证金公式的标的前收盘价）。"""
+        """注入行情数据（ETF 日线用于保证金公式的标的前收盘价）。
+
+        prepared: 预处理按日字典，提供时 _available 直接按日取数。
+        """
         self._daily = daily
         self._contracts = contracts
         self._etf = etf
-        # 按日期存每合约结算价序列，兜底时只取"当日及之前"的最近价，避免前视偏差
-        if not daily.empty and {"ts_code", "trade_date", "settle"}.issubset(daily.columns):
-            ordered = daily.sort_values("trade_date")
-            for ts_code, group in ordered.groupby("ts_code"):
-                valid = group.dropna(subset=["settle"])
-                if not valid.empty:
-                    self._settle_history[ts_code] = pd.Series(
-                        valid["settle"].to_numpy(),
-                        index=pd.to_datetime(valid["trade_date"]),
-                    )
+        self._prepared = prepared
+        # 结算价历史按需惰性构造：数据完整时 _settle_fallback 几乎不触发，
+        # 提前为全部合约建 Series（2000+ 个）是纯浪费（实测占单次回测 1/3 耗时）。
+        # 测试仍可直接注入 _settle_history 字典。
 
     def _floor_ratio(self, spot: float) -> float:
         """当前下限比例：动态开启时按标的价格算，否则用静态配置。"""
@@ -179,6 +179,17 @@ class ShortPutStrategy:
         只使用过去的数据，避免用到未来价格（前视偏差）。
         """
         series = self._settle_history.get(ts_code)
+        if series is None and self._daily is not None and not self._daily.empty:
+            # 惰性构造单个合约的结算价序列（仅兜底触发时执行）
+            group = self._daily.loc[
+                self._daily["ts_code"].eq(ts_code) & self._daily["settle"].notna()
+            ].sort_values("trade_date")
+            if not group.empty:
+                series = pd.Series(
+                    group["settle"].to_numpy(),
+                    index=pd.to_datetime(group["trade_date"]),
+                )
+                self._settle_history[ts_code] = series
         past = series.loc[series.index <= trade_date] if series is not None else None
         price = float(past.iloc[-1]) if past is not None and not past.empty else None
         if price is None:

@@ -18,7 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 from build_report_data import apply_params  # noqa: E402
-from optionlab.backtest import run_backtest  # noqa: E402
+from optionlab.backtest import prepare_data, run_backtest  # noqa: E402
 
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 
@@ -44,7 +44,7 @@ def _bounds_for(symbol: str) -> list[float]:
     }[symbol]
 
 
-def scan_symbol(symbol: str) -> dict:
+def scan_symbol(symbol: str, preloaded=None) -> dict:
     """对单标的扫三族参数网格。"""
     bounds = _bounds_for(symbol)
     result: dict = {"dynamic_floor": [], "count_by_price": [], "fixed_ratio": []}
@@ -65,7 +65,7 @@ def scan_symbol(symbol: str) -> dict:
                 }
             })
             cfg.backtest.symbol = symbol
-            p = run_backtest(cfg).performance
+            p = run_backtest(cfg, preloaded=preloaded).performance
             result["dynamic_floor"].append({
                 "base": base, "decay": decay,
                 "ret": p.total_return, "dd": p.max_drawdown, "calmar": _calmar(p),
@@ -86,7 +86,7 @@ def scan_symbol(symbol: str) -> dict:
                 }
             })
             cfg.backtest.symbol = symbol
-            p = run_backtest(cfg).performance
+            p = run_backtest(cfg, preloaded=preloaded).performance
             result["count_by_price"].append({
                 "top": top, "decay": decay,
                 "ret": p.total_return, "dd": p.max_drawdown, "calmar": _calmar(p),
@@ -96,7 +96,7 @@ def scan_symbol(symbol: str) -> dict:
     for ratio in FIXED_RATIOS:
         cfg = apply_params({"params": {"strategy.collateral_ratio": ratio}})
         cfg.backtest.symbol = symbol
-        p = run_backtest(cfg).performance
+        p = run_backtest(cfg, preloaded=preloaded).performance
         result["fixed_ratio"].append({
             "ratio": ratio,
             "ret": p.total_return, "dd": p.max_drawdown, "calmar": _calmar(p),
@@ -106,12 +106,30 @@ def scan_symbol(symbol: str) -> dict:
 
 
 def main() -> int:
+    import argparse
+
+    from optionlab.backtest.config import load_backtest_config
+
+    parser = argparse.ArgumentParser(description="参数网格扫描")
+    parser.add_argument("--symbols", nargs="+", default=None, help="只扫指定标的")
+    args = parser.parse_args()
+
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
-    symbols = list(data["symbols"])
-    grid: dict[str, dict] = {"meta": {"generated_by": "scripts/scan_param_grid.py"}, "symbols": {}}
+    symbols = args.symbols or list(data["symbols"])
+    # 已有结果先载入，按标的增量更新
+    existing = {}
+    if OUTPUT.exists():
+        existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    grid: dict[str, dict] = {
+        "meta": existing.get("meta", {"generated_by": "scripts/scan_param_grid.py"}),
+        "symbols": dict(existing.get("symbols", {})),
+    }
     for sym in symbols:
         print(f"\n=== 扫描 {sym} 参数网格 ===", flush=True)
-        grid["symbols"][sym] = scan_symbol(sym)
+        base_cfg = load_backtest_config()
+        base_cfg.backtest.symbol = sym
+        preloaded = prepare_data(base_cfg)
+        grid["symbols"][sym] = scan_symbol(sym, preloaded=preloaded)
         # 每个标的完成后立即保存，避免中途失败丢失全部结果
         OUTPUT.write_text(json.dumps(grid, ensure_ascii=False), encoding="utf-8")
         for fam, pts in grid["symbols"][sym].items():

@@ -20,7 +20,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 from build_report_data import apply_params  # noqa: E402
-from optionlab.backtest import run_backtest  # noqa: E402
+from optionlab.backtest import prepare_data, run_backtest  # noqa: E402
 
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "local_perturbation.json"
@@ -60,7 +60,7 @@ def perturb(bands: list[dict], value_key: str, scale: float, decay_offset: float
     return new_real + sentinel
 
 
-def scan_variant(symbol: str, variant: dict, family: str) -> list[dict]:
+def scan_variant(symbol: str, variant: dict, family: str, preloaded=None) -> list[dict]:
     """对单个预设方案做 5×5 局部扰动。"""
     params = variant.get("params", {})
     if family == "dynamic_floor":
@@ -86,7 +86,7 @@ def scan_variant(symbol: str, variant: dict, family: str) -> list[dict]:
                 }
             })
             cfg.backtest.symbol = symbol
-            p = run_backtest(cfg).performance
+            p = run_backtest(cfg, preloaded=preloaded).performance
             points.append({
                 "scale": scale,
                 "decay_offset": offset,
@@ -98,15 +98,37 @@ def scan_variant(symbol: str, variant: dict, family: str) -> list[dict]:
 
 
 def main() -> int:
+    import argparse
+
     import yaml
+
+    from optionlab.backtest.config import load_backtest_config
+
+    parser = argparse.ArgumentParser(description="预设方案参数局部扰动扫描")
+    parser.add_argument("--symbols", nargs="+", default=None, help="只扫指定标的")
+    args = parser.parse_args()
+
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     registry = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8")) or {}
-    grid: dict = {"meta": {"method": "以预设方案原型做局部扰动（scale × decay_offset）",
-                           "scales": SCALES, "decay_offsets": DECAY_OFFSETS},
-                  "symbols": {}}
+    # 已有结果先载入，支持按标的增量更新（只扫部分标的时不丢其他标的）
+    existing = {}
+    if OUTPUT.exists():
+        existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    grid: dict = {
+        "meta": existing.get("meta", {
+            "method": "以预设方案原型做局部扰动（scale × decay_offset）",
+            "scales": SCALES, "decay_offsets": DECAY_OFFSETS,
+        }),
+        "symbols": dict(existing.get("symbols", {})),
+    }
 
-    for sym in data["symbols"]:
+    symbols = args.symbols or list(data["symbols"])
+    for sym in symbols:
         print(f"\n=== {sym} 局部扰动 ===", flush=True)
+        # 该标的数据只加载一次，所有参数点复用
+        base_cfg = load_backtest_config()
+        base_cfg.backtest.symbol = sym
+        preloaded = prepare_data(base_cfg)
         grid["symbols"][sym] = {}
         for fam in registry["symbols"][sym]["families"]:
             fkey = fam["key"]
@@ -118,7 +140,7 @@ def main() -> int:
                 (v for v in fam["variants"] if v["key"] == primary_key),
                 fam["variants"][0],
             )
-            pts = scan_variant(sym, proto, fkey)
+            pts = scan_variant(sym, proto, fkey, preloaded=preloaded)
             grid["symbols"][sym][fkey] = {"prototype": proto["key"], "points": pts}
             # 每族完成立即保存
             OUTPUT.write_text(json.dumps(grid, ensure_ascii=False), encoding="utf-8")

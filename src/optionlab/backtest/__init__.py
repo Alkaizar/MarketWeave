@@ -10,7 +10,7 @@
 
 from .config import BacktestConfig, load_backtest_config
 from .contracts import Contract, is_standard, select_atm, select_roll
-from .engine import run_backtest
+from .engine import prepare_data, run_backtest
 from .metrics import Performance
 
 __all__ = [
@@ -19,6 +19,7 @@ __all__ = [
     "Performance",
     "is_standard",
     "load_backtest_config",
+    "prepare_data",
     "run_backtest",
     "select_atm",
     "select_roll",

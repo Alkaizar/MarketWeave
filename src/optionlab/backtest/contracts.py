@@ -197,8 +197,12 @@ def available_contracts(
     min_volume: float = 1.0,
     min_open_interest: float = 1.0,
     etf: pd.DataFrame | None = None,
+    prepared: dict | None = None,
 ) -> pd.DataFrame:
     """取某交易日可交易的合约，已完成流动性过滤。
+
+    prepared: 预处理的按日字典 {date: 已merge已过滤的合约DataFrame}；
+        提供时直接按日 O(1) 取数，跳过全表扫描/merge/过滤。
 
     过滤掉 settle=0（到期归零）、零成交、零持仓的合约。
     保留标准/调整合约信息，由后续选约函数决定优先级。
@@ -216,12 +220,20 @@ def available_contracts(
     Returns:
         合并后的 DataFrame，含 name/opt_multiplier/settle 等列。
     """
-    day = daily.loc[daily["trade_date"].eq(pd.Timestamp(trade_date))].copy()
+    ts = pd.Timestamp(trade_date)
+    if prepared is not None:
+        # 预处理缓存已含 P 腿 + 流动性过滤 + spot_pre_close，直接按日取
+        day = prepared.get(ts)
+        if day is None:
+            return pd.DataFrame(columns=["ts_code", "settle", "exercise_price", "maturity_date"])
+        return day
+
+    day = daily.loc[daily["trade_date"].eq(ts)].copy()
     if day.empty:
         # 返回带列的空帧，避免调用方 frame["ts_code"] 抛 KeyError
         return day.iloc[0:0]
     if etf is not None and not etf.empty:
-        prev_close = etf.loc[etf["date"].eq(pd.Timestamp(trade_date)), "pre_close"]
+        prev_close = etf.loc[etf["date"].eq(ts), "pre_close"]
         if not prev_close.empty:
             day["spot_pre_close"] = float(prev_close.iloc[0])
     merged = day.merge(

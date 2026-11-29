@@ -9,9 +9,10 @@
 
 symbols:
   '159915':
-    primary: dyn_pyramid_20_04
+    primary: dyn_pyramid_23_04
     report_variants:
     - dyn_pyramid_20_04
+    - dyn_pyramid_23_04
     - dyn_pyramid_20_05
     - count_pyramid_50
     - count_linear_30
@@ -23,8 +24,8 @@ symbols:
       variants:
       - key: dyn_pyramid_20_04
         label: 动态保证金率 20%→0%（衰减0.4）
-        role: primary
-        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优；平原法过滤孤峰后族内等权综合分最高，选为主方案
+        role: sensitivity
+        note: 底档20%（原主方案）；新市值口径下局部扰动综合分0.302，低于23%方案的0.330；作为对照保留
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -43,6 +44,30 @@ symbols:
             ratio: 0.013
           - upper: 4.0
             ratio: 0.005
+          - upper: 999.0
+            ratio: 0.0
+      - key: dyn_pyramid_23_04
+        label: 动态保证金率 23%→0%（衰减0.4）
+        role: primary
+        note: 局部扰动扫描(新市值口径)最优稳定点：底档20%→23%等比放大，邻域CV=0.057；累计收益+27.4%、回撤-44.6%、卡玛0.133
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 1.0
+            ratio: 0.23
+          - upper: 1.5
+            ratio: 0.23
+          - upper: 2.0
+            ratio: 0.23
+          - upper: 2.5
+            ratio: 0.092
+          - upper: 3.0
+            ratio: 0.0368
+          - upper: 3.5
+            ratio: 0.01495
+          - upper: 4.0
+            ratio: 0.00575
           - upper: 999.0
             ratio: 0.0
       - key: dyn_pyramid_20_05

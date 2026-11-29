@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 import matplotlib
 
@@ -30,6 +32,8 @@ from optionlab.io.loaders import (
 
 from .contracts import available_contracts
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
 
 @dataclass(frozen=True)
 class BacktestResult:
@@ -39,6 +43,96 @@ class BacktestResult:
     equity_curve: pd.DataFrame
     performance: Performance
     config: BacktestConfig
+
+
+@dataclass
+class PreloadedData:
+    """跨参数扫描复用的行情与派生数据（都不随策略参数变化）。
+
+    由 prepare_data() 构造一次，传给多次 run_backtest(preloaded=...)。
+    """
+
+    symbol: str
+    etf: pd.DataFrame
+    contracts: pd.DataFrame
+    daily: pd.DataFrame
+    roll_map: dict
+    dates: list
+    first_option_date: pd.Timestamp | None
+    put_by_date: dict | None = None  # 预处理按日字典：{date: 已过滤P腿DataFrame}
+
+
+def prepare_data(config: BacktestConfig | None = None) -> PreloadedData:
+    """加载并预处理行情，供多次回测复用。
+
+    优先读 derived/ 的预处理 parquet 缓存（按日字典），缓存无效时退回原始 CSV。
+    """
+    cfg = config or load_backtest_config()
+    project_config = load_config()
+    symbol = cfg.backtest.symbol
+    etf = load_underlying(project_config, symbol)
+    contracts = load_option_contracts(project_config, symbol)
+    daily = load_option_daily(project_config, symbol)
+
+    # 预处理缓存：按日字典直接取，跳过循环里的全表扫描/merge/过滤
+    put_by_date: dict | None = None
+    cache_path = PROJECT_ROOT / "derived" / f"put_prepared_{symbol}.parquet"
+    manifest_path = PROJECT_ROOT / "derived" / "preprocess_manifest.json"
+    if cache_path.exists() and manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entry = manifest.get("symbols", {}).get(symbol, {})
+            fp = entry.get("fingerprint", {})
+            source_files = (
+                ("daily", project_config.data.option_daily),
+                ("contracts", project_config.data.option_contracts),
+                ("etf", project_config.data.etf_daily),
+            )
+            valid = all(
+                fp.get(k, {}).get("mtime_ns")
+                == (project_config.data_root / symbol / name).stat().st_mtime_ns
+                for k, name in source_files
+            )
+            if valid:
+                prepared = pd.read_parquet(cache_path)
+                prepared["trade_date"] = pd.to_datetime(prepared["trade_date"])
+                put_by_date = {
+                    pd.Timestamp(dt): g for dt, g in prepared.groupby("trade_date")
+                }
+        except Exception:
+            put_by_date = None  # 缓存损坏则退回原始路径
+
+    if cfg.backtest.start:
+        start = pd.to_datetime(cfg.backtest.start, format="%Y%m%d")
+        etf = etf[etf["date"].ge(start)].copy()
+    if cfg.backtest.end:
+        end = pd.to_datetime(cfg.backtest.end, format="%Y%m%d")
+        etf = etf[etf["date"].le(end)].copy()
+    etf = etf.reset_index(drop=True)
+    if etf.empty:
+        raise ValueError("回测区间无 ETF 行情数据")
+    daily = daily.loc[
+        daily["trade_date"].ge(etf["date"].min())
+        & daily["trade_date"].le(etf["date"].max())
+    ].copy()
+
+    roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
+    dates = sorted(etf["date"].dropna().unique())
+    # 首个有可用期权的交易日
+    first_option_date = None
+    for date in dates:
+        probe = available_contracts(
+            daily, contracts, pd.Timestamp(date), "P",
+            cfg.filters.min_settle, cfg.filters.min_volume, cfg.filters.min_open_interest,
+        )
+        if not probe.empty:
+            first_option_date = pd.Timestamp(date)
+            break
+    return PreloadedData(
+        symbol=symbol, etf=etf, contracts=contracts, daily=daily,
+        roll_map=roll_map, dates=dates, first_option_date=first_option_date,
+        put_by_date=put_by_date,
+    )
 
 
 def _position_market_value(
@@ -103,12 +197,14 @@ def _spot_on(etf: pd.DataFrame, date: pd.Timestamp) -> float | None:
 def run_backtest(
     config: BacktestConfig | None = None,
     net_credit_enabled: bool | None = None,
+    preloaded: PreloadedData | None = None,
 ) -> BacktestResult:
     """运行卖沽移仓回测。
 
     Args:
         config: 回测配置；为空时加载默认配置。
         net_credit_enabled: 覆盖净贷记滚仓开关；用于跑对照实验。
+        preloaded: 预加载的行情与派生数据；参数扫描时复用，避免重复加载。
 
     Returns:
         回测结果。
@@ -117,51 +213,60 @@ def run_backtest(
     if net_credit_enabled is not None:
         cfg.strategy.net_credit_roll.enabled = net_credit_enabled
 
-    project_config = load_config()
-    symbol = cfg.backtest.symbol
-    etf = load_underlying(project_config, symbol)
-    contracts = load_option_contracts(project_config, symbol)
-    daily = load_option_daily(project_config, symbol)
+    if preloaded is not None:
+        symbol, etf, contracts, daily = (
+            preloaded.symbol, preloaded.etf, preloaded.contracts, preloaded.daily
+        )
+        roll_map, dates = preloaded.roll_map, preloaded.dates
+        first_option_date = preloaded.first_option_date
+    else:
+        project_config = load_config()
+        symbol = cfg.backtest.symbol
+        etf = load_underlying(project_config, symbol)
+        contracts = load_option_contracts(project_config, symbol)
+        daily = load_option_daily(project_config, symbol)
 
-    if cfg.backtest.start:
-        start = pd.to_datetime(cfg.backtest.start, format="%Y%m%d")
-        etf = etf[etf["date"].ge(start)].copy()
-    if cfg.backtest.end:
-        end = pd.to_datetime(cfg.backtest.end, format="%Y%m%d")
-        etf = etf[etf["date"].le(end)].copy()
-    etf = etf.reset_index(drop=True)
-    if etf.empty:
-        raise ValueError("回测区间无 ETF 行情数据")
+        if cfg.backtest.start:
+            start = pd.to_datetime(cfg.backtest.start, format="%Y%m%d")
+            etf = etf[etf["date"].ge(start)].copy()
+        if cfg.backtest.end:
+            end = pd.to_datetime(cfg.backtest.end, format="%Y%m%d")
+            etf = etf[etf["date"].le(end)].copy()
+        etf = etf.reset_index(drop=True)
+        if etf.empty:
+            raise ValueError("回测区间无 ETF 行情数据")
+        daily = daily.loc[
+            daily["trade_date"].ge(etf["date"].min())
+            & daily["trade_date"].le(etf["date"].max())
+        ].copy()
+        roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
+        dates = sorted(etf["date"].dropna().unique())
+        first_option_date = None
 
-    daily = daily.loc[
-        daily["trade_date"].ge(etf["date"].min())
-        & daily["trade_date"].le(etf["date"].max())
-    ].copy()
-
+    prepared = preloaded.put_by_date if preloaded is not None else None
     strategy = ShortPutStrategy(cfg)
-    strategy.set_data(daily, contracts, etf)
-
-    roll_map = _roll_dates(etf, contracts, cfg.strategy.roll_days_before_expiry)
+    strategy.set_data(daily, contracts, etf, prepared=prepared)
     # 注入移仓日映射，供 open_position 排除"移仓日已过"的合约
     strategy.roll_dates = roll_map
-    dates = sorted(etf["date"].dropna().unique())
 
     # 权益曲线起点 = 首个有可用期权的交易日（期权实际开始日），
     # 避免把 ETF 上市后、期权上市前的空仓期计入曲线（与 ETF 买入持有对比口径一致）。
-    first_option_date: pd.Timestamp | None = None
-    for date in dates:
-        probe = available_contracts(
-            daily,
-            contracts,
-            pd.Timestamp(date),
-            "P",
-            cfg.filters.min_settle,
-            cfg.filters.min_volume,
-            cfg.filters.min_open_interest,
-        )
-        if not probe.empty:
-            first_option_date = pd.Timestamp(date)
-            break
+    # preloaded 已算好则跳过这段逐日探测。
+    if first_option_date is None:
+        for date in dates:
+            probe = available_contracts(
+                daily,
+                contracts,
+                pd.Timestamp(date),
+                "P",
+                cfg.filters.min_settle,
+                cfg.filters.min_volume,
+                cfg.filters.min_open_interest,
+                prepared=prepared,
+            )
+            if not probe.empty:
+                first_option_date = pd.Timestamp(date)
+                break
 
     # 波动率开关：用 ETF 收盘价算滚动已实现波动率的历史分位（检索到的 IV 状态机思路）
     vol_filter = cfg.strategy.vol_filter
@@ -193,7 +298,7 @@ def run_backtest(
             frame_exp = available_contracts(
                 daily, contracts, current, "P",
                 cfg.filters.min_settle, cfg.filters.min_volume,
-                cfg.filters.min_open_interest, etf=etf,
+                cfg.filters.min_open_interest, etf=etf, prepared=prepared,
             )
             row = frame_exp[frame_exp["ts_code"].eq(strategy.position.contract.ts_code)]
             pos = strategy.position
@@ -243,6 +348,7 @@ def run_backtest(
                 cfg.filters.min_volume,
                 cfg.filters.min_open_interest,
                 etf=etf,
+                prepared=prepared,
             )
             if not frame.empty:
                 strategy.open_position(current, spot)
