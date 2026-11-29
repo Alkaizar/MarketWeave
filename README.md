@@ -89,7 +89,7 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 **https://zetaursae.github.io/MarketWeave/**
 
-回测结果 JSON 入库（约 4 MB），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
+回测结果 JSON 入库（约 3.3 MB），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
 
 ## 可复现约定
 

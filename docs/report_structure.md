@@ -36,8 +36,8 @@
 **新增策略大类的流程**（只需改配置 + 写生成脚本，不改导航代码）：
 
 1. 写新策略的数据生成脚本，产出 `outputs/backtest/{key}_data.json`
-2. 写新策略的页面生成脚本，按上表 6 页命名产出 HTML
-3. 在 `report_categories.yaml` 的 `categories` 下追加一段，配置 6 个页面
+2. 写新策略的页面生成脚本，按上表 5 页命名产出 HTML
+3. 在 `report_categories.yaml` 的 `categories` 下追加一段，配置 5 个页面
 4. 在跨策略总览 `generate_home.py` 里加一块核心指标
 5. 运行全部生成脚本，执行 `ruff check` / `pytest` / `node --check` / 断链检查
 

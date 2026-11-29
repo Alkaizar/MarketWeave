@@ -23,7 +23,7 @@ symbols:
       - key: dyn_pyramid_20_04
         label: 动态保证金率 20%→0%（衰减0.4）
         role: primary
-        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优；按收益门槛+卡玛规则选为主方案
+        note: 低价区20%、价格越高快速衰减、4.0以上0；收益与回撤综合最优；平原法过滤孤峰后族内等权综合分最高，选为主方案
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -293,7 +293,7 @@ symbols:
             ratio: 0
       - key: dyn_300_boost
         label: '[510300] 动态保证金率 24%→0%（主方案）'
-        note: 参数扫描调优组，收益+26.18%/卡玛4.35；收益门槛规则下未达门槛(44.38%)，降为对照
+        note: 参数扫描调优组，收益+26.18%/卡玛4.35；dynamic_floor 族内综合分 1.000，为 510300 主方案
         params:
           strategy.dynamic_floor.bands:
           - upper: 3.0
@@ -352,7 +352,7 @@ symbols:
       - key: count_linear_30
         label: '[510300] 等差分档 30→0（主方案）'
         role: sensitivity
-        note: 收益门槛规则：收益+63.40%(全组最高)、卡玛1.94，达门槛且卡玛合格；510300主方案
+        note: 收益+63.40%(全组最高)、卡玛1.94；count_by_price 族为孤峰(平原度0.26)，被平原法过滤，不作主方案
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:
@@ -548,7 +548,7 @@ symbols:
       - key: count_500_25
         label: '[510500] 倒金字塔分档 25→0（主方案）'
         role: sensitivity
-        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档为主方案；按收益门槛+卡玛规则选为主方案
+        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档；count_by_price 族为孤峰被过滤，不作主方案
         params:
           strategy.count_by_price.enabled: true
           strategy.count_by_price.bands:

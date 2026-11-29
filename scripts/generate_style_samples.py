@@ -22,27 +22,26 @@ def _ratio(v: float | None) -> str:
     return "—" if v is None else f"{v:.2f}"
 
 
-def load_data() -> tuple[list[str], dict, dict]:
+def load_data() -> tuple[list[str], dict]:
     data = json.loads(DATA.read_text(encoding="utf-8"))
     symbols = list(data["symbols"])
     primaries = {
         s: data["symbols"][s]["variants"][data["symbols"][s]["primary"]]
         for s in symbols
     }
-    pf = data["portfolio"]
-    pf_perf = pf["variants"][pf["primary"]]["perf"]
-    return symbols, primaries, pf_perf
+    return symbols, primaries
 
 
-def kpi_block(css_class: str, symbols: list[str], primaries: dict, pf_perf: dict) -> str:
+def kpi_block(css_class: str, symbols: list[str], primaries: dict) -> str:
     avg = sum(primaries[s]["perf"]["total_return"] for s in symbols) / len(symbols)
     best = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
+    best_c = max(symbols, key=lambda s: primaries[s]["perf"].get("calmar_ratio") or -9)
     return f"""
 <div class="{css_class}">
   <div class="k"><span class="kl">覆盖标的</span><span class="kv">{len(symbols)}</span><span class="ks">独立档位</span></div>
-  <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_pct(avg)}</span><span class="ks">两阶段筛选</span></div>
+  <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_pct(avg)}</span><span class="ks">平原法+综合分</span></div>
   <div class="k"><span class="kl">收益最优</span><span class="kv">{best}</span><span class="ks">{_pct(primaries[best]['perf']['total_return'])}</span></div>
-  <div class="k"><span class="kl">组合卡玛</span><span class="kv">{_ratio(pf_perf.get('calmar_ratio'))}</span><span class="ks">共享池</span></div>
+  <div class="k"><span class="kl">最优卡玛</span><span class="kv">{_ratio(primaries[best_c]['perf'].get('calmar_ratio'))}</span><span class="ks">{best_c}</span></div>
 </div>"""
 
 
@@ -190,8 +189,8 @@ td { border-bottom:1px solid var(--rule); padding:12px 8px; }
 
 
 def build_sample(style_key: str, css: str, name: str,
-                 symbols: list[str], primaries: dict, pf_perf: dict) -> str:
-    nav = "　".join(symbols) + "　|　组合　|　多策略　|　汇总"
+                 symbols: list[str], primaries: dict) -> str:
+    nav = "　".join(symbols) + "　|　多策略　|　汇总"
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>风格样例 · {name}</title><style>{css}</style></head><body>
@@ -202,11 +201,11 @@ def build_sample(style_key: str, css: str, name: str,
 <div class="page">
   <div class="kicker">Short Put Rolling Backtest · Style Sample</div>
   <h1>{'ETF 期权卖沽移仓<br>多标的回测' if style_key != 'bloomberg' else 'ETF 期权卖沽移仓 多标的回测'}</h1>
-  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的按各自价格带独立设计档位，并在共享资金池下检验资金竞争的真实表现。</div>
+  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的按各自价格带独立设计档位，参数平原法复核稳健性。</div>
   {'<div class="flourish"></div>' if style_key == 'editorial' else ''}
-  {'<div class="takeaway">核心结论：主方案在三标的上均为正收益；组合共享池回撤更深，是资金竞争的真实代价。</div>' if style_key == 'mckinsey' else ''}
+  {'<div class="takeaway">核心结论：主方案在三标的上均为正收益，且各标的回撤均显著低于买入持有。</div>' if style_key == 'mckinsey' else ''}
   <div class="rule" style="display:none"></div>
-  {kpi_block('kpis', symbols, primaries, pf_perf)}
+  {kpi_block('kpis', symbols, primaries)}
   <h2>主方案横向对比</h2>
   {symbol_table(symbols, primaries)}
   <div class="src">数据基础：真实期权回测结果 · 仅作视觉风格样例</div>
@@ -217,11 +216,11 @@ def build_sample(style_key: str, css: str, name: str,
 
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    symbols, primaries, pf_perf = load_data()
+    symbols, primaries = load_data()
     for key, spec in SAMPLES.items():
         path = OUTPUT_DIR / f"sample_{key}.html"
         path.write_text(
-            build_sample(key, spec["css"], spec["name"], symbols, primaries, pf_perf),
+            build_sample(key, spec["css"], spec["name"], symbols, primaries),
             encoding="utf-8",
         )
         print(f"样例已生成: {path}")

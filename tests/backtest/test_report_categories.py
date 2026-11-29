@@ -103,7 +103,7 @@ def test_all_strategy_categories_have_identical_structure() -> None:
     )
     cats = cfg["categories"]
     assert len(cats) >= 2
-    # 每类 5 页（总览 + 三标的 + 专项扫描）；组合页已暂停展示，代码与数据保留
+    # 每类 5 页（总览 + 三标的 + 专项扫描）；组合页已彻底删除
     structures = []
     for cat in cats:
         pages = cat["pages"]

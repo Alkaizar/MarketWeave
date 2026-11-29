@@ -185,7 +185,7 @@ python scripts/generate_home.py                  # report.html（须在上述数
 | 510500 | count (pyramid_50) | 0.013 | 0.32 | 12% | 孤峰 |
 | 510500 | count (count_500_25) | 2.649 | 0.73 | 12% | 平原 |
 
-**结论修正**：充分调参后，原先被稀疏点 CV 判为"孤峰"的 159915/510300 count 族实为平原；510500 count 族的"孤峰"是原型选错（`count_pyramid_50` 本身差），换 `count_500_25` 后亦为平原。**唯一真实孤峰是 `count_pyramid_50`，不应据此否定整个 count 族**。六个原型中五个为平原，故最终选 primary 仍回到两阶段筛选（收益门槛 + 卡玛），当前三个 primary 保持不变。
+**结论修正**：充分调参后，原先被稀疏点 CV 判为"孤峰"的 159915/510300 count 族实为平原；510500 count 族的"孤峰"是原型选错（`count_pyramid_50` 本身差），换 `count_500_25` 后亦为平原。**唯一真实孤峰是 `count_pyramid_50`，不应据此否定整个 count 族**。六个原型中五个为平原——但主方案选择仍按族参数带 CV（`select_primary.py`）判定：`dynamic_floor` 族的 CV 显著低于 `count_by_price` 族（0.014~0.177 vs 0.26~1.68），三标的均保留 dynamic_floor 族，再按族内等权综合分选出主方案。当前三个 primary 保持不变。
 
 数据：`outputs/backtest/local_perturbation.json`。教训已写入 Skill `backtest-methodology/references/pitfalls.md` 坑 1/2。
 
