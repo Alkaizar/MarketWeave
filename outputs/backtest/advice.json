@@ -1,9 +1,10 @@
 {
   "meta": {
-    "generated_at": "2026-11-29T23:45:57+08:00",
+    "generated_at": "2026-11-29T23:49:07+08:00",
     "snapshot_date": "20261127",
-    "source": "持仓来自全样本回测末笔；行情来自公开源快照（见 docs/public_data_update.md）",
-    "caveat": "仅供研究，非投资建议。公开源持仓量口径与Tushare不同，未用于本建议。"
+    "basis": "测算当前点位下的开仓下限（非回测真实持仓）",
+    "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
+    "caveat": "仅供研究，非投资建议。下限是策略规定的最低仓位，不是硬顶；实际移仓张数可能高于下限（凑净贷记）。"
   },
   "symbols": {
     "510300": {
@@ -15,20 +16,22 @@
         "max_drawdown": -0.285343,
         "calmar_ratio": 0.3527
       },
-      "position": {
-        "ts_code": "10012434.SH",
-        "name": "300ETF沽12月4100",
-        "strike": 4.1,
-        "maturity": "2026-12-23",
-        "contracts_count": 146,
-        "entry_premium_per_contract": 0.1385
+      "equity": 1944391.13,
+      "floor_ratio": 0.15,
+      "atm": {
+        "ts_code": "10012134.SH",
+        "name": "300ETF沽12月4200",
+        "strike": 4.2,
+        "maturity": "20261223",
+        "current_price": 0.118,
+        "pre_settle": 0.286
       },
-      "current_price": 0.0662,
-      "unrealized_pnl": 105558.0,
-      "unrealized_pnl_pct_of_capital": 0.1056,
-      "days_to_expiry": 26,
-      "days_to_roll": 21,
-      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "collateral_per_contract": 9132.96,
+      "floor_count": 31,
+      "cap_count": 170,
+      "recommended_min_count": 31,
+      "premium_per_contract": 1180.0,
+      "premium_total": 36580.0,
       "status": "ok"
     },
     "510500": {
@@ -40,20 +43,22 @@
         "max_drawdown": -0.39545,
         "calmar_ratio": 0.1697
       },
-      "position": {
-        "ts_code": "10012282.SH",
-        "name": "500ETF沽12月6250",
-        "strike": 6.25,
-        "maturity": "2026-12-23",
-        "contracts_count": 19,
-        "entry_premium_per_contract": 0.25
+      "equity": 1312954.8,
+      "floor_ratio": 0.07,
+      "atm": {
+        "ts_code": "10012149.SH",
+        "name": "500ETF沽12月6500",
+        "strike": 6.5,
+        "maturity": "20261223",
+        "current_price": 0.33,
+        "pre_settle": 0.7175
       },
-      "current_price": 0.194,
-      "unrealized_pnl": 10640.0,
-      "unrealized_pnl_pct_of_capital": 0.0106,
-      "days_to_expiry": 26,
-      "days_to_roll": 21,
-      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "collateral_per_contract": 17088.72,
+      "floor_count": 5,
+      "cap_count": 61,
+      "recommended_min_count": 5,
+      "premium_per_contract": 3300.0,
+      "premium_total": 16500.0,
       "status": "ok"
     },
     "159915": {
@@ -65,20 +70,22 @@
         "max_drawdown": -0.428715,
         "calmar_ratio": 0.1428
       },
-      "position": {
-        "ts_code": "90008348.SZ",
-        "name": "创业板ETF沽12月2350",
-        "strike": 2.35,
-        "maturity": "2026-12-23",
-        "contracts_count": 99,
-        "entry_premium_per_contract": 0.1402
+      "equity": 1282817.0,
+      "floor_ratio": 0.096,
+      "atm": {
+        "ts_code": "90008322.SZ",
+        "name": "创业板ETF沽12月2450",
+        "strike": 2.45,
+        "maturity": "20261223",
+        "current_price": 0.119,
+        "pre_settle": 0.2858
       },
-      "current_price": 0.075,
-      "unrealized_pnl": 64548.0,
-      "unrealized_pnl_pct_of_capital": 0.0645,
-      "days_to_expiry": 26,
-      "days_to_roll": 21,
-      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "collateral_per_contract": 6622.08,
+      "floor_count": 18,
+      "cap_count": 154,
+      "recommended_min_count": 18,
+      "premium_per_contract": 1190.0,
+      "premium_total": 21420.0,
       "status": "ok"
     }
   }

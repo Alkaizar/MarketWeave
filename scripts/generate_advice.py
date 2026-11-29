@@ -1,8 +1,11 @@
 """生成首页「当前持仓建议」数据 advice.json。
 
-数据同源原则：持仓合约与方案来自已定稿的全样本回测结果 report_data.json，
-行情来自公开源快照 data/_public_snapshot/{date}/（或 Tushare 数据回退）。
-不重跑回测、不重选方案——保证建议与报告结论一致。
+口径：**测算当前点位下的开仓下限**，不是回测末日的真实持仓。
+- 方案来自已定稿的全样本回测结果 report_data.json（primary + 绩效）
+- 当前权益取该方案回测末日权益（策略运行到今天的应有资金）
+- 当前点位、ATM 认沽合约、保证金要素来自公开源快照 + feed 合约静态信息
+- 下限张数复用引擎的 DynamicFloorParams + Contract.collateral_per_contract
+  （与回测同源，口径一致）
 
 输出：outputs/backtest/advice.json
 用法：
@@ -17,14 +20,18 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+import yaml
+
+from optionlab.backtest.config import DynamicFloorParams, load_backtest_config
+from optionlab.backtest.contracts import Contract, resolve_floor
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = PROJECT_ROOT / "data"
+FEED = DATA / "github_feed"
 OUTPUT = BT / "advice.json"
 SYMBOLS = ("510300", "510500", "159915")
-ROLL_DAYS_BEFORE_EXPIRY = 5  # 与 config/backtest.yaml 一致
-INITIAL_CAPITAL = 1_000_000.0
+MAX_COLLATERAL_RATIO = 0.8  # 与 config/backtest.yaml 一致（张数硬顶）
 
 
 def latest_snapshot_dir() -> Path:
@@ -34,30 +41,38 @@ def latest_snapshot_dir() -> Path:
     return dirs[0]
 
 
-def load_snapshot(snap_dir: Path, sym: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    etf = pd.read_csv(snap_dir / f"{sym}_etf_daily.csv")
-    opt = pd.read_csv(snap_dir / f"{sym}_option_daily.csv")
-    return etf, opt
+def floor_params_from_registry(registry: dict, sym: str, primary: str) -> DynamicFloorParams:
+    """从注册表方案参数构造引擎的 DynamicFloorParams（与回测同源）。"""
+    fam = registry["symbols"][sym]["families"][0]
+    variant = next(v for v in fam["variants"] if v["key"] == primary)
+    p = variant["params"]
+    # 复刻 build_report_data.apply_params 对 bands 的反序列化
+    bands = p["strategy.dynamic_floor.bands"]
+    from optionlab.backtest.config import BandParams
+    return DynamicFloorParams(
+        enabled=p["strategy.dynamic_floor.enabled"],
+        mode=p["strategy.dynamic_floor.mode"],
+        bands=[BandParams(upper=b["upper"], ratio=b["ratio"]) for b in bands],
+    )
 
 
-def extract_position(report: dict, sym: str) -> dict:
-    """从末笔交易恢复末日实际持仓（引擎末日强制平仓，末笔为 FINAL CLOSE）。"""
-    s = report["symbols"][sym]
-    trades = s["variants"][s["primary"]]["trades"]
-    last = trades[-1]
-    if last.get("roll_target") == "FINAL CLOSE":
-        code, name = last["closed_ts_code"], last["closed_name"]
-        strike, maturity = last["entry_strike"], last["closed_maturity"]
-    else:
-        code, name = last["opened_ts_code"], last["opened_name"]
-        strike, maturity = last["exit_strike"], last["opened_maturity"]
-    return {
-        "ts_code": code, "name": name, "strike": strike, "maturity": maturity,
-        "contracts_count": last["contracts_count"],
-        "entry_premium_per_contract": (
-            last["entry_premium"] / last["contracts_count"] / 10000
-        ),
-    }
+def pick_atm_put(snap: pd.DataFrame, contracts: pd.DataFrame, spot: float, asof: int):
+    """选当月 ATM 认沽：到期日最近且 |K-spot| 最小，排除已到期。"""
+    m = snap.merge(
+        contracts[["ts_code", "exercise_price", "maturity_date", "call_put",
+                   "opt_multiplier", "name"]],
+        on="ts_code", how="inner",
+    )
+    puts = m[m["call_put"].eq("P")].copy()
+    puts = puts[puts["maturity_date"].astype(int) >= asof]
+    if puts.empty:
+        return None
+    # 最近到期月
+    nearest = int(puts["maturity_date"].min())
+    puts = puts[puts["maturity_date"].astype(int) == nearest]
+    puts["dist"] = (puts["exercise_price"] - spot).abs()
+    puts = puts.sort_values(["dist", "exercise_price"])
+    return puts.iloc[0]
 
 
 def main() -> None:
@@ -66,84 +81,104 @@ def main() -> None:
     args = ap.parse_args()
 
     snap_dir = (DATA / "_public_snapshot" / args.date) if args.date else latest_snapshot_dir()
+    asof = int(snap_dir.name)
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
-    reg_path = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-    import yaml
-    registry = yaml.safe_load(reg_path.read_text(encoding="utf-8"))
+    registry = yaml.safe_load(
+        (PROJECT_ROOT / "config" / "strategy_registry.yaml").read_text(encoding="utf-8")
+    )
+    cfg = load_backtest_config()
 
     out = {
         "meta": {
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "snapshot_date": snap_dir.name,
-            "source": "持仓来自全样本回测末笔；行情来自公开源快照（见 docs/public_data_update.md）",
-            "caveat": "仅供研究，非投资建议。公开源持仓量口径与Tushare不同，未用于本建议。",
+            "basis": "测算当前点位下的开仓下限（非回测真实持仓）",
+            "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
+            "caveat": "仅供研究，非投资建议。下限是策略规定的最低仓位，不是硬顶；"
+                      "实际移仓张数可能高于下限（凑净贷记）。",
         },
         "symbols": {},
     }
 
     for sym in SYMBOLS:
-        etf, opt = load_snapshot(snap_dir, sym)
-        pos = extract_position(report, sym)
+        etf = pd.read_csv(snap_dir / f"{sym}_etf_daily.csv")
+        snap = pd.read_csv(snap_dir / f"{sym}_option_daily.csv")
+        contracts = pd.read_csv(FEED / sym / "option_contracts.csv")
         s = report["symbols"][sym]
         primary = s["primary"]
-        fam = registry["symbols"][sym]["families"][0]
-        variant = next(v for v in fam["variants"] if v["key"] == primary)
+        floor_cfg = floor_params_from_registry(registry, sym, primary)
+        perf = s["variants"][primary]["perf"]
 
         spot = float(etf["close"].iloc[-1])
-        row = opt[opt["ts_code"].str.contains(pos["ts_code"].split(".")[0], regex=False)]
-        if row.empty:
-            # 合约已退市/不在快照——留空标注，不编造价格
-            out["symbols"][sym] = {
-                "spot": spot, "primary": primary, "primary_label": variant["label"],
-                "performance": s["variants"][primary]["perf"],
-                "position": pos, "status": "合约不在最新快照中，无法估值",
-                "current_price": None, "unrealized_pnl": None,
-            }
-            continue
-        cur_price = float(row["close"].iloc[0])
-        pnl = (pos["entry_premium_per_contract"] - cur_price) * pos["contracts_count"] * 10000
-        maturity = pd.Timestamp(pos["maturity"])
-        asof = pd.Timestamp(snap_dir.name)
-        days_to_expiry = int((maturity - asof).days)
-        if days_to_expiry <= 0:
-            # 持仓已到期：report_data.json 的末笔基准已过时，不能继续给建议
-            out["symbols"][sym] = {
-                "spot": spot, "primary": primary, "primary_label": variant["label"],
-                "performance": s["variants"][primary]["perf"],
-                "position": pos, "status": "持仓已到期，需重跑全样本回测更新基准",
-                "current_price": None, "unrealized_pnl": None,
-            }
-            print(f"{sym}: 持仓已到期（{pos['maturity']}），跳过估值")
-            continue
-        days_to_roll = days_to_expiry - ROLL_DAYS_BEFORE_EXPIRY
-        if days_to_roll <= 0:
-            action = "已到移仓窗口：按策略应买回旧仓、卖出下月平值沽"
-        elif days_to_roll <= 5:
-            action = "临近移仓窗口：准备买回旧仓，关注下月合约流动性"
-        else:
-            action = "持有：未到移仓窗口，继续收取时间价值"
+        equity = float(s["equity"]["curves"][primary][-1])
+        floor_ratio = resolve_floor(spot, floor_cfg)
 
-        perf = s["variants"][primary]["perf"]
+        atm = pick_atm_put(snap, contracts, spot, asof)
+        if atm is None:
+            out["symbols"][sym] = {
+                "spot": spot, "primary": primary,
+                "primary_label": next(v for v in registry["symbols"][sym]["families"][0]["variants"]
+                                      if v["key"] == primary)["label"],
+                "performance": perf, "status": "无可用认沽合约，无法测算下限",
+                "floor_ratio": floor_ratio, "equity": equity,
+            }
+            continue
+
+        # 标的前收盘价：ETF 日 K 的倒数第二根
+        spot_prev = float(etf["close"].iloc[-2]) if len(etf) >= 2 else spot
+        contract = Contract(
+            ts_code=atm["ts_code"],
+            exercise_price=float(atm["exercise_price"]),
+            multiplier=float(atm["opt_multiplier"]),
+            maturity_date=pd.Timestamp(str(int(atm["maturity_date"]))),
+            settle=float(atm["close"]),
+            volume=float(atm["vol"] or 0),
+            open_interest=0.0,
+            is_standard=True,
+            call_put="P",
+            name=str(atm["name"]),
+            pre_settle=float(atm["pre_settle"] or 0),
+            spot_pre_close=spot_prev,
+            margin_buffer=cfg.strategy.margin_buffer,
+        )
+        per_collateral = contract.collateral_per_contract
+        floor_count = int(equity * floor_ratio // per_collateral)
+        cap_count = int(equity * MAX_COLLATERAL_RATIO // per_collateral)
+        actual_count = min(floor_count, cap_count)
+        premium_per = contract.premium_per_contract
+
         out["symbols"][sym] = {
             "spot": spot,
             "primary": primary,
-            "primary_label": variant["label"],
+            "primary_label": next(v for v in registry["symbols"][sym]["families"][0]["variants"]
+                                  if v["key"] == primary)["label"],
             "performance": {
                 "annualized_return": perf["annualized_return"],
                 "max_drawdown": perf["max_drawdown"],
                 "calmar_ratio": perf["calmar_ratio"],
             },
-            "position": pos,
-            "current_price": cur_price,
-            "unrealized_pnl": round(pnl, 2),
-            "unrealized_pnl_pct_of_capital": round(pnl / INITIAL_CAPITAL, 4),
-            "days_to_expiry": days_to_expiry,
-            "days_to_roll": days_to_roll,
-            "action": action,
+            "equity": round(equity, 2),
+            "floor_ratio": round(floor_ratio, 4),
+            "atm": {
+                "ts_code": atm["ts_code"],
+                "name": contract.name,
+                "strike": contract.exercise_price,
+                "maturity": str(int(atm["maturity_date"])),
+                "current_price": round(contract.settle, 4),
+                "pre_settle": round(contract.pre_settle, 4),
+            },
+            "collateral_per_contract": round(per_collateral, 2),
+            "floor_count": floor_count,
+            "cap_count": cap_count,
+            "recommended_min_count": actual_count,
+            "premium_per_contract": round(premium_per, 2),
+            "premium_total": round(premium_per * actual_count, 2),
             "status": "ok",
         }
-        print(f"{sym}: 点位{spot:.3f} 方案{primary} 持仓{pos['name']} {pos['contracts_count']}张 "
-              f"现价{cur_price:.4f} 浮盈{pnl:+,.0f} 距移仓{days_to_roll}天")
+        print(f"{sym}: 点位{spot:.3f} 方案{primary} 下限比例{floor_ratio:.0%} "
+              f"ATM{contract.name}({contract.exercise_price:.2f}) 保证金/张{per_collateral:,.0f} "
+              f"下限{floor_count}张 上限{cap_count}张 → 建议≥{actual_count}张 "
+              f"权利金{premium_per*actual_count:,.0f}")
 
     OUTPUT.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"建议数据写入: {OUTPUT}")
