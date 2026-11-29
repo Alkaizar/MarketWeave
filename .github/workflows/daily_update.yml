@@ -1,13 +1,14 @@
 name: Daily Portfolio Advice
 
-# 每个交易日收盘后更新「当前持仓建议」：
-#   公开源快照 → advice.json → 提交（pages.yml 检测到 push 后自动重建发布）
-# 不接触 Tushare 令牌；原始快照用完即弃，不入库。
+# 每个交易日更新独立行情数据源与「当前持仓建议」：
+#   公开源快照 → 增量入库 data/github_feed/ → advice.json → 提交
+#   （pages.yml 检测到 push 后自动重建发布）
+# 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:
   schedule:
-    # UTC 08:30 = 北京时间 16:30（交易日收盘后）
-    - cron: "30 8 * * 1-5"
+    # UTC 18:18 周一至周五（北京时间次日 02:18；抓取当日行情）
+    - cron: "18 18 * * 1-5"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +37,10 @@ jobs:
         # 拉当日 ETF 日K + 期权链快照；接口偶发抖动由脚本内重试处理
         run: python scripts/fetch_public_daily.py
 
+      - name: Merge incremental data into repo feed
+        # 当日增量追加到独立数据源（幂等），T+1 回填前一日 settle
+        run: python scripts/merge_public_daily.py
+
       - name: Generate portfolio advice
         # 从已定稿的 report_data.json 末笔持仓 + 最新快照生成建议
         run: python scripts/generate_advice.py
@@ -53,12 +58,12 @@ jobs:
           print(f"有效标的: {', '.join(ok)}")
           PY
 
-      - name: Commit advice
-        # 只提交 advice.json（几KB）；快照与原始数据不入库
+      - name: Commit feed and advice
+        # 提交当日增量数据（约23KB）与 advice.json（几KB）；原始快照不入库
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add outputs/backtest/advice.json
+          git add data/github_feed outputs/backtest/advice.json
           if git diff --cached --quiet; then
             echo "建议无变化，跳过提交"
           else

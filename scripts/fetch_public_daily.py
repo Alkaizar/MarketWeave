@@ -185,7 +185,7 @@ def main() -> None:
         local_etf = load_local(sym, "etf")
         # 本地验证源优先用入库的 bootstrap（Actions 全新 checkout 时存在），
         # 回退到 Tushare 原始数据（仅本地有）。
-        boot_etf = DATA.parent / "data_bootstrap" / sym / "etf_daily.csv"
+        boot_etf = DATA.parent / "data" / "github_feed" / sym / "etf_daily.csv"
         if boot_etf.exists():
             local_etf = pd.read_csv(boot_etf)
         v_etf = validate(df_etf, local_etf, ["close", "vol"])
@@ -194,7 +194,7 @@ def main() -> None:
         for ym in months_around(target):
             codes += fetch_option_list(sym, ym)
         opt = fetch_option_quotes(list(dict.fromkeys(codes)))
-        boot_opt = DATA.parent / "data_bootstrap" / sym / "option_daily.csv"
+        boot_opt = DATA.parent / "data" / "github_feed" / sym / "option_daily.csv"
         cache_opt = DATA / "_exchange_cache" / (
             "SSE_opt_daily.csv" if EX_SYMBOLS[sym] == "SSE" else "SZSE_opt_daily.csv"
         )

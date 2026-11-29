@@ -58,3 +58,12 @@ site/
 
 # 公开源日度快照（原始数据不入库，验证结果随运行临时生成）
 data/_public_snapshot/
+
+# 基线模板仅本地使用，不入库；GitHub上以 github_feed 为独立数据源
+data_bootstrap/
+
+# GitHub定时任务累积的独立行情数据源（入库）
+!data/github_feed/
+!data/github_feed/*/
+!data/github_feed/*/*.csv
+!data/github_feed/*/option_contracts.csv

@@ -85,25 +85,39 @@ python scripts/fetch_public_daily.py --date 20261127 --verify-only
 - 新浪接口偶发 403/空响应——脚本带 3 次重试；失败时该日不产出，不静默跳过。
 - 持仓量口径差异未解决——本方案明确不覆盖 Tushare oi，回测继续用 Tushare 的 oi。
 
-## GitHub Actions 定时任务（持仓建议自动更新）
+## GitHub Actions 定时任务（独立数据源，自动积累）
 
-`.github/workflows/daily_update.yml` 每交易日 16:30（北京时间）运行：
+`.github/workflows/daily_update.yml` 每交易日 UTC 18:18（周一至周五）运行：
 
 ```
-fetch_public_daily.py  →  generate_advice.py  →  校验  →  commit advice.json
-                                                          ↓
-                                              pages.yml 自动重建并发布首页
+fetch_public_daily.py   →  抓取当日快照到临时目录（不入库）
+merge_public_daily.py   →  当日增量追加到 data/github_feed/（入库，约23KB/日）
+generate_advice.py      →  从 report_data.json 末笔持仓 + 快照生成 advice.json（入库）
+                              ↓
+                     pages.yml 检测到 push → 自动重建发布首页
 ```
 
-- **不接触 Tushare 令牌**：全程公开源。
-- **原始数据不入库**：快照用完即弃；只提交 `advice.json`（几 KB/日）。
-- **基线数据**：`data_bootstrap/`（约 4.8 MB）入库，每个标的保留最近 90 天 option_daily + 全部 option_contracts + 90 天 ETF 日线。用途：
-  1. 抓取时的重叠验证源（`close/vol/pre_settle` 必须 0 误差，否则接口字段可能变了）
-  2. 将来需要重跑回测/重新选参时，Actions 里有基础数据
-- **持仓来源**：`report_data.json` 末笔交易（全样本回测的末日实际持仓），与报告结论同源。
-- **过期保护**：若快照日期超过持仓合约到期日，建议标记为「需重跑回测」并跳过估值，不拿过期持仓给建议。
-- **移仓提示**：到期前 5 天起提示；但定时任务**不会自动移仓**——移仓后需重跑全样本回测更新 `report_data.json` 基线。
+### 数据源隔离设计
+
+- **`data/github_feed/{sym}/`** 是 GitHub 上的**独立权威数据源**，由定时任务每日自行累积，
+  **不依赖本地 Tushare 推送**。本地与 GitHub 数据源完全隔离。
+- **只存增量**：每日仅追加当日新行（38/64/78 期权行 + 1 ETF 行，约 23KB），
+  幂等去重（`ts_code + trade_date`），重复运行不产生重复行。一年约 5.7MB，可持续。
+- **基线**：仓库初始带近 90 天数据（从本地 Tushare 一次性导入，已随首次 commit 入库）。
+- **合约静态信息 `option_contracts.csv`** 一并入库——公开源拿不到行权价/到期日/乘数，
+  这些字段只能靠初始基线，之后不再变化（新合约上市需手动维护）。
+- **settle 回填**：公开源无当日结算价；T+1 快照的 `pre_settle` 即 T 日 settle，
+  `merge_public_daily.py` 自动回填前一日空值，保证回测口径完整。
+
+### 过期保护与边界
+
+- 快照日期超过持仓合约到期日 → 建议标记「需重跑回测」，不拿过期持仓给建议。
+- 移仓提示：到期前 5 天起提示；但**定时任务不自动移仓**——移仓后需重跑全样本回测
+  更新 `report_data.json` 基线（因为持仓张数来自回测末笔，不是新开仓下限）。
+- 本地 Tushare 仍可定期校准：比对 `data/github_feed/` 与本地 `data/{sym}/option_daily.csv`，
+  差异超阈值时以 Tushare 为准修正 feed。
 
 ### 本地模拟验证（2026-11-29）
 
-完整跑通：清理快照 → fetch（三标的重叠验证 close/vol 0 误差）→ advice（三标的均成功估值）→ 校验 → 生成首页。
+清理快照后完整跑通：fetch（三标的验证 close/vol 0 误差）→ merge（幂等，累计行数稳定）→
+advice（三标的均成功估值）→ 生成首页。89 项测试全过。
