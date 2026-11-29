@@ -888,11 +888,19 @@ def build_overview_html(kind: str) -> str:
     }
     today = str(date.today())
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
-    best_calmar_sym = max(symbols, key=lambda s: primaries[s]["perf"].get("calmar_ratio") or -9)
-    best_calmar = primaries[best_calmar_sym]["perf"]["calmar_ratio"]
-    # 最浅回撤（绝对值最小）——第三项最优口径 KPI
-    shallow_dd_sym = min(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
-    shallow_dd = primaries[shallow_dd_sym]["perf"]["max_drawdown"]
+    # 整体最优方案：跨标的归一化综合分（收益50%+卡玛50%，与 select_primary 同口径）
+    # 以各标的 primary 为候选，全标的最高收益/卡玛为基准
+    max_ret = max(primaries[s]["perf"]["total_return"] for s in symbols)
+    max_calmar = max(primaries[s]["perf"].get("calmar_ratio") or -9 for s in symbols)
+
+    def _score(s: str) -> float:
+        p = primaries[s]["perf"]
+        return 0.5 * (p["total_return"] / max_ret if max_ret else 0.0) + 0.5 * (
+            (p.get("calmar_ratio") or -9) / max_calmar if max_calmar else 0.0
+        )
+
+    best_overall_sym = max(symbols, key=_score)
+    top = primaries[best_overall_sym]["perf"]
     # 同一参数组跨标的的最大收益差——"档位不可套用"的量化证据
     common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
     spread = 0.0
@@ -983,7 +991,7 @@ body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,
 h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .deck { font-size:18px; line-height:1.75; max-width:730px; color:#333; margin:0 0 18px; }
 .meta { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:.5px; margin-bottom:36px; }
-.kpis { display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--ink);
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:44px; }
 .kpis .k { padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }
 .kpis .k:last-child { border-right:none; padding-right:0; }
@@ -1058,9 +1066,10 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
-    <div class="k"><span class="kl">最优卡玛</span><span class="kv">{_fmt_ratio(best_calmar)}</span><span class="ks">{best_calmar_sym} · 平原族综合分最高</span></div>
-    <div class="k"><span class="kl">最高收益</span><span class="kv up">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</span><span class="ks">{best_sym} · 主方案</span></div>
-    <div class="k"><span class="kl">最浅回撤</span><span class="kv">{_fmt_pct(shallow_dd)}</span><span class="ks">{shallow_dd_sym} · 主方案</span></div>
+    <div class="k"><span class="kl">最优方案 · 标的</span><span class="kv">{best_overall_sym}</span><span class="ks">综合分最高 · 收益50%+卡玛50%</span></div>
+    <div class="k"><span class="kl">该方案收益率</span><span class="kv up">{_fmt_pct(top['total_return'])}</span><span class="ks">累计收益</span></div>
+    <div class="k"><span class="kl">该方案卡玛</span><span class="kv">{_fmt_ratio(top['calmar_ratio'])}</span><span class="ks">收益 / 最大回撤</span></div>
+    <div class="k"><span class="kl">该方案最大回撤</span><span class="kv">{_fmt_pct(top['max_drawdown'])}</span><span class="ks">历史最深回撤</span></div>
   </div>
 
   <section class="section" id="findings">
