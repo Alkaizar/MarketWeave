@@ -48,7 +48,7 @@
 | `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
 | `generate_strangle_report.py` | 卖宽跨总览、组合、三标的详情、专项扫描 |
 | `generate_home.py` | 跨策略总览 `report.html` |
-| `generate_multileg_report.py` | 横向研究完整对比页（不在导航，从总览链接进入） |
+| `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
 所有生成脚本从 `generate_report.py` 导入 `NAV_CSS` 与 `build_nav`，样式与导航只维护一处。
 

@@ -100,7 +100,7 @@ python scripts/generate_report.py
 **页面组织**：4 个详情页（159915/510300/510500/组合）+ 1 个封面式汇总页 `report.html`。
 
 - **统一视觉**：六页（三个标的 / 组合 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
-- **跨策略总览页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，展示三块核心指标——卖沽（三标的+组合）、卖宽跨（动态比例最优）、横向研究（各策略族平均卡玛排序）。横向研究的重要结论在总览页呈现，不占用导航栏；完整对比页 `report_multileg.html` 保留，由总览页入口链接进入。
+- **跨策略总览页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，展示两类策略——卖沽（三标的+组合）与卖宽跨（动态比例最优），各含核心指标与入口。横向研究页 `report_multileg.html` **暂时停用**——早期简单回测口径可能有问题，数据待复核；脚本与数据保留，复核后再恢复。
 - **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。结构为「总览入口 + 两个策略大类」：卖沽、卖宽跨各 5 页（总览 + 三标的详情 + 额外页），均自动生成 hover 下拉。PC 端 hover 展开，触屏设备点击展开。页面 key 全表唯一（卖沽标的用 `shortput_510300`、卖宽跨用 `strangle_510300` 区分），order 控制大类排序。
 - 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + 四栏 KPI + 标的名片（含 sparkline）+ 组合亮点 + 稳健性矩阵 + 关键发现 + 目录锚点。
@@ -192,7 +192,7 @@ python scripts/generate_report.py
 
 按卖沽的同一逻辑（机械滚动、每月移仓、多参数组、三标的、共同区间）回测主流期权策略，检验"卖沽是不是最优"。
 
-- **实现**：`src/optionlab/backtest/multileg_engine.py` 通用多腿框架（腿 = call_put × moneyness × direction × weight）；配置 `config/multileg_registry.yaml`；批量脚本 `scripts/build_multileg_data.py`；报告 `scripts/generate_multileg_report.py` → `outputs/backtest/report_multileg.html`
+- **实现**：`src/optionlab/backtest/multileg_engine.py` 通用多腿框架（腿 = call_put × moneyness × direction × weight）；配置 `config/multileg_registry.yaml`；批量脚本 `scripts/build_multileg_data.py`；报告 `scripts/generate_multileg_report.py`（**暂时停用**，数据待复核）
 - **策略族**：备兑看涨、卖出宽跨式、铁鹰、牛市看跌价差、熊市看涨价差、买入跨式（对照组）。每族 3 组参数，三标的各跑一遍
 - **口径**：空腿按上交所官方公式冻结担保（`docs/assumptions.md`）；纯多腿（买入跨式）按权利金支出定张数；逐笔 pnl 之和 = 权益变动（已验证）；现货底仓按空 Call 张数 1:1 配置
 - **权益口径（2026-11-29 修正）**：`权益 = cash + 空腿担保 + 现货市值 + 多腿市值 − 空腿市值`。空腿按当前结算价可买回，必须从权益扣除——否则开仓当日收到的权利金会让权益凭空增加（曾出现首日权益 109.6 万的虚高）。修正后所有空腿策略首日权益回到 100 万 ± 手续费。

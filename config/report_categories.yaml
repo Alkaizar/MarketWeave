@@ -8,7 +8,7 @@
 #
 # 当前页识别：build_nav(active_key) 匹配页面 key 或 label。
 # 文件产出：卖沽页由 generate_report.py；卖宽跨页由 generate_strangle_report.py；
-#          跨策略总览由 generate_home.py；横向研究页保留但不进导航。
+#          跨策略总览由 generate_home.py；横向研究页暂时停用（早期数据待复核）。
 
 home:
   key: home

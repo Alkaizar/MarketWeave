@@ -33,7 +33,6 @@ def build_html() -> str:
     nav = build_nav("home")
     put = _load("report_data.json")
     dynamic = _load("dynamic_ratio.json")
-    multileg = _load("multileg_data.json")
     st_pf = _load("strangle_portfolio.json")
 
     symbols = list(put["symbols"])
@@ -96,29 +95,6 @@ def build_html() -> str:
         f"<td class='num'>{_ratio(st_pf_perf['calmar_ratio'])}</td></tr>"
     )
 
-    # ===== 横向研究卡片 =====
-    fam_names = list(multileg["symbols"].get(order[0], {}).keys()) if order else []
-    fam_rows = []
-    for fam in fam_names:
-        calmars, rets = [], []
-        for s in order:
-            variants = multileg["symbols"].get(s, {}).get(fam, {}).get("variants", {})
-            if not variants:
-                continue
-            best = max(variants.values(), key=lambda v: v["perf"].get("calmar_ratio") or -9)
-            calmars.append(best["perf"].get("calmar_ratio") or 0)
-            rets.append(best["perf"].get("total_return") or 0)
-        if calmars:
-            label = multileg["symbols"][order[0]][fam].get("label", fam)
-            fam_rows.append([sum(calmars) / len(calmars), label, sum(rets) / len(rets)])
-    fam_rows.sort(reverse=True, key=lambda x: x[0])
-    top = fam_rows[0][0] if fam_rows else None
-    fam_html = "".join(
-        f"<tr><td>{label}{' ★' if calmar == top else ''}</td>"
-        f"<td class='num'>{_pct(ret)}</td><td class='num'>{_ratio(calmar)}</td></tr>"
-        for calmar, label, ret in fam_rows[:6]
-    )
-
     # 策略条目：新增策略只需在此追加一项
     sections = [
         {
@@ -137,15 +113,6 @@ def build_html() -> str:
             "sub": f"组合卡玛 {st_pf_perf['calmar_ratio']:.2f}",
             "href": "report_strangle.html", "cta": "进入卖宽跨研究",
             "table_head": "标的 / 方案 / 收益 / 卡玛", "rows": st_rows,
-        },
-        {
-            "no": "03", "name": "横向研究", "en": "Six Strategy Families",
-            "desc": "六类期权策略同一逻辑横向对照，各取最优参数，按平均卡玛排序。",
-            "hero": _ratio(fam_rows[0][0]) if fam_rows else "—",
-            "hero_label": f"最高平均卡玛 · {fam_rows[0][1] if fam_rows else ''}",
-            "sub": f"{len(fam_rows)} 类策略族",
-            "href": "report_multileg.html", "cta": "进入横向对比",
-            "table_head": "策略族 / 平均收益 / 平均卡玛", "rows": fam_html,
         },
     ]
     section_html = "".join(f"""
@@ -237,7 +204,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
   <h1>ETF 期权策略研究<br>回测与稳健性分析</h1>
-  <div class="lede">三标的、多策略族对照、完整的引擎级回测。所有结论来自引擎级回测与参数平原复核，口径统一、可复现。</div>
+  <div class="lede">三标的、两类卖权策略，覆盖独立回测、参数平原复核与共享资金池检验。所有结论来自引擎级回测，口径统一、可复现。</div>
 
   <div class="rule"></div>
   <div class="kpis">{kpi_html}</div>
@@ -246,7 +213,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 {section_html}
   </div>
 
-  <div class="note"><strong>阅读提示</strong>：三类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向且理论上无限，买入类亏损有限但胜率低。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断。方法边界见各页末章。</div>
+  <div class="note"><strong>阅读提示</strong>：两类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向且理论上无限。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断。方法边界见各页末章。</div>
   <div class="src">数据基础：三标的期权日行情与合约数据（2019-12 起）· 口径：引擎级回测与参数平原复核，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>

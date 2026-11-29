@@ -1,4 +1,8 @@
-"""生成多腿策略回测报告（独立页面 report_multileg.html）。"""
+"""生成多腿策略回测报告（独立页面 report_multileg.html）。
+
+注意：早期多腿横向回测口径可能有问题，此页暂时停用，不再生成。
+脚本与数据保留供复核；复核后再恢复生成与展示入口。
+"""
 
 from __future__ import annotations
 
