@@ -35,13 +35,6 @@ from optionlab.backtest.costs import TradeCost, calculate_cost
 
 
 @dataclass
-class CashPool:
-    """组合模式下多标的共享的现金池。"""
-
-    cash: float
-
-
-@dataclass
 class Position:
     """当前持仓（Short Put）。"""
 
@@ -99,8 +92,6 @@ class ShortPutStrategy:
         self.config = config
         self.position: Position | None = None
         self._cash: float = config.backtest.capital
-        self._cash_pool: CashPool | None = None  # 组合模式：共享现金池
-        self.external_budget: float | None = None  # 组合模式：本标的担保上限
         self.trades: list[TradeRecord] = []
         self._roll_log: list[dict] = []
         self._etf: pd.DataFrame | None = None
@@ -110,15 +101,12 @@ class ShortPutStrategy:
 
     @property
     def cash(self) -> float:
-        """单标的模式用自有现金；组合模式代理到共享池。"""
-        return self._cash_pool.cash if self._cash_pool is not None else self._cash
+        """可用现金。"""
+        return self._cash
 
     @cash.setter
     def cash(self, value: float) -> None:
-        if self._cash_pool is not None:
-            self._cash_pool.cash = value
-        else:
-            self._cash = value
+        self._cash = value
 
     @property
     def equity(self) -> float:
@@ -181,9 +169,6 @@ class ShortPutStrategy:
                 self.equity * self._floor_ratio(spot) // collateral_per_contract
             )
         budget = self.equity * self.config.strategy.max_collateral_ratio
-        if self.external_budget is not None:
-            # 组合模式：单标的担保上限（组合权益 × 单标的比例）
-            budget = min(budget, self.external_budget)
         cap = int(budget // collateral_per_contract)
         return min(fixed, cap)
 
@@ -336,8 +321,6 @@ class ShortPutStrategy:
         params = self.config.strategy.net_credit_roll
         if params.enabled:
             equity = self.equity
-            if self.external_budget is not None:
-                equity = min(equity, self.external_budget)
             for target in candidates:
                 target_frame = frame[frame["maturity_date"].eq(target)].copy()
                 new_contract, new_count = select_roll(

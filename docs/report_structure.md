@@ -19,7 +19,7 @@
 
 两类的 5 个页面**一一对应、顺序一致、命名对称**：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
 
-**组合页暂停展示（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径待复核，已从导航与首页撤下。引擎（`portfolio_engine.py` / `multileg_portfolio_engine.py`）、构建脚本、数据与生成函数全部保留；两个生成脚本各有 `GENERATE_PORTFOLIO_PAGES` 开关（默认 `False`），改 `True` 即恢复生成。总览页的组合表现段保留但已标注"口径待复核"。
+**多标的组合已移除（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错，已全部删除——两个组合引擎、两个构建脚本、组合页生成函数、组合数据与相关测试均移除；`short_put.py` 中的组合钩子（`CashPool` / `external_budget`）也一并清除。只保留单标的独立回测。总览页的组合表现章节、KPI 项与目录锚点已移除。
 
 全站默认页 `report.html` 是研究首页（key=`home`，导航标签「首页」，与各策略下的「总览」区分），不属于任何策略大类。
 
@@ -45,9 +45,9 @@
 
 | 脚本 | 产出 |
 |---|---|
-| `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav`。组合页生成函数保留，`GENERATE_PORTFOLIO_PAGES=False` 暂停 |
+| `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav` |
 | `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
-| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描；组合页生成函数保留，`GENERATE_PORTFOLIO_PAGES=False` 暂停 |
+| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描 |
 | `generate_home.py` | 跨策略总览 `report.html` |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
@@ -73,7 +73,7 @@
 - 空腿保证金按上交所《股票期权试点风险控制管理办法》第十五条：认购无 Min(K) 上限、认沽有 Min(K) 上限
 - 腿权重必须计入担保预算，禁止意外杠杆
 - 权益 = cash + 空腿担保 + 现货市值 + 多腿市值 − 空腿市值
-- 组合页（暂停展示）：总担保 ≤ 权益 × 80%，单标的 ≤ 30%，先到先得；保证金按开仓锁定，未模拟维持保证金活变化与追保强平，口径待复核
+- 组合回测已移除（2026-11-29）：保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错；相关引擎/脚本/数据/页面全部删除
 - 强制恒等式：`Σpnl = 期末权益 − 初始资金`；首日权益 ∈ [初始资金−1%, 初始资金]
 
 口径修正与踩坑记录见 Skill `backtest-methodology/references/pitfalls.md` 坑 13/14/15。

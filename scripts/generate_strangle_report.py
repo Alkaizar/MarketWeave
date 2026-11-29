@@ -143,8 +143,6 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
 MULTILEG_DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
 REPORT_DATA = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 BT_DIR = PROJECT_ROOT / "outputs" / "backtest"
-# 组合页暂停展示（保证金口径待复核）：代码与数据保留，改 True 即恢复生成
-GENERATE_PORTFOLIO_PAGES = False
 
 
 def _dates_for(symbol: str, n: int) -> list[str]:
@@ -162,8 +160,6 @@ def build_strangle_overview() -> str:
     ml = json.loads(MULTILEG_DATA.read_text(encoding="utf-8"))
     dyn = json.loads(DYNAMIC_DATA.read_text(encoding="utf-8"))["symbols"]
     scan = json.loads(DATA.read_text(encoding="utf-8"))["symbols"]
-    pf = json.loads(PORTFOLIO_DATA.read_text(encoding="utf-8"))
-    pf_perf = pf["variants"][pf["primary"]]["perf"]
 
     symbols = [s for s in ("510300", "510500", "159915") if s in ml["symbols"]]
     primaries = {}
@@ -179,7 +175,6 @@ def build_strangle_overview() -> str:
         ("覆盖标的", str(len(symbols)), "独立参数带"),
         ("主方案平均收益", f"{avg_ret:+.1%}", "卡玛最高组"),
         ("收益最优标的", best_sym, f"{primaries[best_sym][1]['perf']['total_return']:+.1%}"),
-        ("组合卡玛", f"{pf_perf['calmar_ratio']:.2f}", "共享池结果"),
     ]
     kpi_html = "".join(
         f"<div class='k'><span class='kl'>{label}</span><span class='kv {'up' if '+' in v else ''}'>{v}</span>"
@@ -213,19 +208,6 @@ def build_strangle_overview() -> str:
     <div><span>卡玛</span><b>{perf['calmar_ratio']:.2f}</b></div>
   </div>
 </div>""")
-
-    # 组合表现
-    combo_html = f"""
-<section class="section" id="portfolio">
-  <h2>组合表现 · 共享资金池</h2>
-  <p class="hint">三标的共享现金池，总担保 ≤ 权益 80%、单标的 ≤ 30%，先到先得</p>
-  <div class="combo">
-    <div><div class="combo-label">组合收益</div><div class="combo-num up">{_pct(pf_perf['total_return'])}</div></div>
-    <div><div class="combo-label">最大回撤</div><div class="combo-num">{_pct(pf_perf['max_drawdown'])}</div></div>
-    <div><div class="combo-label">卡玛比率</div><div class="combo-num">{pf_perf['calmar_ratio']:.2f}</div></div>
-    <div class="combo-note">各标的取动态比例卡玛最优方案，在共享池下按先到先得分配张数。保证金按开仓锁定，口径待复核。组合详情页已暂停展示，代码与数据保留。</div>
-  </div>
-</section>"""
 
     # 稳健性矩阵：四组扫描最优在各标的的表现
     matrix_rows = []
@@ -277,7 +259,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia
 h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .deck {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; margin-bottom:12px; }}
 .meta {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:36px; }}
-.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
+.kpis {{ display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:44px; }}
 .k {{ padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }}
 .k:last-child {{ border-right:none; }}
@@ -302,15 +284,6 @@ h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .metrics div {{ display:flex; flex-direction:column; gap:5px; }}
 .metrics span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 .metrics b {{ font-size:15px; }}
-.combo {{ display:grid; grid-template-columns:repeat(3,1fr) 1.6fr; border-top:2px solid var(--ink);
-  border-bottom:1px solid var(--rule); padding:20px 0; }}
-.combo > div {{ border-right:1px solid var(--rule); padding-right:18px; display:flex; flex-direction:column; }}
-.combo > div:not(:first-child) {{ padding-left:18px; }}
-.combo > div:last-child {{ border-right:none; }}
-.combo-label {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px; }}
-.combo-num {{ font-size:30px; font-weight:700; }}
-.combo-note {{ font-family:Arial,sans-serif; font-size:12px; line-height:1.7; color:#444; justify-content:center; }}
-.combo a {{ color:var(--accent); }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }}
 th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
 td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
@@ -326,7 +299,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 .toc a {{ color:var(--ink); text-decoration:none; margin-right:16px; }}
 .toc a:hover {{ color:var(--accent); }}
 .src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:34px; font-style:italic; }}
-@media (max-width:900px) {{ .kpis,.combo {{ grid-template-columns:repeat(2,1fr); }} h1 {{ font-size:32px; }} }}
+@media (max-width:900px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }} h1 {{ font-size:32px; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }} h1 {{ font-size:26px; }}
   .mobile-hide {{ display:none; }} }}
 """
@@ -337,7 +310,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">Short Strangle · Research Summary</div>
   <h1>ETF 期权卖宽跨 · 多标的回测</h1>
-  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整，并在共享资金池下检验资金竞争。</div>
+  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整。</div>
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 双重担保约束 · 生成于 {date.today().isoformat()}</div>
 
   <div class="kpis">{kpi_html}</div>
@@ -348,11 +321,10 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
     <div class="cards">{''.join(cards)}</div>
   </section>
 
-  {combo_html}
   {matrix_html}
   {findings_section}
 
-  <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+  <div class="toc"><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
     <a href="report_strangle_scan.html">参数专项扫描 →</a></div>
   <div class="src">数据基础：卖宽跨回测与动态比例扫描 · 口径：引擎级回测，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div></body></html>
@@ -571,121 +543,12 @@ window.addEventListener('resize', function(){{ chart.resize(); }});
 </body></html>
 """
 
-PORTFOLIO_DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_portfolio.json"
-
-
-def build_strangle_portfolio_html() -> str:
-    """卖宽跨组合页：共享资金池表现 + 各标的腿配置 + 权益曲线。"""
-    from generate_report import build_nav
-    nav = build_nav("strangle_portfolio")
-    data = json.loads(PORTFOLIO_DATA.read_text(encoding="utf-8"))
-    v = data["variants"][data["primary"]]
-    perf = v["perf"]
-    dates = data["equity"]["dates"]
-    values = data["equity"]["values"]
-
-    # 各标的腿配置
-    leg_rows = "".join(
-        f"<tr><td>{sym}</td><td>{info['group']}</td>"
-        f"<td>{info['p_mny']} / {info['c_mny']}</td>"
-        f"<td>{info.get('p_weight', 1.0):g} : 1</td></tr>"
-        for sym, info in v["legs"].items()
-    )
-
-    # 逐笔（最近 40 笔）
-    trades = data["trades"][-40:]
-    trade_rows = "".join(
-        f"<tr><td>{t['date']}</td><td>{t['strategy']}</td><td>{t['leg']} {t['direction']}</td>"
-        f"<td class='num'>{t['count']}</td>"
-        f"<td class='num {'up' if t['pnl'] >= 0 else 'down'}'>{t['pnl']:+,.0f}</td></tr>"
-        for t in trades
-    )
-
-    css = f"""
-:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
-{NAV_CSS}
-.container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
-h1 {{ font-size:34px; font-weight:700; margin:0 0 10px; }}
-h2 {{ font-family:Arial,sans-serif; font-size:13px; letter-spacing:1.5px; text-transform:uppercase;
-  margin:32px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
-.subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:26px; }}
-.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); border-top:2px solid var(--ink);
-  border-bottom:1px solid var(--rule); margin-bottom:28px; }}
-.card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
-.card:last-child {{ border-right:none; }}
-.card:not(:first-child) {{ padding-left:16px; }}
-.card .label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-bottom:8px; }}
-.card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
-.up {{ color:var(--accent); }}
-table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
-th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
-td {{ border-bottom:1px solid var(--rule); padding:9px 8px; }}
-.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
-#equity {{ width:100%; height:340px; }}
-.hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); line-height:1.7; margin-top:10px; }}
-details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12px; font-weight:600;
-  padding:10px 0; border-bottom:1px solid var(--rule); }}
-.table-wrap {{ overflow-x:auto; }}
-.footer {{ margin-top:32px; padding-top:16px; border-top:1px solid var(--rule);
-  font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }}
-@media (max-width:640px) {{ .mast,.container {{ padding-left:16px; padding-right:16px; }} h1 {{ font-size:24px; }} }}
-"""
-    import json as _json
-    return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖宽跨组合 · 共享资金池回测</title>
-<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
-<style>{css}</style></head><body>
-{nav}
-<div class="container">
-<h1>卖宽跨 · 共享资金池组合</h1>
-<div class="subtitle">Short Strangle Portfolio · 三标的共享现金池 · 总担保 ≤ 权益 80% / 单标的 ≤ 30% · 先到先得</div>
-<div class="cards">
-  <div class="card"><div class="label">累计收益</div><div class="value up">{_pct(perf['total_return'])}</div></div>
-  <div class="card"><div class="label">最大回撤</div><div class="value">{_pct(perf['max_drawdown'])}</div></div>
-  <div class="card"><div class="label">卡玛比率</div><div class="value">{perf['calmar_ratio']:.2f}</div></div>
-  <div class="card"><div class="label">移仓笔数</div><div class="value">{perf['total_trades']}</div></div>
-</div>
-<h2>各标的腿配置</h2>
-<table><thead><tr><th>标的</th><th>方案</th><th>P腿 / C腿</th><th>张数比</th></tr></thead>
-<tbody>{leg_rows}</tbody></table>
-<p class="hint">各标的取动态比例扫描的卡玛最优方案；共享池下先到先得，实际张数受双重约束压缩。</p>
-<h2>组合权益曲线</h2>
-<div id="equity"></div>
-<details><summary>逐笔移仓明细（最近 40 笔）</summary>
-<div class="table-wrap"><table><thead><tr><th>日期</th><th>标的</th><th>腿</th>
-<th class="num">张数</th><th class="num">盈亏</th></tr></thead><tbody>{trade_rows}</tbody></table></div>
-</details>
-<div class="footer">数据基础：三标的卖宽跨回测 · 口径：共享资金池，总担保≤权益80%、单标的≤30% · 免责声明：研究记录，不构成投资建议</div>
-</div>
-<script>
-var chart = echarts.init(document.getElementById('equity'));
-chart.setOption({{
-  tooltip: {{ trigger: 'axis' }},
-  grid: {{ left: 60, right: 20, top: 20, bottom: 40 }},
-  xAxis: {{ type: 'category', data: {_json.dumps(dates)}, axisLabel: {{ interval: 150 }} }},
-  yAxis: {{ type: 'value', scale: true, axisLabel: {{ formatter: function(v){{ return (v/10000).toFixed(0)+'万'; }} }} }},
-  series: [{{ name: '权益', type: 'line', data: {_json.dumps(values)}, showSymbol: false,
-    lineStyle: {{ color: '#b8272d', width: 1.5 }}, areaStyle: {{ color: 'rgba(184,39,45,.08)' }} }}]
-}});
-window.addEventListener('resize', function(){{ chart.resize(); }});
-</script>
-</body></html>
-"""
-
 def main() -> None:
     OUTPUT.write_text(build_scan_html(), encoding="utf-8")
     print(f"卖宽跨专项扫描已生成: {OUTPUT}")
     overview = BT_DIR / "report_strangle.html"
     overview.write_text(build_strangle_overview(), encoding="utf-8")
     print(f"卖宽跨总览已生成: {overview}")
-    # 组合页暂停展示：代码保留，GENERATE_PORTFOLIO_PAGES=True 即恢复
-    if GENERATE_PORTFOLIO_PAGES:
-        pf_path = BT_DIR / "report_strangle_portfolio.html"
-        pf_path.write_text(build_strangle_portfolio_html(), encoding="utf-8")
-        print(f"卖宽跨组合页已生成: {pf_path}")
     for symbol in ("510300", "510500", "159915"):
         path = BT_DIR / f"report_strangle_{symbol}.html"
         path.write_text(build_strangle_detail(symbol), encoding="utf-8")

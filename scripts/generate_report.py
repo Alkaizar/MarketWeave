@@ -23,8 +23,6 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
-# 组合页暂停展示（保证金口径待复核）：代码与数据保留，改 True 即恢复生成
-GENERATE_PORTFOLIO_PAGES = False
 
 
 def _fmt_pct(value: float) -> str:
@@ -347,16 +345,10 @@ def build_html(symbol: str) -> str:
     """生成单个标的的完整 HTML。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
-    if symbol == "组合":
-        if "portfolio" not in data:
-            raise ValueError("数据中无 portfolio 段，请先运行 scripts/build_portfolio_data.py")
-        s = data["portfolio"]
-        nav_label = "portfolio"
-    elif symbol in data["symbols"]:
-        s = data["symbols"][symbol]
-        nav_label = f"shortput_{symbol}"
-    else:
+    if symbol not in data["symbols"]:
         raise ValueError(f"数据中无标的 {symbol}，可用: {list(data['symbols'])}")
+    s = data["symbols"][symbol]
+    nav_label = f"shortput_{symbol}"
     nav = build_nav(nav_label, list(data["symbols"]))
     variants = s["variants"]
     primary_key = s["primary"]
@@ -477,7 +469,7 @@ def build_html(symbol: str) -> str:
         )
     # 策略实验行：复用同一表头，第二列只放简短标识，详细机制写在表下文字
     experiment_details: list[str] = []
-    # 实验基于 159915 运行，未在其他标的/组合上重跑——避免张冠李戴
+    # 实验基于 159915 运行，未在其他标的上重跑——避免张冠李戴
     experiments_for_page = data.get("experiments", []) if symbol == "159915" else []
     for exp in experiments_for_page:
         collapsed_rows.append(
@@ -494,7 +486,7 @@ def build_html(symbol: str) -> str:
     experiment_notes = "<ul class='note'>" + "\n".join(
         f"<li>{d}</li>" for d in experiment_details
     ) + "</ul>" if experiment_details else (
-        "<p class='hint'>探索性实验基于 159915 运行，未在本标的/组合上重跑。"
+        "<p class='hint'>探索性实验基于 159915 运行，未在其他标的上重跑。"
         "方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>"
     )
 
@@ -613,12 +605,8 @@ def build_html(symbol: str) -> str:
     calmar_note = "（全场最高）" if calmar_rank == 1 else f"（排名第{calmar_rank}）"
     max_count = max(int(t.get("contracts_count") or 0) for t in primary["trades"])
     min_count = min(int(t.get("contracts_count") or 0) for t in primary["trades"])
-    is_portfolio = symbol == "组合"
-    page_title = "多标的组合卖沽移仓回测报告" if is_portfolio else f"{symbol} ETF 卖沽移仓回测报告"
+    page_title = f"{symbol} ETF 卖沽移仓回测报告"
     idea_text = (
-        "多标的共享同一资金池、先到先得：总担保 ≤ 组合权益 80%、单标的 ≤ 30%。"
-        "各标的按自己的绝对价格档位卖沽并滚动移仓。"
-        if is_portfolio else
         "本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，"
         "临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。"
     )
@@ -635,12 +623,8 @@ def build_html(symbol: str) -> str:
         else "尾部敞口由张数档位直接控制"
     )
     optimal_text = (
-        f"组合主方案「{primary['label']}」共享资金池下累计收益 "
-        f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
-        f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
-        f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
-        if is_portfolio else
-        f"主方案「{primary['label']}」{mechanism}。按参数平原法选取（排除孤峰后两阶段筛选），累计收益 "
+        f"主方案「{primary['label']}」{mechanism}。按参数平原法过滤孤峰后，"
+        f"族内以收益与卡玛等权综合分选出，累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
@@ -777,7 +761,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <div class="tldr">
 <p><strong>整体思路</strong>：{idea_text}</p>
 <p>{optimal_text}</p>
-<p>{'标的等权' if is_portfolio else 'ETF '}买入持有收益 {_fmt_pct(bh_perf['total_return'])}、最大回撤 {_fmt_pct(bh_perf['max_drawdown'])}；{dd_sentence}，收益约为其 {ret_ratio:.1f} 倍。</p>
+<p>ETF 买入持有收益 {_fmt_pct(bh_perf['total_return'])}、最大回撤 {_fmt_pct(bh_perf['max_drawdown'])}；{dd_sentence}，收益约为其 {ret_ratio:.1f} 倍。</p>
 <p><strong>净贷记</strong>滚仓 {net_positive}/{len(primary['trades'])} 笔为正现金流，但现金流不等于利润——旧仓亏损在买回时已实现。</p>
 <p><strong>风险</strong>：低价档可能开 {min_count}~{max_count} 张，{risk_text}。</p>
 </div>
@@ -841,7 +825,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <li>分红 Dividend：持仓期不因分红移仓</li>
 <li>止损 Stop loss：无（纯日历 Pure calendar）</li>
 <li>成本 Cost：¥2/张/边，滑点 0（结算价成交假设）</li>
-{'' if not is_portfolio else '<li>组合 Portfolio：共享现金池、先到先得；总担保 ≤ 组合权益 80%，单标的 ≤ 30%</li>'}
 </ul>
 </div>
 
@@ -918,8 +901,6 @@ def build_overview_html(kind: str) -> str:
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     symbols = list(data["symbols"])
-    pf = data.get("portfolio", {})
-    pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
     primaries = {
         sym: data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]
         for sym in symbols
@@ -938,12 +919,7 @@ def build_overview_html(kind: str) -> str:
     for sym in symbols:
         p = primaries[sym]["perf"]
         eq = data["symbols"][sym]["equity"]
-        dates, vals = eq["dates"], eq["values"]
-        if pf.get("equity", {}).get("dates"):
-            d0, d1 = pf["equity"]["dates"][0], pf["equity"]["dates"][-1]
-            pairs = [v for d, v in zip(dates, vals, strict=False) if d0 <= d <= d1]
-        else:
-            pairs = vals
+        pairs = eq["values"]
         rank = rank_by_ret.index(sym) + 1
         cards.append(f"""
         <a class="card" href="report_{sym}.html">
@@ -982,11 +958,6 @@ def build_overview_html(kind: str) -> str:
         f"回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；"
         "各标的回撤均显著低于同期买入持有。"
     )
-    if pf_perf:
-        findings.append(
-            f"组合共享池回撤 {_fmt_pct(pf_perf['max_drawdown'])}、卡玛 {_fmt_ratio(pf_perf.get('calmar_ratio'))}；"
-            "资金竞争下回撤深于单标的，是真实实盘的代价。"
-        )
     if common_keys:
         diffs = []
         for key in common_keys:
@@ -1015,20 +986,6 @@ def build_overview_html(kind: str) -> str:
         for i, t in enumerate(findings, 1)
     )
 
-    combo_html = ""
-    if pf_perf:
-        combo_html = f"""
-<section class="section" id="portfolio">
-  <h2>组合表现 · 共享资金池</h2>
-  <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得。保证金按开仓锁定，未模拟维持保证金活变化与追保强平——口径待复核，数字仅供参照。</p>
-  <div class="combo">
-    <div><span class="combo-label">累计收益</span><b class="combo-num">{_fmt_pct(pf_perf['total_return'])}</b></div>
-    <div><span class="combo-label">最大回撤</span><b class="combo-num">{_fmt_pct(pf_perf['max_drawdown'])}</b></div>
-    <div><span class="combo-label">卡玛比率</span><b class="combo-num">{_fmt_ratio(pf_perf.get('calmar_ratio'))}</b></div>
-    <div class="combo-note">成员标的共享现金池，反映真实资金竞争。组合详情页已暂停展示，代码与数据保留待复核。</div>
-  </div>
-</section>"""
-
     css = NAV_CSS + """
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
@@ -1039,7 +996,7 @@ body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,
 h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .deck { font-size:18px; line-height:1.75; max-width:730px; color:#333; margin:0 0 18px; }
 .meta { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:.5px; margin-bottom:36px; }
-.kpis { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
+.kpis { display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:44px; }
 .kpis .k { padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }
 .kpis .k:last-child { border-right:none; padding-right:0; }
@@ -1068,15 +1025,6 @@ h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .metrics div { display:flex; flex-direction:column; gap:5px; }
 .metrics span { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
 .metrics b { font-size:15px; }
-.combo { display:grid; grid-template-columns:repeat(3,1fr) 1.6fr; border-top:2px solid var(--ink);
-  border-bottom:1px solid var(--rule); padding:20px 0; gap:0; }
-.combo > div { border-right:1px solid var(--rule); padding-right:18px; display:flex; flex-direction:column; }
-.combo > div:not(:first-child) { padding-left:18px; }
-.combo > div:last-child { border-right:none; }
-.combo-label { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px; }
-.combo-num { font-size:30px; font-weight:700; }
-.combo-note { font-family:Arial,sans-serif; font-size:12px; line-height:1.7; color:#444; justify-content:center; }
-.combo a { color:var(--accent); }
 table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
 th { border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }
 td { border-bottom:1px solid var(--rule); padding:10px 8px; }
@@ -1105,9 +1053,6 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   .kv { font-size:27px; }
   .cards { grid-template-columns:1fr; }
   .card { border-right:none !important; }
-  .combo { grid-template-columns:repeat(2,1fr); gap:16px 0; }
-  .combo > div:nth-child(2) { border-right:none; }
-  .combo-num { font-size:25px; }
   .mobile-hide { display:none !important; }
   .toc { line-height:2.2; }
   .finding { font-size:12px; }
@@ -1123,14 +1068,13 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 <div class="wrap">
   <div class="kicker">Short Put Rolling Backtest · Research Summary</div>
   <h1>ETF 期权卖沽移仓 · 多标的回测</h1>
-  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的按各自价格带独立设计档位，并在共享资金池下检验资金竞争的真实表现。</div>
-  <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 共享资金池双约束 · 生成于 {today}</div>
+  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的按各自价格带独立设计档位，参数平原法复核稳健性。</div>
+  <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
     <div class="k"><span class="kl">覆盖标的</span><span class="kv">{len(symbols)}</span><span class="ks">独立档位</span></div>
     <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_fmt_pct(avg_ret)}</span><span class="ks">参数平原法选参</span></div>
     <div class="k"><span class="kl">收益最优标的</span><span class="kv">{best_sym}</span><span class="ks">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</span></div>
-    <div class="k"><span class="kl">组合卡玛</span><span class="kv">{_fmt_ratio(pf_perf.get('calmar_ratio')) if pf_perf else '—'}</span><span class="ks">共享池结果</span></div>
   </div>
 
   <section class="section" id="overview">
@@ -1138,8 +1082,6 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
     <div class="cards">{''.join(cards)}</div>
   </section>
-
-  {combo_html}
 
   <section class="section mobile-hide" id="matrix">
     <h2>策略族稳健性矩阵</h2>
@@ -1156,9 +1098,9 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     {findings_html}
   </section>
 
-  <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+  <div class="toc"><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
     <a href="report_shortput_scan.html">参数专项扫描 →</a></div>
-  <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽、共享资金池，详见工程说明 · 生成于 {today}</div>
+  <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
 </body></html>
 """
@@ -1185,30 +1127,6 @@ def main(argv: list[str] | None = None) -> int:
             check_path = out.parent / f"_check_{symbol}.js"
             check_path.write_text(html[start + len("<script>") : end], encoding="utf-8")
         print(f"HTML 报告已生成: {out}")
-
-    # 组合页：与单标的同一布局（含内联 JS，需校验）
-    # 暂停展示——保证金口径待复核；代码保留，GENERATE_PORTFOLIO_PAGES=True 即恢复
-    if GENERATE_PORTFOLIO_PAGES and "portfolio" in data:
-        html = build_html("组合")
-        pf_path = OUTPUT_PATH.with_name("report_shortput_portfolio.html")
-        pf_path.write_text(html, encoding="utf-8")
-        start, end = html.rfind("<script>"), html.rfind("</script>")
-        if start != -1 and end != -1:
-            (pf_path.parent / "_check_shortput_portfolio.js").write_text(
-                html[start + len("<script>") : end], encoding="utf-8"
-            )
-        print(f"HTML 报告已生成: {pf_path}")
-        # 旧文件名兼容：生成重定向页，避免已分享链接失效
-        legacy = OUTPUT_PATH.with_name("report_portfolio.html")
-        legacy.write_text(
-            '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
-            '<meta http-equiv="refresh" content="0;url=report_shortput_portfolio.html">'
-            '<title>页面已迁移</title></head><body>'
-            '<p>卖沽组合页已迁移至 '
-            '<a href="report_shortput_portfolio.html">report_shortput_portfolio.html</a></p>'
-            '</body></html>',
-            encoding="utf-8",
-        )
 
     # 卖沽总览页（无内联 JS）；跨策略总览由 generate_home.py 产出 report.html
     overview_path = OUTPUT_PATH.with_name("report_shortput.html")

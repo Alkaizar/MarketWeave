@@ -141,7 +141,7 @@ def test_overview_pages_have_same_chapter_structure() -> None:
     """流程规范化：卖沽与卖宽跨的总览页章节必须一致。"""
     import re
     bt = Path(__file__).resolve().parents[2] / "outputs" / "backtest"
-    expected = ["标的概览", "组合表现", "稳健性矩阵", "关键发现"]
+    expected = ["标的概览", "稳健性矩阵", "关键发现"]
     for filename in ("report_shortput.html", "report_strangle.html"):
         html = (bt / filename).read_text(encoding="utf-8")
         chapters = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.S)

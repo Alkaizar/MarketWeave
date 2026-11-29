@@ -184,11 +184,11 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ETF 期权策略研究 · 回测与稳健性分析</title><style>{css}</style></head><body>
+<title>ETF 期权策略研究：回测与稳健性分析</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
-  <h1>ETF 期权策略研究<br>回测与稳健性分析</h1>
+  <h1>ETF 期权策略研究：回测与稳健性分析</h1>
   <div class="lede">三标的、两类卖权策略，覆盖独立回测与参数平原复核。所有结论来自引擎级回测，口径统一、可复现。</div>
 
   <div class="rule"></div>
