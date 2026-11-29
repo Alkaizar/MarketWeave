@@ -226,15 +226,20 @@ NAV_CSS = """
 .nav-top { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
   text-decoration:none; padding:11px 18px; border-bottom:3px solid transparent; margin-bottom:-2px;
   white-space:nowrap; display:flex; align-items:center; gap:5px; }
-.nav-item:hover .nav-top { color:var(--accent); }
 .nav-item.current .nav-top { color:var(--accent); border-bottom-color:var(--accent); }
 .nav-top.active { color:var(--accent); }
 .caret { font-size:9px; opacity:.7; transition:transform .15s; }
-.nav-item:hover .caret { transform:rotate(180deg); }
+/* hover 展开只在真正支持悬停的设备生效，避免触屏上 hover 状态粘滞关不掉 */
+@media (hover:hover) and (pointer:fine) {
+  .nav-item:hover .nav-top { color:var(--accent); }
+  .nav-item:hover .caret { transform:rotate(180deg); }
+  .nav-item:hover .nav-dropdown { display:block; }
+}
+.nav-item.open .caret { transform:rotate(180deg); }
 .nav-dropdown { display:none; position:absolute; top:100%; left:0; min-width:150px;
   background:var(--paper); border:1px solid var(--rule); border-top:none;
   box-shadow:0 8px 24px rgba(0,0,0,.10); z-index:200; }
-.nav-item:hover .nav-dropdown, .nav-item.open .nav-dropdown { display:block; }
+.nav-item.open .nav-dropdown { display:block; }
 .nav-sub { display:block; font-family:Arial,sans-serif; font-size:12px; font-weight:500;
   color:var(--muted); text-decoration:none; padding:10px 16px; border-bottom:1px solid var(--rule); }
 .nav-sub:last-child { border-bottom:none; }
@@ -326,8 +331,12 @@ def build_nav(active: str, symbols: list[str] | None = None) -> str:
         'a.addEventListener("click",function(e){'
         'if(window.matchMedia("(hover: none)").matches){'
         'e.preventDefault();var p=a.parentElement;'
-        'document.querySelectorAll(".nav-item.open").forEach(function(x){if(x!==p)x.classList.remove("open")});'
-        'p.classList.toggle("open");}});});'
+        'var wasOpen=p.classList.contains("open");'
+        'document.querySelectorAll(".nav-item.open").forEach(function(x){x.classList.remove("open")});'
+        'if(!wasOpen)p.classList.add("open");}});});'
+        'document.addEventListener("click",function(e){'
+        'if(!e.target.closest(".nav-item"))'
+        'document.querySelectorAll(".nav-item.open").forEach(function(x){x.classList.remove("open")});});'
         '</script>'
     )
 
@@ -652,7 +661,10 @@ try {{
   const chart = echarts.init(document.getElementById('equityChart'));
   chart.setOption({{
     tooltip: {{ trigger: 'axis' }},
-    legend: {{ data: {json.dumps(legend, ensure_ascii=False)}, top: 0 }},
+    legend: {{ data: {json.dumps(legend, ensure_ascii=False)}, top: 0,
+      type: 'scroll', itemWidth: 14, itemHeight: 8,
+      textStyle: {{ fontSize: window.innerWidth < 640 ? 9 : 12 }},
+      pageTextStyle: {{ fontSize: 9 }} }},
     grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
     xAxis: {{ type: 'category', data: {json.dumps(equity["dates"])} }},
     yAxis: {{ type: 'value', scale: true }},

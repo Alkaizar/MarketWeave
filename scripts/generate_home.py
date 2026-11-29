@@ -67,7 +67,8 @@ def build_html() -> str:
     ]
     kpi_html = "".join(
         f"<div class='kpi'><div class='klabel'>{label}</div>"
-        f"<div class='kvalue'>{value}</div><div class='ksub'>{sub}</div></div>"
+        f"<div class='kvalue{' kvalue-long' if len(value) > 7 else ''}'>{value}</div>"
+        f"<div class='ksub'>{sub}</div></div>"
         for label, value, sub in kpi
     )
 
@@ -121,7 +122,7 @@ def build_html() -> str:
     <div class="entry-no">{x['no']}</div>
     <div><h3>{x['name']}<span class="entry-en">{x['en']}</span></h3>
       <p class="entry-desc">{x['desc']}</p>
-      <div class="entry-table"><div class="entry-thead">{x['table_head']}</div>{x['rows']}</div>
+      <div class="entry-table"><div class="entry-thead">{x['table_head']}</div><table>{x['rows']}</table></div>
     </div>
   </div>
   <div class="entry-stat"><div class="entry-hero">{x['hero']}</div>
@@ -145,7 +146,8 @@ h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter
 .kpi:last-child {{ border-right:none; }}
 .kpi:not(:first-child) {{ padding-left:18px; }}
 .klabel {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:12px; }}
-.kvalue {{ font-size:32px; font-weight:700; line-height:1; color:var(--accent); letter-spacing:-.5px; }}
+.kvalue {{ font-size:clamp(18px,4.5vw,32px); font-weight:700; line-height:1.05; color:var(--accent); letter-spacing:-.5px;
+  overflow-wrap:anywhere; word-break:break-word; }}
 .ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
 .entries {{ border-top:1px solid var(--ink); }}
 .entry-row {{ display:grid; grid-template-columns:minmax(0,1fr) 160px 130px; gap:20px;
@@ -160,8 +162,9 @@ h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter
 .entry-table {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .entry-thead {{ font-size:9px; letter-spacing:1px; text-transform:uppercase;
   color:var(--muted); margin-bottom:4px; }}
-.entry-table table {{ font-size:11px; }}
-.entry-table th, .entry-table td {{ padding:4px 10px 4px 0; }}
+.entry-table table {{ font-size:11px; width:100%; border-collapse:collapse; }}
+.entry-table th, .entry-table td {{ padding:4px 10px 4px 0; text-align:left; white-space:nowrap; }}
+.entry-table td.num {{ text-align:right; }}
 .entry-stat {{ text-align:right; }}
 .entry-hero {{ font-size:32px; font-weight:700; color:var(--accent); line-height:1; }}
 .entry-hero-label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:6px; }}
@@ -188,7 +191,9 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 @media (max-width:640px) {{ .entry-row {{ grid-template-columns:1fr; gap:12px; }}
   .entry-stat {{ text-align:left; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
-  h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }} }}
+  h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }}
+  .kvalue-long {{ font-size:15px; letter-spacing:-1px; }}
+  .kpi {{ padding:14px 12px 16px 0; }} .kpi:not(:first-child) {{ padding-left:12px; }} }}
 """
 
     return f"""<!DOCTYPE html>
