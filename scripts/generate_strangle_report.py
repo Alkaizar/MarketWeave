@@ -171,16 +171,15 @@ def build_strangle_overview() -> str:
             dyn_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
     avg_ret = sum(r["ret"] for r in dyn_bests.values()) / len(dyn_bests) if dyn_bests else 0.0
     avg_dd = sum(r["dd"] for r in dyn_bests.values()) / len(dyn_bests) if dyn_bests else 0.0
-    # 整体最优方案：跨标的归一化综合分（收益50%+卡玛50%，与 select_primary 同口径）
-    if dyn_bests:
-        max_ret = max(r["ret"] for r in dyn_bests.values())
-        max_calmar = max(r["calmar"] for r in dyn_bests.values())
+    # 整体最优方案：绝对综合分（与 select_primary 同一公式），无归一化
+    # 宽跨数据无年化字段，用恒等式 年化 = 卡玛 × |回撤| 反推
+    from select_primary import absolute_score
 
+    if dyn_bests:
         def _score(s: str) -> float:
             r = dyn_bests[s]
-            return 0.5 * (r["ret"] / max_ret if max_ret else 0.0) + 0.5 * (
-                r["calmar"] / max_calmar if max_calmar else 0.0
-            )
+            ann = r["calmar"] * abs(r["dd"])
+            return absolute_score({"annualized_return": ann, "calmar_ratio": r["calmar"]})
 
         best_overall_sym = max(dyn_bests, key=_score)
         top = dyn_bests[best_overall_sym]

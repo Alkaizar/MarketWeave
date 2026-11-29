@@ -888,18 +888,10 @@ def build_overview_html(kind: str) -> str:
     }
     today = str(date.today())
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
-    # 整体最优方案：跨标的归一化综合分（收益50%+卡玛50%，与 select_primary 同口径）
-    # 以各标的 primary 为候选，全标的最高收益/卡玛为基准
-    max_ret = max(primaries[s]["perf"]["total_return"] for s in symbols)
-    max_calmar = max(primaries[s]["perf"].get("calmar_ratio") or -9 for s in symbols)
+    # 整体最优方案：绝对综合分（与 select_primary 同一公式），无归一化
+    from select_primary import absolute_score  # 同目录，main 时已在 sys.path
 
-    def _score(s: str) -> float:
-        p = primaries[s]["perf"]
-        return 0.5 * (p["total_return"] / max_ret if max_ret else 0.0) + 0.5 * (
-            (p.get("calmar_ratio") or -9) / max_calmar if max_calmar else 0.0
-        )
-
-    best_overall_sym = max(symbols, key=_score)
+    best_overall_sym = max(symbols, key=lambda s: absolute_score(primaries[s]["perf"]))
     top = primaries[best_overall_sym]["perf"]
     # 同一参数组跨标的的最大收益差——"档位不可套用"的量化证据
     common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
