@@ -558,7 +558,7 @@ def build_html(symbol: str) -> str:
     series_js: list[str] = []
     for name, key, color, width in curve_specs:
         if key == "primary":
-            values = equity["values"]
+            values = equity["curves"][primary_key]
         elif key == "atm":
             values = benchmarks["atm_roll"]["values"]
         elif key == "bh":

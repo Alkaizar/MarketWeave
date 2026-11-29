@@ -177,10 +177,8 @@ def build_symbol(symbol: str, registry: dict) -> dict:
         "variants": variant_data,
         "equity": {
             "dates": dates,
-            # 市值口径：现金+担保+持仓市值(负值)，与 perf 的回撤/卡玛同源
-            "values": [round(v, 2) for v in eq["equity_mtm"]],
-            "market_values": [round(v, 2) for v in eq["market_value"]],
-            "realized_values": [round(v, 2) for v in eq["equity"]],
+            # 所有曲线统一在 curves 里（市值口径 equity_mtm，与 perf 同源）；
+            # 不再存 values/market_values/realized_values 等重复或未使用的字段。
             "curves": {
                 key: [round(v, 2) for v in item["result"].equity_curve["equity_mtm"]]
                 for key, item in results.items()
