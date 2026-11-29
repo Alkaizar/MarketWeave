@@ -36,6 +36,10 @@ def build_html() -> str:
     nav = build_nav("home")
     put = _load("report_data.json")
 
+    # 实时持仓建议（可选）：无 advice.json 时不展示，不编造数据
+    advice_path = BT / "advice.json"
+    advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else None
+
     symbols = list(put["symbols"])
     order = [s for s in ("510300", "510500", "159915") if s in symbols]
 
@@ -89,6 +93,42 @@ def build_html() -> str:
             "table_head": "标的 / 收益 / 卡玛", "rows": put_rows,
         },
     ]
+    # ===== 实时持仓建议卡片 =====
+    advice_html = ""
+    if advice and advice.get("symbols"):
+        cards = []
+        for sym in order:
+            a = advice["symbols"].get(sym)
+            if not a:
+                continue
+            p = a.get("position", {})
+            if a.get("status") != "ok":
+                cards.append(
+                    f"<div class='adv-card'><div class='adv-sym'>{sym}</div>"
+                    f"<div class='adv-spot'>{a.get('spot', 0):.3f}</div>"
+                    f"<div class='adv-warn'>{a.get('status', '数据缺失')}</div></div>"
+                )
+                continue
+            pnl = a["unrealized_pnl"]
+            pnl_cls = "up" if pnl >= 0 else "down"
+            cards.append(
+                f"<div class='adv-card'>"
+                f"<div class='adv-sym'>{sym} <span>ETF {a['spot']:.3f}</span></div>"
+                f"<div class='adv-plan'>推荐方案 <b>{a['primary']}</b> · {a['primary_label']}</div>"
+                f"<div class='adv-pos'>当前持仓 <b>{p['name']}</b> · {p['contracts_count']} 张 · 行权 {p['strike']:.3f}</div>"
+                f"<div class='adv-row'><span>开仓权利金 {p['entry_premium_per_contract']:.4f}</span>"
+                f"<span>最新价 {a['current_price']:.4f}</span></div>"
+                f"<div class='adv-pnl {pnl_cls}'>浮动盈亏 {pnl:+,.0f} 元"
+                f" <small>(初始资金 {a['unrealized_pnl_pct_of_capital']:+.2%})</small></div>"
+                f"<div class='adv-action'>距移仓 {a['days_to_roll']} 天 · {a['action']}</div>"
+                f"</div>"
+            )
+        advice_html = (
+            "<div class='advice-head'><h2>当前持仓建议 · 基于最新行情</h2>"
+            f"<span>数据基准日 {advice['meta']['snapshot_date']} · 持仓来自全样本回测末笔，非投资建议</span></div>"
+            "<div class='advice-grid'>" + "".join(cards) + "</div>"
+        )
+
     section_html = "".join(f"""
 <div class="entry-row">
   <div class="entry-main">
@@ -128,6 +168,25 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
   letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }}
 .verdict p {{ font-size:15px; line-height:1.85; margin:0; max-width:900px; }}
 .verdict strong {{ font-weight:700; }}
+.advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
+  margin:40px 0 14px; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
+.advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  text-transform:uppercase; margin:0; font-weight:700; }}
+.advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.advice-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:8px; }}
+.adv-card {{ border:1px solid var(--rule); padding:16px 18px; background:rgba(255,255,255,.35); }}
+.adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
+.adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
+.adv-plan, .adv-pos {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:10px; line-height:1.6; }}
+.adv-row {{ display:flex; justify-content:space-between; font-family:Arial,sans-serif;
+  font-size:10px; color:var(--muted); margin-top:10px; border-top:1px solid var(--rule); padding-top:8px; }}
+.adv-pnl {{ font-family:Arial,sans-serif; font-size:16px; font-weight:700; margin-top:10px; }}
+.adv-pnl.up {{ color:var(--accent); }} .adv-pnl.down {{ color:#16705a; }}
+.adv-pnl small {{ font-size:10px; font-weight:400; color:var(--muted); }}
+.adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:8px;
+  padding-top:8px; border-top:1px solid var(--rule); }}
+.adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
+@media (max-width:900px) {{ .advice-grid {{ grid-template-columns:1fr; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .entries-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
@@ -199,6 +258,8 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
     <div class="verdict-kicker">核心结论 · The Verdict</div>
     <p>三标的卖沽主方案平均收益 {_pct(avg_put_ret)}、平均最大回撤 {_pct(avg_put_dd)}，最优卡玛 {_ratio(best_put[1])}（{best_put[0]}）。<strong>各标的独立选参、不可跨标的套用档位——参数平原法过滤孤峰后，主方案按收益与卡玛的几何平均综合分选出，卡玛偏低时自动偏向风险控制。</strong>三标的卡玛均低于 1，需警惕尾部风险。</p>
   </div>
+
+{advice_html}
 
   <div class="entries-head"><h2>卖沽研究 · 入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
   <div class="entries">

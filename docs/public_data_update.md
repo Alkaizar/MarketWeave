@@ -84,3 +84,26 @@ python scripts/fetch_public_daily.py --date 20261127 --verify-only
 - 期权合约列表只抓当月 + 下月（移仓需要）；更远月份的合约不在快照内。
 - 新浪接口偶发 403/空响应——脚本带 3 次重试；失败时该日不产出，不静默跳过。
 - 持仓量口径差异未解决——本方案明确不覆盖 Tushare oi，回测继续用 Tushare 的 oi。
+
+## GitHub Actions 定时任务（持仓建议自动更新）
+
+`.github/workflows/daily_update.yml` 每交易日 16:30（北京时间）运行：
+
+```
+fetch_public_daily.py  →  generate_advice.py  →  校验  →  commit advice.json
+                                                          ↓
+                                              pages.yml 自动重建并发布首页
+```
+
+- **不接触 Tushare 令牌**：全程公开源。
+- **原始数据不入库**：快照用完即弃；只提交 `advice.json`（几 KB/日）。
+- **基线数据**：`data_bootstrap/`（约 4.8 MB）入库，每个标的保留最近 90 天 option_daily + 全部 option_contracts + 90 天 ETF 日线。用途：
+  1. 抓取时的重叠验证源（`close/vol/pre_settle` 必须 0 误差，否则接口字段可能变了）
+  2. 将来需要重跑回测/重新选参时，Actions 里有基础数据
+- **持仓来源**：`report_data.json` 末笔交易（全样本回测的末日实际持仓），与报告结论同源。
+- **过期保护**：若快照日期超过持仓合约到期日，建议标记为「需重跑回测」并跳过估值，不拿过期持仓给建议。
+- **移仓提示**：到期前 5 天起提示；但定时任务**不会自动移仓**——移仓后需重跑全样本回测更新 `report_data.json` 基线。
+
+### 本地模拟验证（2026-11-29）
+
+完整跑通：清理快照 → fetch（三标的重叠验证 close/vol 0 误差）→ advice（三标的均成功估值）→ 校验 → 生成首页。

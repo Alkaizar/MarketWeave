@@ -1,0 +1,85 @@
+{
+  "meta": {
+    "generated_at": "2026-11-29T23:32:15+08:00",
+    "snapshot_date": "20261127",
+    "source": "持仓来自全样本回测末笔；行情来自公开源快照（见 docs/public_data_update.md）",
+    "caveat": "仅供研究，非投资建议。公开源持仓量口径与Tushare不同，未用于本建议。"
+  },
+  "symbols": {
+    "510300": {
+      "spot": 4.162,
+      "primary": "dyn_300_boost2",
+      "primary_label": "动态保证金率 36%→0%（整数分档）",
+      "performance": {
+        "annualized_return": 0.100642,
+        "max_drawdown": -0.285343,
+        "calmar_ratio": 0.3527
+      },
+      "position": {
+        "ts_code": "10012434.SH",
+        "name": "300ETF沽12月4100",
+        "strike": 4.1,
+        "maturity": "2026-12-23",
+        "contracts_count": 146,
+        "entry_premium_per_contract": 0.1385
+      },
+      "current_price": 0.0662,
+      "unrealized_pnl": 105558.0,
+      "unrealized_pnl_pct_of_capital": 0.1056,
+      "days_to_expiry": 26,
+      "days_to_roll": 21,
+      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "status": "ok"
+    },
+    "510500": {
+      "spot": 6.404,
+      "primary": "dyn_500_tuned",
+      "primary_label": "动态保证金率 16%→0%（整数分档）",
+      "performance": {
+        "annualized_return": 0.067112,
+        "max_drawdown": -0.39545,
+        "calmar_ratio": 0.1697
+      },
+      "position": {
+        "ts_code": "10012282.SH",
+        "name": "500ETF沽12月6250",
+        "strike": 6.25,
+        "maturity": "2026-12-23",
+        "contracts_count": 19,
+        "entry_premium_per_contract": 0.25
+      },
+      "current_price": 0.194,
+      "unrealized_pnl": 10640.0,
+      "unrealized_pnl_pct_of_capital": 0.0106,
+      "days_to_expiry": 26,
+      "days_to_roll": 21,
+      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "status": "ok"
+    },
+    "159915": {
+      "spot": 2.471,
+      "primary": "dyn_pyramid_24_04",
+      "primary_label": "动态保证金率 24%→0%（衰减0.4）",
+      "performance": {
+        "annualized_return": 0.061217,
+        "max_drawdown": -0.428715,
+        "calmar_ratio": 0.1428
+      },
+      "position": {
+        "ts_code": "90008348.SZ",
+        "name": "创业板ETF沽12月2350",
+        "strike": 2.35,
+        "maturity": "2026-12-23",
+        "contracts_count": 99,
+        "entry_premium_per_contract": 0.1402
+      },
+      "current_price": 0.075,
+      "unrealized_pnl": 64548.0,
+      "unrealized_pnl_pct_of_capital": 0.0645,
+      "days_to_expiry": 26,
+      "days_to_roll": 21,
+      "action": "持有：未到移仓窗口，继续收取时间价值",
+      "status": "ok"
+    }
+  }
+}
