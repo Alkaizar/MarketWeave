@@ -7,8 +7,8 @@
 # 页面 key 全表唯一（脚本校验）。pages[0] 视为该大类的总览页。
 #
 # 当前页识别：build_nav(active_key) 匹配页面 key 或 label。
-# 文件产出：report_data.json 相关页面由 generate_report.py 产出；
-#          多策略/卖宽跨由各自 generate_*.py 产出。
+# 文件产出：卖沽页由 generate_report.py；卖宽跨页由 generate_strangle_report.py；
+#          跨策略总览由 generate_home.py；横向研究页保留但不进导航。
 
 home:
   key: home
@@ -22,18 +22,16 @@ categories:
     pages:
       - {key: shortput_overview, label: 总览, file: report_shortput.html}
       - {key: portfolio, label: 组合, file: report_portfolio.html}
-      - {key: "510300", label: "510300", file: report_510300.html}
-      - {key: "510500", label: "510500", file: report_510500.html}
-      - {key: "159915", label: "159915", file: report_159915.html}
+      - {key: shortput_510300, label: "510300", file: report_510300.html}
+      - {key: shortput_510500, label: "510500", file: report_510500.html}
+      - {key: shortput_159915, label: "159915", file: report_159915.html}
 
   - key: strangle
     label: 卖宽跨
     order: 20
     pages:
-      - {key: strangle_scan, label: 专项扫描, file: report_strangle.html}
-
-  - key: multileg
-    label: 横向研究
-    order: 30
-    pages:
-      - {key: multileg_overview, label: 多策略对比, file: report_multileg.html}
+      - {key: strangle_overview, label: 总览, file: report_strangle.html}
+      - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}
+      - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
+      - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
+      - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}

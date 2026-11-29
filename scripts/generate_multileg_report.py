@@ -112,7 +112,7 @@ body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",se
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>多策略期权回测 · 对比报告</title>
 <style>{css}</style></head><body>
-{build_nav("multileg_overview")}
+{build_nav("home")}
 <div class="wrap">
   <div class="kicker">Multi-Strategy Options Backtest · Research Note</div>
   <h1>ETF 期权多策略回测 · 横向对比</h1>

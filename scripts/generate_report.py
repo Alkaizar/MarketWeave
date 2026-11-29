@@ -330,10 +330,10 @@ def build_html(symbol: str) -> str:
         if "portfolio" not in data:
             raise ValueError("数据中无 portfolio 段，请先运行 scripts/build_portfolio_data.py")
         s = data["portfolio"]
-        nav_label = "组合"
+        nav_label = "portfolio"
     elif symbol in data["symbols"]:
         s = data["symbols"][symbol]
-        nav_label = symbol
+        nav_label = f"shortput_{symbol}"
     else:
         raise ValueError(f"数据中无标的 {symbol}，可用: {list(data['symbols'])}")
     nav = build_nav(nav_label, list(data["symbols"]))

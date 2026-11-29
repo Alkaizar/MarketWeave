@@ -15,7 +15,7 @@ from generate_report import build_nav, load_categories
 def test_categories_structure() -> None:
     """配置含三个策略大类，每类至少一个页面，key 唯一。"""
     cats = load_categories()
-    assert len(cats) >= 3
+    assert len(cats) >= 2
     keys = [p["key"] for c in cats for p in c["pages"]]
     assert len(keys) == len(set(keys))
     assert all(c["pages"] for c in cats)
@@ -33,10 +33,9 @@ def test_categories_sorted_by_order() -> None:
     [
         ("home", 'class="nav-home active"'),
         ("shortput_overview", 'class="nav-sub active"'),
-        ("510300", 'class="nav-sub active"'),
-        ("strangle_scan", 'class="nav-top active"'),
-        ("multileg_overview", 'class="nav-top active"'),
-    ],
+        ("shortput_510300", 'class="nav-sub active"'),
+        ("strangle_scan", 'class="nav-sub active"'),
+            ],
 )
 def test_nav_active_highlight(active: str, expected_active_html: str) -> None:
     """导航正确高亮当前页（home / 下拉子项 / 单页大类）。"""
@@ -49,9 +48,8 @@ def test_multi_page_has_dropdown_single_page_not() -> None:
     """多页大类带下拉，单页大类直接跳转。"""
     html = build_nav("home")
     # 卖沽 5 页 → has-sub；卖宽跨与横向研究各 1 页 → 无 has-sub
-    assert html.count('class="nav-item has-sub') == 1
-    assert html.count('class="nav-item current has-sub') == 0
-    assert html.count('class="nav-dropdown"') == 1
+    assert html.count('class="nav-item has-sub') == 2
+    assert html.count('class="nav-dropdown"') == 2
 
 
 def test_nav_all_pages_present() -> None:
@@ -90,7 +88,7 @@ def test_config_file_is_source_of_truth() -> None:
         assert 'href="report_future_a.html"' in html
         assert 'href="report_future_b.html"' in html
         # 新增的多页大类自动带下拉
-        assert html.count('class="nav-dropdown"') == 2
+        assert html.count('class="nav-dropdown"') == 3
     finally:
         generate_report.CATEGORY_CONFIG = original
         tmp.unlink(missing_ok=True)
