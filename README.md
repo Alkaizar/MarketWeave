@@ -75,4 +75,4 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 ## 许可证
 
-`LICENSE` 目前为 MIT 草案，公开仓库前请确认是否改为 Apache-2.0。原始数据不随仓库分发。
+MIT License，详见 `LICENSE`。原始数据不随仓库分发。
