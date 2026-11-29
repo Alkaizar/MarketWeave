@@ -1,0 +1,96 @@
+{
+  "meta": {
+    "generated_at": "2026-11-29",
+    "method": "前后两段独立回测（相同参数），非严格Walk-Forward；参数来自全样本，后段非真OOS",
+    "caveat": "后段行情间接参与了全样本调参，结论仅作分段稳定性参考，不替代样本外验证"
+  },
+  "symbols": {
+    "159915": {
+      "primary": "dyn_pyramid_24_04",
+      "split_date": "2024-10-28",
+      "full": {
+        "total_return": 0.282817,
+        "annualized_return": 0.061217,
+        "max_drawdown": -0.428715,
+        "calmar_ratio": 0.1428,
+        "total_trades": 51
+      },
+      "segments": {
+        "first_half": {
+          "total_return": 0.165288,
+          "annualized_return": 0.075205,
+          "max_drawdown": -0.428715,
+          "calmar_ratio": 0.1754,
+          "total_trades": 26
+        },
+        "second_half": {
+          "total_return": 0.112016,
+          "annualized_return": 0.052314,
+          "max_drawdown": -0.156411,
+          "calmar_ratio": 0.3345,
+          "total_trades": 26
+        }
+      },
+      "both_positive": true,
+      "min_segment_return": 0.112016
+    },
+    "510300": {
+      "primary": "dyn_300_boost2",
+      "split_date": "2023-06-12",
+      "full": {
+        "total_return": 0.902384,
+        "annualized_return": 0.09718,
+        "max_drawdown": -0.284494,
+        "calmar_ratio": 0.3416,
+        "total_trades": 84
+      },
+      "segments": {
+        "first_half": {
+          "total_return": 0.323434,
+          "annualized_return": 0.084077,
+          "max_drawdown": -0.272124,
+          "calmar_ratio": 0.309,
+          "total_trades": 42
+        },
+        "second_half": {
+          "total_return": 0.393623,
+          "annualized_return": 0.100587,
+          "max_drawdown": -0.285139,
+          "calmar_ratio": 0.3528,
+          "total_trades": 43
+        }
+      },
+      "both_positive": true,
+      "min_segment_return": 0.323434
+    },
+    "510500": {
+      "primary": "dyn_500_tuned",
+      "split_date": "2024-10-28",
+      "full": {
+        "total_return": 0.307387,
+        "annualized_return": 0.06603,
+        "max_drawdown": -0.376269,
+        "calmar_ratio": 0.1755,
+        "total_trades": 51
+      },
+      "segments": {
+        "first_half": {
+          "total_return": 0.166064,
+          "annualized_return": 0.075544,
+          "max_drawdown": -0.376269,
+          "calmar_ratio": 0.2008,
+          "total_trades": 26
+        },
+        "second_half": {
+          "total_return": 0.135055,
+          "annualized_return": 0.062729,
+          "max_drawdown": -0.080893,
+          "calmar_ratio": 0.7755,
+          "total_trades": 26
+        }
+      },
+      "both_positive": true,
+      "min_segment_return": 0.135055
+    }
+  }
+}

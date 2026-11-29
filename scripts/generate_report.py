@@ -22,6 +22,8 @@ import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
+LEDGER_PATH = PROJECT_ROOT / "outputs" / "backtest" / "trial_ledger.json"
+WF_PATH = PROJECT_ROOT / "outputs" / "backtest" / "walk_forward.json"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
 
 
@@ -369,6 +371,40 @@ def build_html(symbol: str) -> str:
         data = json.load(handle)
     if symbol not in data["symbols"]:
         raise ValueError(f"数据中无标的 {symbol}，可用: {list(data['symbols'])}")
+    # 试验台账与 DSR（不存在时不展示，兼容旧数据）
+    ledger = (
+        json.loads(LEDGER_PATH.read_text(encoding="utf-8"))
+        if LEDGER_PATH.exists() else {}
+    )
+    trial = ledger.get("symbols", {}).get(symbol, {})
+    dsr_html = ""
+    if trial:
+        n = trial["trials"]["N_total"]
+        sr = trial["returns"]["annualized_sharpe"]
+        dsr = trial["dsr"]["dsr_empirical"]
+        emax = trial["dsr"]["expected_max_sharpe_noise"]
+        verdict = "不显著" if dsr < 0.05 else ("显著" if dsr > 0.95 else "边缘")
+        dsr_html = (
+            f"<li>多重检验校正（DSR）：本标的选主方案共试 <b>{n}</b> 次"
+            f"（调参 {trial['trials']['tuning_grid_points']} 点 + 注册方案 {trial['trials']['registered_variants']} 个），"
+            f"观测年化夏普 {sr:.2f}，N 次试验下噪声期望最大夏普 {emax:.2f}，"
+            f"<b>DSR = {dsr:.4f}（{verdict}）</b>——扣除多重检验偏差后，"
+            f"该夏普不足以认定为真实优势；结论仅作样本内探索，需样本外验证。</li>"
+        )
+    # 分段稳定性检验（非严格 OOS：参数来自全样本）
+    wf_html = ""
+    if WF_PATH.exists():
+        wf = json.loads(WF_PATH.read_text(encoding="utf-8"))
+        seg = wf.get("symbols", {}).get(symbol)
+        if seg:
+            a, b = seg["segments"]["first_half"], seg["segments"]["second_half"]
+            wf_html = (
+                f"<li>分段稳定性检验（{seg['split_date']} 切分，前后两段独立回测）："
+                f"前段收益 {a['total_return']:+.1%} / 回撤 {a['max_drawdown']:.1%} / 卡玛 {a['calmar_ratio']:.2f}，"
+                f"后段收益 {b['total_return']:+.1%} / 回撤 {b['max_drawdown']:.1%} / 卡玛 {b['calmar_ratio']:.2f}——"
+                f"两段均盈利；全样本的深回撤主要来自前段。"
+                "注意：参数由全样本调出，后段非真正样本外，此检验只能发现单段失效，不替代 WF。</li>"
+            )
     s = data["symbols"][symbol]
     nav_label = f"shortput_{symbol}"
     nav = build_nav(nav_label, list(data["symbols"]))
@@ -887,6 +923,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <li>首日（{first_day}）按严格平值开仓；末日（{last_day}）强制平仓（非策略移仓）。</li>
 <li>成交价用结算价代理，无盘口买卖价；滑点设为 0，需按券商实际费率调整。</li>
 <li>权益曲线为市值口径：持仓市值按当日结算价重估（卖方为负），逐日反映浮盈浮亏。</li>
+{dsr_html}
+{wf_html}
 <li>原始数据不入库，复现需本地行情文件；方案与参数见策略方案登记。</li>
 </ul>
 </div>
