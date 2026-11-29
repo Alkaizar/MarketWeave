@@ -231,6 +231,9 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
 
 
 NAV_CSS = """
+/* 全站移动端防溢出兜底：任何子元素不得撑破视口 */
+html, body { max-width:100%; overflow-x:hidden; }
+img, table, svg, canvas { max-width:100%; }
 /* 全站统一报头：所有页面共享，避免切换时字体字号漂移 */
 .mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px;
   border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:center; }
@@ -277,10 +280,13 @@ NAV_CSS = """
 .nav-sub.active { color:var(--accent); font-weight:700; border-left:3px solid var(--accent); padding-left:13px; }
 @media (max-width:900px) { .tabbar-inner { padding:0 20px; } .nav-home { padding-right:14px; margin-right:6px; }
   .nav-top { padding:10px 12px; font-size:12px; } }
-@media (max-width:640px) { .tabbar-inner { padding:0 12px; }
+@media (max-width:640px) { .tabbar-inner { padding:0 12px; flex-wrap:nowrap;
+    overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabbar-inner::-webkit-scrollbar { display:none; }
   .tabbar { backdrop-filter:none; } /* backdrop-filter 会裁剪 sticky 容器内的绝对定位下拉 */
-  .nav-home { padding:10px 10px 10px 0; font-size:12px; }
-  .nav-top { padding:10px 9px; font-size:12px; }
+  .nav-home { padding:10px 8px 10px 0; font-size:12px; margin-right:4px; flex-shrink:0; }
+  .nav-top { padding:10px 8px; font-size:12px; }
+  .nav-item { flex-shrink:0; }
   .nav-dropdown { min-width:130px; } }
 """
 
@@ -808,9 +814,9 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 @media (max-width:640px) {{
   body {{ font-size:14px; }}
   .container {{ padding:22px 16px 40px; }}
-  h1 {{ font-size:24px; }}
+  h1 {{ font-size:24px; line-height:1.3; overflow-wrap:break-word; }}
   h2 {{ font-size:12px; margin:24px 0 10px; }}
-  .subtitle {{ font-size:10px; line-height:1.6; }}
+  .subtitle {{ font-size:10px; line-height:1.6; overflow-wrap:anywhere; }}
   .tldr p {{ font-size:13px; }}
   .cards {{ grid-template-columns:repeat(2,1fr); }}
   .card {{ padding:12px 10px 14px 0; }}
@@ -1099,7 +1105,8 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 }
 @media (max-width:640px) {
   .wrap { padding:28px 16px 48px; }
-  h1 { font-size:26px; }
+  h1 { font-size:26px; line-height:1.3; overflow-wrap:break-word; }
+  .kicker, .meta { font-size:9px; letter-spacing:1px; overflow-wrap:anywhere; }
   .deck { font-size:15px; }
   .kpis { grid-template-columns:repeat(2,1fr); }
   .kpis .k:nth-child(2) { border-right:none; }

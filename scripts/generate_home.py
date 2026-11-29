@@ -319,7 +319,23 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   .entries-head {{ display:block; }} .entries-head span {{ display:block; margin-top:6px; }}
   .verdict {{ padding:16px 18px; }} .verdict p {{ font-size:13px; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
-  h1 {{ font-size:30px; }} }}
+  .wrap {{ padding-top:32px; padding-bottom:48px; }}
+  h1 {{ font-size:25px; line-height:1.35; letter-spacing:-.5px; word-break:break-all; }}
+  .kicker {{ font-size:9px; letter-spacing:1px; line-height:1.6; overflow-wrap:anywhere; }}
+  .lede {{ font-size:14px; line-height:1.7; margin-bottom:28px; }}
+  .decision-grid {{ gap:10px; }}
+  .dec-cell {{ padding:12px 14px 14px; }}
+  .dec-head {{ gap:8px; }}
+  .dec-spot {{ font-size:20px; }}
+  .dec-main {{ grid-template-columns:92px 1fr; gap:10px; }}
+  .dec-count b {{ font-size:26px; }}
+  .dec-metrics {{ gap:8px 6px; }}
+  .dec-metrics b {{ font-size:13px; }}
+  .advice-head {{ display:block; }}
+  .advice-head span {{ display:block; margin-top:6px; line-height:1.5; }}
+  .plan-table {{ font-size:10px; }}
+  .plan-table th, .plan-table td {{ padding:7px 2px; }}
+  .verdict {{ margin-top:28px; }} }}
 """
 
 
