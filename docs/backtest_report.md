@@ -165,6 +165,22 @@ python scripts/generate_report.py
 - **为什么不合成单一魔数**：OECD/JRC《Handbook on Constructing Composite Indicators》(2008)、HDI 2010 改几何平均确实支持"几何平均惩罚短板"，但那是通用综合评价。金融回测中夏普/卡玛已是"收益÷风险"的复合比率，JRC 纪律是"比率之间不再反复复合"；量化实务更推荐"两阶段筛选 + 参数平原"，避免加权魔数过拟合。来源：Bailey & López de Prado (2014) DSR；Harvey-Liu-Zhu 多重检验；López de Prado (2018) Purged CV；JRC Step 6 Aggregation。
 - **已知局限**：本回测为单一样本内区间、未做 Walk-Forward 或 DSR/PBO 校正，冠军仍有选择偏差风险；参数平原法降低但未消除此风险。报告里的机制描述、风险提示随主方案所属策略族动态生成，不硬编码"动态保证金率"
 
+**充分调参复核（2026-11-29，`scripts/scan_local_perturbation.py`）**：上述族内 CV 基于 2–5 个稀疏预设点，存在采样密度不对等问题。用局部扰动网格复核——以预设方案为原型、保持档位形态，只扰动底档缩放（0.7~1.3）与相邻比值偏移（±0.1），每族 25 点，中心点精确复现预设方案（差为 0）：
+
+| 标的 | 族（原型） | 中心卡玛 | 邻域稳健 | 平原宽 | 判定 |
+|---|---|---:|---:|---:|---|
+| 159915 | dynamic (dyn_20_04) | 1.023 | 0.75 | 16% | 平原 |
+| 159915 | count (pyramid_50) | 0.997 | 0.59 | 24% | 平原 |
+| 510300 | dynamic (dyn_300_boost) | 4.354 | 0.85 | 28% | 平原 |
+| 510300 | count (pyramid_50) | 3.507 | 0.86 | 24% | 平原 |
+| 510500 | dynamic (dyn_20_04) | 2.460 | 0.86 | 32% | 平原 |
+| 510500 | count (pyramid_50) | 0.013 | 0.32 | 12% | 孤峰 |
+| 510500 | count (count_500_25) | 2.649 | 0.73 | 12% | 平原 |
+
+**结论修正**：充分调参后，原先被稀疏点 CV 判为"孤峰"的 159915/510300 count 族实为平原；510500 count 族的"孤峰"是原型选错（`count_pyramid_50` 本身差），换 `count_500_25` 后亦为平原。**唯一真实孤峰是 `count_pyramid_50`，不应据此否定整个 count 族**。六个原型中五个为平原，故最终选 primary 仍回到两阶段筛选（收益门槛 + 卡玛），当前三个 primary 保持不变。
+
+数据：`outputs/backtest/local_perturbation.json`。教训已写入 Skill `backtest-methodology/references/pitfalls.md` 坑 1/2。
+
 探索脚本为临时性质，跑完即删；结论与数字固化在注册表 variant 的 `note` 与汇总页「关键发现」中。
 
 ## 多策略回测（卖沽之外）
