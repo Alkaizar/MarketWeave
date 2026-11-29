@@ -123,7 +123,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <div class="lede">以各预设方案为原型，保持档位形态，只扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
   <div class="takeaway"><strong>复核结论</strong>：充分调参后，原先被稀疏点误判为"孤峰"的 159915/510300 的 count 族实为平原。七个原型中唯一真实孤峰是 <strong>{spike_text}</strong>，不应据此否定整个策略族。判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
   {''.join(sections)}
-  <div class="src">数据来源 outputs/backtest/local_perturbation.json · 方法见 Skill backtest-methodology 坑 1/2 · 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：各策略族参数局部扰动回测（每族 25 点）· 口径：参数平原稳健性检验 · 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
 

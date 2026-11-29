@@ -214,7 +214,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   </div>
 
   <div class="note"><strong>阅读提示</strong>：三类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向且理论上无限，买入类亏损有限但胜率低。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断。方法边界见各页末章。</div>
-  <div class="src">数据来源 report_data.json / dynamic_ratio.json / multileg_data.json / strangle_portfolio.json · 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：三标的期权日行情与合约数据（2019-12 起）· 口径：引擎级回测与参数平原复核，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>
 """

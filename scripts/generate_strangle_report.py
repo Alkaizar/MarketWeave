@@ -137,7 +137,7 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
     注：权益口径已修正（空腿市值计入减项），空腿浮亏现在反映在回撤里，所有数字与早期版本不可直接比较。
   </div>
   {''.join(sections)}
-  <div class="src">数据来源 outputs/backtest/strangle_scan.json · 生成于 {date.today().isoformat()} · 口径见 docs/engineering_notes.md</div>
+  <div class="src">数据基础：卖宽跨四组正交参数扫描 · 口径：担保预算按腿权重修正后 · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>
 """
@@ -220,7 +220,7 @@ a {{ color:var(--accent); }}
     <tbody>{''.join(rows)}</tbody></table>
   <a class="entry" href="report_strangle_portfolio.html">查看共享资金池组合 →</a>
   <a class="entry" href="report_strangle_scan.html" style="margin-left:24px">查看参数专项扫描 →</a>
-  <div class="src">数据来源 multileg_data.json / dynamic_ratio.json · 口径见 docs/engineering_notes.md</div>
+  <div class="src">数据基础：卖宽跨回测与动态比例扫描 · 口径：引擎级回测，详见工程说明</div>
 </div></body></html>
 """
 
@@ -426,7 +426,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
 <div class="table-wrap"><table><thead><tr><th>日期</th><th>腿</th><th class="num">张数</th>
 <th class="num">盈亏</th><th class="num">费用</th></tr></thead><tbody>{trade_rows}</tbody></table></div>
 </details>
-<div class="footer">数据来源 multileg_data.json / strangle_scan.json / dynamic_ratio.json · 口径见 docs/engineering_notes.md · 研究记录，不构成投资建议</div>
+<div class="footer">数据基础：卖宽跨回测、参数扫描与标的日行情 · 口径：引擎级回测，详见工程说明 · 研究记录，不构成投资建议</div>
 </div>
 <script>
 var chart = echarts.init(document.getElementById('equity'));
@@ -535,7 +535,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
 <div class="table-wrap"><table><thead><tr><th>日期</th><th>标的</th><th>腿</th>
 <th class="num">张数</th><th class="num">盈亏</th></tr></thead><tbody>{trade_rows}</tbody></table></div>
 </details>
-<div class="footer">数据来源 strangle_portfolio.json · 口径见 docs/engineering_notes.md · 免责声明：研究记录，不构成投资建议</div>
+<div class="footer">数据基础：三标的卖宽跨回测 · 口径：共享资金池，总担保≤权益80%、单标的≤30% · 免责声明：研究记录，不构成投资建议</div>
 </div>
 <script>
 var chart = echarts.init(document.getElementById('equity'));

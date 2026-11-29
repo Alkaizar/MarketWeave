@@ -137,7 +137,7 @@ body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",se
       <li>风险提示：回测不构成投资建议；裸卖策略风险无限，实盘须严格风控。</li>
     </ul></div>
   </div>
-  <div class="footer">生成于 {today} · 数据 outputs/backtest/multileg_data.json · 配置 config/multileg_registry.yaml</div>
+  <div class="footer">数据基础：三标的期权日行情与合约数据 · 口径：六类期权策略统一逻辑横向对比 · 生成于 {today}</div>
 </div>
 </body></html>
 """

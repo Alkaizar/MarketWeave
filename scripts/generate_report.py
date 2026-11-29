@@ -815,7 +815,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 {sens_table}
 </table>
 </div>
-<p class="hint">单元格为该价格区间内的参数值（动态保证金率为占用比例 %，倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案，调参说明见 <code>config/strategy_registry.yaml</code>。</p>
+<p class="hint">单元格为该价格区间内的参数值（动态保证金率为占用比例 %，倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案，调参说明见策略方案登记。</p>
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>
@@ -870,11 +870,11 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <li>首日（{first_day}）按严格平值开仓；末日（{last_day}）强制平仓（非策略移仓）。</li>
 <li>成交价用结算价代理，无盘口买卖价；滑点设为 0，需按券商实际费率调整。</li>
 <li>权益曲线在持仓期间不反映期权浮动盈亏。</li>
-<li>原始数据不入库，复现需 data/ 下 CSV；方案与参数见 config/strategy_registry.yaml。</li>
+<li>原始数据不入库，复现需本地行情文件；方案与参数见策略方案登记。</li>
 </ul>
 </div>
 
-<div class="footer">术语对照见 docs/glossary.md · 数据与方案来自 report_data.json + strategy_registry.yaml</div>
+<div class="footer">术语对照见术语表 · 数据基础：三标的期权日行情与合约数据 · 方案来自策略登记</div>
 </div>
 <script>
 {script}
@@ -999,7 +999,7 @@ def build_overview_html(kind: str) -> str:
             if k in data["symbols"][sym]["variants"]
         )
         findings.append(f"<strong>各标的专属调优</strong>：{detail}。")
-    findings.append("权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见 docs/engineering_notes.md。")
+    findings.append("权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见工程说明。")
     findings_html = "".join(
         f'<div class="finding"><span class="fnum">{i:02d}</span><span>{t}</span></div>'
         for i, t in enumerate(findings, 1)
@@ -1159,7 +1159,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
     <a href="report_shortput_scan.html">参数专项扫描 →</a></div>
-  <div class="src">数据来源 report_data.json · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml · 生成于 {today}</div>
+  <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽、共享资金池，详见工程说明 · 生成于 {today}</div>
 </div>
 </body></html>
 """

@@ -209,7 +209,7 @@ def build_sample(style_key: str, css: str, name: str,
   {kpi_block('kpis', symbols, primaries, pf_perf)}
   <h2>主方案横向对比</h2>
   {symbol_table(symbols, primaries)}
-  <div class="src">数据来源：report_data.json · 仅作视觉风格样例，数字来自真实回测结果</div>
+  <div class="src">数据基础：真实期权回测结果 · 仅作视觉风格样例</div>
 </div>
 </body></html>
 """
