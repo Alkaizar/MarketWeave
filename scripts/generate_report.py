@@ -1157,7 +1157,8 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     {findings_html}
   </section>
 
-  <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a></div>
+  <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+    <a href="report_shortput_scan.html">参数专项扫描 →</a></div>
   <div class="src">数据来源 report_data.json · 口径见 docs/engineering_notes.md · 方案见 config/strategy_registry.yaml · 生成于 {today}</div>
 </div>
 </body></html>
@@ -1189,14 +1190,25 @@ def main(argv: list[str] | None = None) -> int:
     # 组合页：与单标的同一布局（含内联 JS，需校验）
     if "portfolio" in data:
         html = build_html("组合")
-        pf_path = OUTPUT_PATH.with_name("report_portfolio.html")
+        pf_path = OUTPUT_PATH.with_name("report_shortput_portfolio.html")
         pf_path.write_text(html, encoding="utf-8")
         start, end = html.rfind("<script>"), html.rfind("</script>")
         if start != -1 and end != -1:
-            (pf_path.parent / "_check_组合.js").write_text(
+            (pf_path.parent / "_check_shortput_portfolio.js").write_text(
                 html[start + len("<script>") : end], encoding="utf-8"
             )
         print(f"HTML 报告已生成: {pf_path}")
+        # 旧文件名兼容：生成重定向页，避免已分享链接失效
+        legacy = OUTPUT_PATH.with_name("report_portfolio.html")
+        legacy.write_text(
+            '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
+            '<meta http-equiv="refresh" content="0;url=report_shortput_portfolio.html">'
+            '<title>页面已迁移</title></head><body>'
+            '<p>卖沽组合页已迁移至 '
+            '<a href="report_shortput_portfolio.html">report_shortput_portfolio.html</a></p>'
+            '</body></html>',
+            encoding="utf-8",
+        )
 
     # 卖沽总览页（无内联 JS）；跨策略总览由 generate_home.py 产出 report.html
     overview_path = OUTPUT_PATH.with_name("report_shortput.html")

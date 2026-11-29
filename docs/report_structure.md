@@ -1,0 +1,76 @@
+# 回测报告结构规范
+
+本报告体系由**配置驱动**，所有策略大类采用统一页面结构。本文件是结构与流程的唯一规范来源；新增策略或页面须先读本文件，按规范执行。
+
+## 一、统一页面结构
+
+每个策略大类固定 6 个页面，顺序一致：
+
+| 序 | 页面 | 内容 | 命名规则 |
+|---:|---|---|---|
+| 1 | 总览 | 该策略三标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
+| 2 | 组合 | 三标的共享资金池回测 + 权益曲线 + 逐笔明细 | `report_{key}_portfolio.html` |
+| 3-5 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
+| 6 | 专项扫描 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
+
+当前两个大类：
+
+- **卖沽**（key=`shortput`）：总览 / 组合 / 510300 / 510500 / 159915 / 专项扫描
+- **卖宽跨**（key=`strangle`）：总览 / 组合 / 510300 / 510500 / 159915 / 专项扫描
+
+两类的 6 个页面**一一对应、顺序一致、命名对称**：`report_{key}.html` / `report_{key}_portfolio.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。卖沽组合页历史上曾命名为 `report_portfolio.html`，已改为 `report_shortput_portfolio.html`；旧文件名保留为重定向页，避免已分享链接失效。
+
+全站默认页 `report.html` 是跨策略总览（key=`home`），展示三块核心指标，不属于任何策略大类。
+
+## 二、配置是唯一来源
+
+`config/report_categories.yaml` 定义导航结构：
+
+- `home`：默认页（总览）
+- `categories`：策略大类列表，每项含 `key`/`label`/`order`/`pages`
+- 页面数 ≥ 2 的大类**自动**显示下拉（PC hover、触屏点击），无需手写标记
+- `order` 控制大类排序，`pages[0]` 视为该大类总览页
+- 页面 key 全表唯一（脚本校验）
+
+**新增策略大类的流程**（只需改配置 + 写生成脚本，不改导航代码）：
+
+1. 写新策略的数据生成脚本，产出 `outputs/backtest/{key}_data.json`
+2. 写新策略的页面生成脚本，按上表 6 页命名产出 HTML
+3. 在 `report_categories.yaml` 的 `categories` 下追加一段，配置 6 个页面
+4. 在跨策略总览 `generate_home.py` 里加一块核心指标
+5. 运行全部生成脚本，执行 `ruff check` / `pytest` / `node --check` / 断链检查
+
+## 三、生成脚本分工
+
+| 脚本 | 产出 |
+|---|---|
+| `generate_report.py` | 卖沽三标的页、组合页、总览页；共享 `NAV_CSS` 与 `build_nav` |
+| `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
+| `generate_strangle_report.py` | 卖宽跨总览、组合、三标的详情、专项扫描 |
+| `generate_home.py` | 跨策略总览 `report.html` |
+| `generate_multileg_report.py` | 横向研究完整对比页（不在导航，从总览链接进入） |
+
+所有生成脚本从 `generate_report.py` 导入 `NAV_CSS` 与 `build_nav`，样式与导航只维护一处。
+
+## 四、计算口径（跨策略统一）
+
+- 空腿保证金按上交所《股票期权试点风险控制管理办法》第十五条：认购无 Min(K) 上限、认沽有 Min(K) 上限
+- 腿权重必须计入担保预算，禁止意外杠杆
+- 权益 = cash + 空腿担保 + 现货市值 + 多腿市值 − 空腿市值
+- 组合页：总担保 ≤ 权益 × 80%，单标的 ≤ 30%，先到先得
+- 强制恒等式：`Σpnl = 期末权益 − 初始资金`；首日权益 ∈ [初始资金−1%, 初始资金]
+
+口径修正与踩坑记录见 Skill `backtest-methodology/references/pitfalls.md` 坑 13/14/15。
+
+## 五、验证清单
+
+每次改动报告结构后必须执行：
+
+```bash
+ruff check src tests scripts
+pytest -q
+node --check outputs/backtest/_check_*.js   # 内联 ECharts JS
+python -c "..."  # 断链检查（见 docs/backtest_report.md）
+```
+
+并逐页核对导航：策略大类数量、下拉子页顺序、当前页高亮唯一。

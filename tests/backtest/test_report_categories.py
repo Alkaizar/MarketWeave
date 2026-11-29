@@ -92,3 +92,29 @@ def test_config_file_is_source_of_truth() -> None:
     finally:
         generate_report.CATEGORY_CONFIG = original
         tmp.unlink(missing_ok=True)
+
+
+def test_all_strategy_categories_have_identical_structure() -> None:
+    """流程规范化：所有策略大类的页面结构必须完全对齐。"""
+    import yaml
+    cfg = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "config" / "report_categories.yaml")
+        .read_text(encoding="utf-8")
+    )
+    cats = cfg["categories"]
+    assert len(cats) >= 2
+    # 每类 6 页，前 5 页 role 一致，末页为专项扫描
+    structures = []
+    for cat in cats:
+        pages = cat["pages"]
+        assert len(pages) == 6
+        roles = [p["key"].split("_")[-1] for p in pages[:5]]
+        assert all(
+            r in ("510300", "510500", "159915", "overview", "portfolio") for r in roles
+        )
+        assert pages[-1]["key"].endswith("_scan")
+        structures.append(tuple(
+            k.split("_")[-1] if k.split("_")[-1] in ("overview", "portfolio", "scan")
+            else "symbol" for k in (p["key"] for p in pages)
+        ))
+    assert len(set(structures)) == 1, f"策略大类页面结构不一致: {structures}"

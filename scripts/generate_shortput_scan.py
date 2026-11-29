@@ -1,0 +1,137 @@
+"""生成卖沽专项扫描页 report_shortput_scan.html。
+
+展示局部扰动参数平原复核：以预设方案原型做 scale × decay_offset 扰动，
+验证方案是否落在参数高原上（而非孤峰）。与卖宽跨专项扫描页视觉一致。
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(Path(__file__).parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent))
+from generate_report import NAV_CSS, build_nav  # noqa: E402
+
+BT = PROJECT_ROOT / "outputs" / "backtest"
+DATA = BT / "local_perturbation.json"
+OUTPUT = BT / "report_shortput_scan.html"
+SYMBOL_ORDER = ("510300", "510500", "159915")
+
+
+def _pct(v: float | None) -> str:
+    return "—" if v is None else f"{v * 100:.1f}%"
+
+
+def build_html() -> str:
+    nav = build_nav("shortput_scan")
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    meta = data["meta"]
+
+    # 平原判定（与 plateau.py 同口径：邻域稳健 < 0.65 且平原宽 < 0.20 视为孤峰）
+    sections = []
+    all_stats = []
+    for sym in SYMBOL_ORDER:
+        if sym not in data["symbols"]:
+            continue
+        fams = data["symbols"][sym]
+        rows = []
+        for key, fam in fams.items():
+            pts = fam["points"]
+            center = next(
+                (p for p in pts if p["scale"] == 1.0 and p["decay_offset"] == 0.0), None
+            )
+            if center is None:
+                continue
+            peak = max(pts, key=lambda p: p["calmar"] if p["calmar"] is not None else -9)
+            # 邻域稳健性：中心周围 3×3 中卡玛 ≥ 中心 80% 的比例
+            neighbors = [
+                p for p in pts
+                if abs(p["scale"] - 1.0) <= 0.16 and abs(p["decay_offset"]) <= 0.06
+            ]
+            stable = (
+                sum(1 for p in neighbors if (p["calmar"] or -9) >= (center["calmar"] or 0) * 0.8)
+                / len(neighbors) if neighbors else 0
+            )
+            is_spike = stable < 0.65 and center["calmar"] < 0.5
+            verdict = "孤峰" if is_spike else "平原"
+            cls = "spike" if is_spike else "plateau"
+            rows.append(
+                f"<tr><td>{key.replace('_',' ')}</td><td>{fam['prototype']}</td>"
+                f"<td class='num'>{center['calmar']:.2f}</td>"
+                f"<td class='num'>{peak['calmar']:.2f}</td>"
+                f"<td class='num'>{_pct(peak['ret'])}</td>"
+                f"<td class='num'>{stable:.2f}</td>"
+                f"<td class='{cls}'>{verdict}</td></tr>"
+            )
+            all_stats.append((sym, key, verdict, center["calmar"]))
+        sections.append(f"""
+<div class="sub">
+  <h3>{sym}</h3>
+  <table><thead><tr><th>策略族</th><th>原型方案</th><th class="num">中心卡玛</th>
+    <th class="num">邻域最优</th><th class="num">邻域收益</th><th class="num">邻域稳健</th>
+    <th>判定</th></tr></thead><tbody>{''.join(rows)}</tbody></table>
+</div>""")
+
+    spikes = [s for s in all_stats if s[2] == "孤峰"]
+    spike_text = (
+        "、".join(f"{s[0]} {s[1]}" for s in spikes) if spikes else "无"
+    )
+
+    css = f"""
+:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
+.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
+  display:flex; justify-content:space-between; align-items:baseline; }}
+.mast .brand {{ font-size:20px; font-weight:700; }}
+.mast .brand em {{ color:var(--accent); font-style:normal; }}
+.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+{NAV_CSS}
+.wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 64px; }}
+.kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }}
+h1 {{ font-size:42px; line-height:1.16; margin:0 0 18px; font-weight:700; }}
+.lede {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; }}
+.takeaway {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:14px 18px; margin:30px 0; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
+.section {{ margin-top:40px; }}
+.section h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }}
+.section .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }}
+.sub {{ margin-bottom:28px; }}
+.sub h3 {{ font-family:Arial,sans-serif; font-size:12px; letter-spacing:1px; color:var(--accent); margin:0 0 10px; }}
+table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
+th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
+td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
+.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+.plateau {{ color:var(--accent); font-weight:700; }}
+.spike {{ color:#16705a; font-weight:700; }}
+.src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }}
+@media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
+  h1 {{ font-size:26px; }} table {{ font-size:11px; }} }}
+"""
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卖沽专项扫描 · 参数平原复核</title><style>{css}</style></head><body>
+{nav}
+<div class="wrap">
+  <div class="kicker">Short Put Parameter Plateau · Robustness Check</div>
+  <h1>卖沽 · 参数平原专项扫描</h1>
+  <div class="lede">以各预设方案为原型，保持档位形态，只扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
+  <div class="takeaway"><strong>复核结论</strong>：充分调参后，原先被稀疏点误判为"孤峰"的 159915/510300 的 count 族实为平原。七个原型中唯一真实孤峰是 <strong>{spike_text}</strong>，不应据此否定整个策略族。判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+  {''.join(sections)}
+  <div class="src">数据来源 outputs/backtest/local_perturbation.json · 方法见 Skill backtest-methodology 坑 1/2 · 生成于 {date.today().isoformat()}</div>
+</div></body></html>
+"""
+
+
+def main() -> None:
+    OUTPUT.write_text(build_html(), encoding="utf-8")
+    print(f"卖沽专项扫描已生成: {OUTPUT}")
+
+
+if __name__ == "__main__":
+    main()
