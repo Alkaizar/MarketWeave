@@ -1,0 +1,42 @@
+name: Deploy to GitHub Pages
+
+# 把已入库的 HTML 报告发布到 Pages。
+# 不接触任何数据拉取或 API token——只做静态文件部署。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 允许 GITHUB_TOKEN 部署 Pages 并生成 OIDC 令牌
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时间只运行一个部署；排队等待，不取消进行中的部署
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload report artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # 根目录含 index.html（跳转到 outputs/backtest/report.html）
+          path: .
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
