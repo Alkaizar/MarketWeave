@@ -49,6 +49,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
 # HTML 模板行天然较长，不强制换行
 "scripts/generate_report.py" = ["E501"]
 "scripts/generate_multileg_report.py" = ["E501"]
+"scripts/generate_style_samples.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -85,42 +85,46 @@ def build_html() -> str:
 </div>""")
 
     css = """
+:root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
-body { margin:0; padding:0; font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:#eef0f3; color:#1f2937; }
-.hero { background:linear-gradient(135deg,#16243a 0%,#243b57 55%,#2f4f6f 100%); color:#fff; padding:52px 24px 70px; }
-.hero-inner { max-width:1180px; margin:0 auto; }
-.eyebrow { font-size:12px; letter-spacing:3px; color:#93b4d4; margin-bottom:14px; }
-h1 { font-size:36px; font-weight:600; margin:0 0 12px; }
-.lede { font-size:15px; color:#c9d8e8; line-height:1.8; max-width:760px; }
-.wrap { max-width:1180px; margin:0 auto; padding:32px 24px 60px; }
-.section { margin-bottom:36px; }
-.section h2 { font-size:19px; color:#16243a; margin:0 0 6px; }
-.section .hint { font-size:12px; color:#8b95a3; margin:0 0 16px; }
-.panel { background:#fff; border:1px solid #e3e7ec; border-radius:12px; padding:20px; }
-table { width:100%; border-collapse:collapse; font-size:13px; }
-th,td { border:1px solid #e8ebef; padding:10px 12px; text-align:left; }
-th { background:#f6f8fa; font-weight:600; }
-td.num,th.num { text-align:right; }
-.pos { color:#c0392b; } .neg { color:#16855a; }
-.tag { font-size:10px; color:#9ca3af; }
-.note { font-size:13px; color:#4b5563; line-height:1.9; }
-.nav { display:flex; gap:8px; margin-top:24px; }
-.nav a { padding:7px 15px; border-radius:8px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); color:#dce8f4; text-decoration:none; font-size:12px; }
-.nav a.active { background:#fff; color:#16243a; }
-.footer { margin-top:32px; text-align:center; font-size:11px; color:#9ca3af; }
+body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif; background:var(--paper); color:var(--ink); }
+.mast { max-width:1180px; margin:0 auto; padding:18px 32px 14px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+.mast .brand { font-size:20px; font-weight:700; }
+.mast .brand em { color:var(--accent); font-style:normal; }
+.mast .nav { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }
+.mast .nav a { color:var(--ink); text-decoration:none; }
+.mast .nav a:hover { color:var(--accent); }
+.mast .nav strong { color:var(--accent); }
+.wrap { max-width:1180px; margin:0 auto; padding:48px 32px 60px; }
+.kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
+h1 { font-size:44px; line-height:1.16; margin:0 0 20px; font-weight:700; }
+.lede { font-size:18px; color:#333; line-height:1.75; max-width:740px; }
+.section { margin-bottom:40px; scroll-margin-top:20px; }
+.section h2 { font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase; border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }
+.section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 16px; }
+.panel { border-top:1px solid var(--rule); padding:16px 0 0; }
+table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
+th { border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }
+td { border-bottom:1px solid var(--rule); padding:10px 8px; }
+td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.pos { color:var(--accent); } .neg { color:#16705a; }
+.tag { font-size:10px; color:var(--muted); }
+.note { font-family:Arial,sans-serif; font-size:13px; color:#444; line-height:1.9; }
+.footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:16px; font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }
 """
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>多策略期权回测 · 对比报告</title>
 <style>{css}</style></head><body>
-<div class="hero"><div class="hero-inner">
-  <div class="eyebrow">Multi-Strategy Options Backtest</div>
+<div class="mast">
+  <div class="brand">ETF OPTIONS <em>RESEARCH</em></div>
+  <div class="nav"><a href="report.html">汇总封面</a> · <strong>多策略对比</strong></div>
+</div>
+<div class="wrap">
+  <div class="kicker">Multi-Strategy Options Backtest · Research Note</div>
   <h1>ETF 期权多策略回测 · 横向对比</h1>
   <div class="lede">按卖沽回测的同一逻辑（机械滚动、每月移仓、多参数组、三标的、共同区间）逐个回测主流期权策略，检验"卖沽是不是最优"。</div>
-  <div class="nav"><a href="report.html">汇总封面</a><a class="active" href="report_multileg.html">多策略对比</a></div>
-</div></div>
-<div class="wrap">
-  <div class="section">
+  <div class="section" style="margin-top:44px">
     <h2>策略族总览</h2>
     <p class="hint">每策略取各标的收益最高参数组；数字为累计收益，下行为卡玛比率。★ 见各策略详情。</p>
     <div class="panel"><table>
