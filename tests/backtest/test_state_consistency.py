@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from tests.backtest.test_engine import _config
 
 from optionlab.backtest.contracts import available_contracts
 from optionlab.backtest.costs import TradeCost
 from optionlab.backtest.strategies.short_put import Contract, Position, ShortPutStrategy
+from tests.backtest.test_engine import _config
 
 
 def _position(collateral: float = 200000.0) -> Position:
