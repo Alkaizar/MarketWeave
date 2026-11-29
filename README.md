@@ -67,7 +67,9 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 - **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。结构与扩展流程见 `docs/report_structure.md`。
 - **研究登记**：每条发现记录数据指纹、参数、假设与结果，登记入 `research/registry.csv`。
 
-回测口径与已知边界见 `docs/engineering_notes.md`；具体结果与结论以 `outputs/backtest/report.html` 及各策略页为准，README 不复述数字。`outputs/backtest/report.md` 为过期文本版，勿引用。
+回测口径与已知边界见 `docs/engineering_notes.md`；具体结果与结论以 `outputs/backtest/report.html` 及各策略页为准，README 不复述数字。
+
+HTML 报告随代码入库，供 GitHub Pages 发布：仓库根目录的 `index.html` 跳转到报告首页，Pages 源设为 `main` 分支根目录即可。报告由生成脚本产出，数据更新后需重新生成并提交。`outputs/backtest/report.md` 为过期文本版，勿引用。
 
 ## 可复现约定
 

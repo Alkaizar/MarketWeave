@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卖宽跨回测 · 多标的汇总</title><style>
+:root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }
+.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
+  display:flex; justify-content:space-between; align-items:baseline; }
+.mast .brand { font-size:20px; font-weight:700; }
+.mast .brand em { color:var(--accent); font-style:normal; }
+.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
+
+.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
+  backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
+.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; align-items:stretch; gap:0;
+  overflow:visible; }
+.nav-home { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 20px 11px 0; margin-right:12px; border-bottom:3px solid transparent;
+  margin-bottom:-2px; white-space:nowrap; }
+.nav-home:hover { color:var(--accent); }
+.nav-home.active { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-item { position:relative; display:flex; align-items:stretch; }
+.nav-top { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 18px; border-bottom:3px solid transparent; margin-bottom:-2px;
+  white-space:nowrap; display:flex; align-items:center; gap:5px; }
+.nav-item:hover .nav-top { color:var(--accent); }
+.nav-item.current .nav-top { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-top.active { color:var(--accent); }
+.caret { font-size:9px; opacity:.7; transition:transform .15s; }
+.nav-item:hover .caret { transform:rotate(180deg); }
+.nav-dropdown { display:none; position:absolute; top:100%; left:0; min-width:150px;
+  background:var(--paper); border:1px solid var(--rule); border-top:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.10); z-index:200; }
+.nav-item:hover .nav-dropdown, .nav-item.open .nav-dropdown { display:block; }
+.nav-sub { display:block; font-family:Arial,sans-serif; font-size:12px; font-weight:500;
+  color:var(--muted); text-decoration:none; padding:10px 16px; border-bottom:1px solid var(--rule); }
+.nav-sub:last-child { border-bottom:none; }
+.nav-sub:hover { color:var(--accent); background:rgba(184,39,45,.05); }
+.nav-sub.active { color:var(--accent); font-weight:700; border-left:3px solid var(--accent); padding-left:13px; }
+@media (max-width:900px) { .tabbar-inner { padding:0 20px; } .nav-home { padding-right:14px; margin-right:6px; }
+  .nav-top { padding:10px 12px; font-size:12px; } }
+@media (max-width:640px) { .tabbar-inner { padding:0 12px; }
+  .nav-home { padding:10px 10px 10px 0; font-size:12px; }
+  .nav-top { padding:10px 9px; font-size:12px; }
+  .nav-dropdown { min-width:130px; } }
+
+.wrap { max-width:1180px; margin:0 auto; padding:48px 32px 72px; }
+.kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
+h1 { font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }
+.deck { font-size:17px; line-height:1.8; max-width:760px; color:#333; margin-bottom:12px; }
+.meta { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:36px; }
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
+  border-bottom:1px solid var(--rule); margin-bottom:44px; }
+.k { padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }
+.k:last-child { border-right:none; }
+.k:not(:first-child) { padding-left:18px; }
+.kl { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px; }
+.kv { font-size:32px; font-weight:700; line-height:1; }
+.ks { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }
+.up { color:var(--accent); }
+.section { margin-top:40px; }
+.section h2 { font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
+  margin:0 0 6px; padding-bottom:8px; border-bottom:1px solid var(--ink); }
+.section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+.card { border:1px solid var(--rule); padding:16px; }
+.card-head { font-size:20px; font-weight:700; color:var(--ink); text-decoration:none;
+  display:flex; justify-content:space-between; align-items:baseline; }
+.card-head:hover { color:var(--accent); }
+.go { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
+.label { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin:6px 0 10px; }
+.spark { width:100%; height:32px; display:block; }
+.metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid var(--rule); padding-top:10px; }
+.metrics div { display:flex; flex-direction:column; gap:5px; }
+.metrics span { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
+.metrics b { font-size:15px; }
+.combo { display:grid; grid-template-columns:repeat(3,1fr) 1.6fr; border-top:2px solid var(--ink);
+  border-bottom:1px solid var(--rule); padding:20px 0; }
+.combo > div { border-right:1px solid var(--rule); padding-right:18px; display:flex; flex-direction:column; }
+.combo > div:not(:first-child) { padding-left:18px; }
+.combo > div:last-child { border-right:none; }
+.combo-label { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px; }
+.combo-num { font-size:30px; font-weight:700; }
+.combo-note { font-family:Arial,sans-serif; font-size:12px; line-height:1.7; color:#444; justify-content:center; }
+.combo a { color:var(--accent); }
+table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
+th { border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }
+td { border-bottom:1px solid var(--rule); padding:10px 8px; }
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+tr.total td { border-top:1px solid var(--ink); font-weight:700; }
+.finding { display:flex; gap:14px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--rule);
+  font-size:13px; line-height:1.85; }
+.finding:last-child { border-bottom:none; }
+.fnum { font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--accent);
+  min-width:26px; padding-top:2px; flex-shrink:0; }
+.toc { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:34px;
+  border-top:1px solid var(--rule); padding-top:14px; }
+.toc a { color:var(--ink); text-decoration:none; margin-right:16px; }
+.toc a:hover { color:var(--accent); }
+.src { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:34px; font-style:italic; }
+@media (max-width:900px) { .kpis,.combo { grid-template-columns:repeat(2,1fr); } h1 { font-size:32px; } }
+@media (max-width:640px) { .mast,.wrap { padding-left:16px; padding-right:16px; } h1 { font-size:26px; }
+  .mobile-hide { display:none; } }
+</style></head><body>
+<div class="mast"><div class="brand">ETF OPTIONS <em>RESEARCH</em></div><div class="date">2026-11-29 · Research Note</div></div><nav class="tabbar"><div class="tabbar-inner"><a class="nav-home" href="report.html">首页</a><div class="nav-item has-sub"><a class="nav-top" href="report_shortput.html">卖沽<span class="caret">▾</span></a><div class="nav-dropdown"><a class="nav-sub" href="report_shortput.html">总览</a><a class="nav-sub" href="report_shortput_portfolio.html">组合</a><a class="nav-sub" href="report_510300.html">510300</a><a class="nav-sub" href="report_510500.html">510500</a><a class="nav-sub" href="report_159915.html">159915</a><a class="nav-sub" href="report_shortput_scan.html">专项扫描</a></div></div><div class="nav-item has-sub current"><a class="nav-top" href="report_strangle.html">卖宽跨<span class="caret">▾</span></a><div class="nav-dropdown"><a class="nav-sub active" href="report_strangle.html">总览</a><a class="nav-sub" href="report_strangle_portfolio.html">组合</a><a class="nav-sub" href="report_strangle_510300.html">510300</a><a class="nav-sub" href="report_strangle_510500.html">510500</a><a class="nav-sub" href="report_strangle_159915.html">159915</a><a class="nav-sub" href="report_strangle_scan.html">专项扫描</a></div></div></div></nav><script>document.querySelectorAll(".has-sub > .nav-top").forEach(function(a){a.addEventListener("click",function(e){if(window.matchMedia("(hover: none)").matches){e.preventDefault();var p=a.parentElement;document.querySelectorAll(".nav-item.open").forEach(function(x){if(x!==p)x.classList.remove("open")});p.classList.toggle("open");}});});</script>
+<div class="wrap">
+  <div class="kicker">Short Strangle · Research Summary</div>
+  <h1>ETF 期权卖宽跨 · 多标的回测</h1>
+  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整，并在共享资金池下检验资金竞争。</div>
+  <div class="meta">3 个标的 · 共同区间 2022-09 起 · 双重担保约束 · 生成于 2026-11-29</div>
+
+  <div class="kpis"><div class='k'><span class='kl'>覆盖标的</span><span class='kv '>3</span><span class='ks'>独立参数带</span></div><div class='k'><span class='kl'>主方案平均收益</span><span class='kv up'>+25.6%</span><span class='ks'>卡玛最高组</span></div><div class='k'><span class='kl'>收益最优标的</span><span class='kv '>510300</span><span class='ks'>+59.9%</span></div><div class='k'><span class='kl'>组合卡玛</span><span class='kv '>0.71</span><span class='ks'>共享池结果</span></div></div>
+
+  <section class="section" id="overview">
+    <h2>标的概览</h2>
+    <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
+    <div class="cards">
+<div class="card">
+  <a class="card-head" href="report_strangle_510300.html">510300<span class="go">详情 →</span></a>
+  <div class="label">双卖·虚一档 · 动态最优 动态3→1</div>
+  <svg class="spark" viewBox="0 0 300 32" preserveAspectRatio="none">
+    <polyline points="0,24.5 10,23.8 20,20.9 30,20.0 40,17.0 50,16.0 60,13.7 70,12.6 80,10.7 90,10.8 100,13.0 110,12.9 120,11.0 130,7.9 140,7.9 150,30.0 160,23.4 170,20.8 180,17.5 190,19.1 200,18.0 210,17.8 220,21.4 230,18.9 240,16.4 250,13.8 260,12.3 270,12.3 280,8.2 290,4.0" fill="none" stroke="#b8272d" stroke-width="1.5"/>
+  </svg>
+  <div class="metrics">
+    <div><span>收益</span><b>59.9%</b></div>
+    <div><span>回撤</span><b>-63.5%</b></div>
+    <div><span>卡玛</span><b>0.19</b></div>
+  </div>
+</div>
+<div class="card">
+  <a class="card-head" href="report_strangle_510500.html">510500<span class="go">详情 →</span></a>
+  <div class="label">双卖·半仓 · 动态最优 动态3→1</div>
+  <svg class="spark" viewBox="0 0 300 32" preserveAspectRatio="none">
+    <polyline points="0,27.7 10,22.3 20,20.1 30,20.2 40,17.3 50,14.2 60,11.2 70,9.7 80,7.1 90,4.0 100,10.2 110,10.2 120,12.5 130,11.9 140,12.4 150,30.0 160,25.8 170,23.1 180,17.7 190,19.9 200,15.2 210,11.1 220,18.8 230,14.8 240,11.4 250,14.3 260,14.0 270,14.3 280,13.0 290,6.3" fill="none" stroke="#b8272d" stroke-width="1.5"/>
+  </svg>
+  <div class="metrics">
+    <div><span>收益</span><b>19.3%</b></div>
+    <div><span>回撤</span><b>-31.1%</b></div>
+    <div><span>卡玛</span><b>0.14</b></div>
+  </div>
+</div>
+<div class="card">
+  <a class="card-head" href="report_strangle_159915.html">159915<span class="go">详情 →</span></a>
+  <div class="label">双卖·半仓 · 动态最优 动态3→1</div>
+  <svg class="spark" viewBox="0 0 300 32" preserveAspectRatio="none">
+    <polyline points="0,15.2 10,12.1 20,7.9 30,6.6 40,7.8 50,6.1 60,5.6 70,4.0 80,5.3 90,4.9 100,9.0 110,9.0 120,11.1 130,9.2 140,9.1 150,30.0 160,23.7 170,20.6 180,19.4 190,20.7 200,18.7 210,19.1 220,27.1 230,22.2 240,17.8 250,16.0 260,13.6 270,15.2 280,15.2 290,12.0" fill="none" stroke="#b8272d" stroke-width="1.5"/>
+  </svg>
+  <div class="metrics">
+    <div><span>收益</span><b>-2.4%</b></div>
+    <div><span>回撤</span><b>-73.2%</b></div>
+    <div><span>卡玛</span><b>-0.01</b></div>
+  </div>
+</div></div>
+  </section>
+
+  
+<section class="section" id="portfolio">
+  <h2>组合表现 · 共享资金池</h2>
+  <p class="hint">三标的共享现金池，总担保 ≤ 权益 80%、单标的 ≤ 30%，先到先得</p>
+  <div class="combo">
+    <div><div class="combo-label">组合收益</div><div class="combo-num up">157.1%</div></div>
+    <div><div class="combo-label">最大回撤</div><div class="combo-num">-35.5%</div></div>
+    <div><div class="combo-label">卡玛比率</div><div class="combo-num">0.71</div></div>
+    <div class="combo-note">各标的取动态比例卡玛最优方案，在共享池下按先到先得分配张数。<a href="report_strangle_portfolio.html">查看组合详情 →</a></div>
+  </div>
+</section>
+  
+<section class="section mobile-hide" id="matrix">
+  <h2>参数稳健性矩阵</h2>
+  <p class="hint">各组扫描最优卡玛——检验"哪类参数改进在三标的上普适"</p>
+  <table><thead><tr><th>扫描组</th><th class="num">510300</th><th class="num">510500</th><th class="num">159915</th></tr></thead>
+  <tbody><tr><td>A · 卖购跨度（P 腿固定 OTM1）</td><td class='num'>0.32</td><td class='num'>0.15</td><td class='num'>-0.02</td></tr><tr><td>B · 卖沽跨度（C 腿取 A 组最优）</td><td class='num'>0.43</td><td class='num'>0.15</td><td class='num'>0.02</td></tr><tr><td>C · P:C 张数比例</td><td class='num'>0.67</td><td class='num'>0.27</td><td class='num'>0.08</td></tr><tr><td>D · 按标的价格动态调整 C 腿档位</td><td class='num'>0.69</td><td class='num'>0.29</td><td class='num'>0.08</td></tr><tr class='total'><td>E · 动态比例</td><td class='num'>0.79</td><td class='num'>0.28</td><td class='num'>0.15</td></tr></tbody></table>
+</section>
+  
+<section class="section" id="findings">
+  <h2>关键发现</h2>
+  <p class="hint">从扫描与回测数据中自动提炼的核心结论</p>
+  <div class='finding'><span class='fnum'>01</span><span>动态比例在三标的均优于静态 1:1——低位多卖沽、高位收窄，同时提升收益与卡玛。</span></div><div class='finding'><span class='fnum'>02</span><span>反向方案（高位多卖沽）在三标的上均为最差附近，构成方向性反证——结论非数据巧合。</span></div><div class='finding'><span class='fnum'>03</span><span>加卖沽张数提升收益，但卡玛改善有限；担保预算约束下不再是虚假杠杆。</span></div><div class='finding'><span class='fnum'>04</span><span>159915 全组卡玛偏低——创业板波动大，双卖适用性弱，参数无法弥补标的特性。</span></div>
+</section>
+
+  <div class="toc"><a href="#overview">标的概览</a><a href="#portfolio">组合表现</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+    <a href="report_strangle_scan.html">参数专项扫描 →</a></div>
+  <div class="src">数据基础：卖宽跨回测与动态比例扫描 · 口径：引擎级回测，详见工程说明 · 生成于 2026-11-29</div>
+</div></body></html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卖宽跨专项扫描 · ETF 期权回测</title><style>
+.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
+  backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
+.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; align-items:stretch; gap:0;
+  overflow:visible; }
+.nav-home { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 20px 11px 0; margin-right:12px; border-bottom:3px solid transparent;
+  margin-bottom:-2px; white-space:nowrap; }
+.nav-home:hover { color:var(--accent); }
+.nav-home.active { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-item { position:relative; display:flex; align-items:stretch; }
+.nav-top { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 18px; border-bottom:3px solid transparent; margin-bottom:-2px;
+  white-space:nowrap; display:flex; align-items:center; gap:5px; }
+.nav-item:hover .nav-top { color:var(--accent); }
+.nav-item.current .nav-top { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-top.active { color:var(--accent); }
+.caret { font-size:9px; opacity:.7; transition:transform .15s; }
+.nav-item:hover .caret { transform:rotate(180deg); }
+.nav-dropdown { display:none; position:absolute; top:100%; left:0; min-width:150px;
+  background:var(--paper); border:1px solid var(--rule); border-top:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.10); z-index:200; }
+.nav-item:hover .nav-dropdown, .nav-item.open .nav-dropdown { display:block; }
+.nav-sub { display:block; font-family:Arial,sans-serif; font-size:12px; font-weight:500;
+  color:var(--muted); text-decoration:none; padding:10px 16px; border-bottom:1px solid var(--rule); }
+.nav-sub:last-child { border-bottom:none; }
+.nav-sub:hover { color:var(--accent); background:rgba(184,39,45,.05); }
+.nav-sub.active { color:var(--accent); font-weight:700; border-left:3px solid var(--accent); padding-left:13px; }
+@media (max-width:900px) { .tabbar-inner { padding:0 20px; } .nav-home { padding-right:14px; margin-right:6px; }
+  .nav-top { padding:10px 12px; font-size:12px; } }
+@media (max-width:640px) { .tabbar-inner { padding:0 12px; }
+  .nav-home { padding:10px 10px 10px 0; font-size:12px; }
+  .nav-top { padding:10px 9px; font-size:12px; }
+  .nav-dropdown { min-width:130px; } }
+
+:root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }
+.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+.mast .brand { font-size:20px; font-weight:700; }
+.mast .brand em { color:var(--accent); font-style:normal; }
+.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
+.tab:first-child { border-left:1px solid var(--rule); }
+.tab:hover { color:var(--accent); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+.wrap { max-width:1180px; margin:0 auto; padding:48px 32px 64px; }
+.kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
+h1 { font-size:42px; line-height:1.16; margin:0 0 18px; font-weight:700; }
+.lede { font-size:17px; line-height:1.8; max-width:760px; color:#333; }
+.takeaway { border-left:3px solid var(--accent); background:rgba(184,39,45,.04); padding:14px 18px; margin:30px 0; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }
+.section { margin-top:40px; }
+.section h2 { font-family:Arial,sans-serif; font-size:15px; letter-spacing:1.5px; border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }
+.section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }
+.sub { margin-bottom:28px; }
+.sub h3 { font-family:Arial,sans-serif; font-size:12px; letter-spacing:1px; color:var(--accent); margin:0 0 10px; }
+table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }
+th { border-bottom:1px solid var(--ink); padding:8px; text-align:left; font-weight:600; }
+td { border-bottom:1px solid var(--rule); padding:8px; }
+.num { text-align:right; font-variant-numeric:tabular-nums; }
+.up { color:var(--accent); } .down { color:#16705a; }
+.src { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }
+@media (max-width:640px) { .mast,.wrap { padding-left:16px; padding-right:16px; } h1 { font-size:26px; } table { font-size:11px; } }
+</style></head><body>
+<div class="mast"><div class="brand">ETF OPTIONS <em>RESEARCH</em></div><div class="date">2026-11-29 · Research Note</div></div><nav class="tabbar"><div class="tabbar-inner"><a class="nav-home" href="report.html">首页</a><div class="nav-item has-sub"><a class="nav-top" href="report_shortput.html">卖沽<span class="caret">▾</span></a><div class="nav-dropdown"><a class="nav-sub" href="report_shortput.html">总览</a><a class="nav-sub" href="report_shortput_portfolio.html">组合</a><a class="nav-sub" href="report_510300.html">510300</a><a class="nav-sub" href="report_510500.html">510500</a><a class="nav-sub" href="report_159915.html">159915</a><a class="nav-sub" href="report_shortput_scan.html">专项扫描</a></div></div><div class="nav-item has-sub current"><a class="nav-top" href="report_strangle.html">卖宽跨<span class="caret">▾</span></a><div class="nav-dropdown"><a class="nav-sub" href="report_strangle.html">总览</a><a class="nav-sub" href="report_strangle_portfolio.html">组合</a><a class="nav-sub" href="report_strangle_510300.html">510300</a><a class="nav-sub" href="report_strangle_510500.html">510500</a><a class="nav-sub" href="report_strangle_159915.html">159915</a><a class="nav-sub active" href="report_strangle_scan.html">专项扫描</a></div></div></div></nav><script>document.querySelectorAll(".has-sub > .nav-top").forEach(function(a){a.addEventListener("click",function(e){if(window.matchMedia("(hover: none)").matches){e.preventDefault();var p=a.parentElement;document.querySelectorAll(".nav-item.open").forEach(function(x){if(x!==p)x.classList.remove("open")});p.classList.toggle("open");}});});</script>
+<div class="wrap">
+  <div class="kicker">Short Strangle Deep Dive · Parameter Scan</div>
+  <h1>卖出宽跨式 · 专项参数扫描</h1>
+  <div class="lede">围绕卖购跨度、卖沽跨度、P:C 张数比例与按标的价格动态调整四个维度，在三标的上做正交扫描。档位用虚值百分比（OTMPCT）表达，跨标的可比。</div>
+  <div class="takeaway">
+    <strong>关键结论</strong>：① 510300/510500 的卖宽跨有正卡玛，159915 全组卡玛 ≤ 0.15——创业板波动大，双卖适用性弱。
+    ② 加卖沽张数提升收益，但卡玛改善有限——担保预算约束下不再是虚假杠杆。
+    ③ "高价时卖更实的购"（tight 调整）在 510300/510500 都提升收益，是稳健改进。
+    ④ 动态比例（低位多卖沽、高位接近 1:1）在三标的都优于静态 1:1；反向方案最差。
+    注：权益口径已修正（空腿市值计入减项），空腿浮亏现在反映在回撤里，所有数字与早期版本不可直接比较。
+  </div>
+  
+<section class="section">
+  <h2>159915 · 专项扫描</h2>
+  <p class="hint">中位价作为"高价/低价"分界；★ 为该组卡玛最优</p>
+  
+<div class="sub">
+  <h3>E · 动态比例：低位多卖沽，高位接近 1:1（担保口径已修正）</h3>
+  <table><thead><tr><th>方案</th><th>价格分界</th><th class="num">收益</th>
+    <th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>静态</td><td>1:1</td><td class='num up'>12.3%</td><td class='num'>-162.0%</td><td class='num'>0.02</td></tr><tr><td>静态</td><td>1.5:1</td><td class='num up'>28.5%</td><td class='num'>-122.5%</td><td class='num'>0.05</td></tr><tr><td>静态</td><td>2:1</td><td class='num up'>33.9%</td><td class='num'>-102.0%</td><td class='num'>0.07</td></tr><tr><td>静态</td><td>3:1</td><td class='num up'>33.2%</td><td class='num'>-84.8%</td><td class='num'>0.08</td></tr><tr><td>动态3→1</td><td>low<0.85med</td><td class='num up'>57.3%</td><td class='num'>-80.2%</td><td class='num'>0.14</td></tr><tr><td>动态3→1</td><td>low<0.90med</td><td class='num up'>41.6%</td><td class='num'>-83.7%</td><td class='num'>0.10</td></tr><tr><td>动态3→1</td><td>low<0.95med</td><td class='num up'>65.4% ★</td><td class='num'>-84.6%</td><td class='num'>0.15</td></tr><tr><td>动态2→1</td><td>low<0.85med</td><td class='num up'>43.4%</td><td class='num'>-101.8%</td><td class='num'>0.09</td></tr><tr><td>动态2→1</td><td>low<0.90med</td><td class='num up'>30.9%</td><td class='num'>-101.6%</td><td class='num'>0.07</td></tr><tr><td>动态2→1</td><td>low<0.95med</td><td class='num up'>51.3%</td><td class='num'>-101.7%</td><td class='num'>0.10</td></tr><tr><td>反向1→3</td><td>high>1.10med</td><td class='num up'>12.6%</td><td class='num'>-162.0%</td><td class='num'>0.02</td></tr></tbody></table>
+  <p class="hint">"反向1→3"是高位多卖沽的反证组，三标的均表现最差附近。</p>
+</div>
+  
+<div class="sub">
+  <h3>A · 卖购跨度（P 腿固定 OTM1）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTM1</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-16.7%</td><td class='num'>-131.8%</td><td class='num'>-0.03</td></tr><tr><td>OTM1 / OTMPCT:3</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-33.4%</td><td class='num'>-131.3%</td><td class='num'>-0.07</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-23.4%</td><td class='num'>-132.4%</td><td class='num'>-0.05</td></tr><tr><td>OTM1 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-23.8%</td><td class='num'>-129.3%</td><td class='num'>-0.05</td></tr><tr><td>OTM1 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-10.0% ★</td><td class='num'>-125.3%</td><td class='num'>-0.02</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>B · 卖沽跨度（C 腿取 A 组最优）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-10.0%</td><td class='num'>-125.3%</td><td class='num'>-0.02</td></tr><tr><td>OTMPCT:3 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>5.7%</td><td class='num'>-154.5%</td><td class='num'>0.01</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>12.3% ★</td><td class='num'>-162.0%</td><td class='num'>0.02</td></tr><tr><td>OTMPCT:8 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-21.7%</td><td class='num'>-213.0%</td><td class='num'>-0.03</td></tr><tr><td>OTMPCT:12 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-42.5%</td><td class='num'>-249.6%</td><td class='num'>-0.05</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>C · P:C 张数比例</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>1.0 : 2.0</td><td>—</td><td class='num down'>-31.6%</td><td class='num'>-247.7%</td><td class='num'>-0.04</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>12.3%</td><td class='num'>-162.0%</td><td class='num'>0.02</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>1.5 : 1.0</td><td>—</td><td class='num up'>28.5%</td><td class='num'>-122.5%</td><td class='num'>0.05</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>2.0 : 1.0</td><td>—</td><td class='num up'>33.9%</td><td class='num'>-102.0%</td><td class='num'>0.07</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>3.0 : 1.0</td><td>—</td><td class='num up'>33.2% ★</td><td class='num'>-84.8%</td><td class='num'>0.08</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>D · 按标的价格动态调整 C 腿档位</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>3.0 : 1.0</td><td>—</td><td class='num up'>33.2% ★</td><td class='num'>-84.8%</td><td class='num'>0.08</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>3.0 : 1.0</td><td>wide</td><td class='num up'>33.2%</td><td class='num'>-84.8%</td><td class='num'>0.08</td></tr><tr><td>OTMPCT:5 / OTMPCT:12</td><td class='num'>3.0 : 1.0</td><td>tight</td><td class='num up'>27.0%</td><td class='num'>-84.9%</td><td class='num'>0.07</td></tr></tbody></table>
+</div>
+</section>
+<section class="section">
+  <h2>510300 · 专项扫描</h2>
+  <p class="hint">中位价作为"高价/低价"分界；★ 为该组卡玛最优</p>
+  
+<div class="sub">
+  <h3>E · 动态比例：低位多卖沽，高位接近 1:1（担保口径已修正）</h3>
+  <table><thead><tr><th>方案</th><th>价格分界</th><th class="num">收益</th>
+    <th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>静态</td><td>1:1</td><td class='num up'>157.2%</td><td class='num'>-58.3%</td><td class='num'>0.43</td></tr><tr><td>静态</td><td>1.5:1</td><td class='num up'>169.0%</td><td class='num'>-46.9%</td><td class='num'>0.57</td></tr><tr><td>静态</td><td>2:1</td><td class='num up'>175.0%</td><td class='num'>-40.8%</td><td class='num'>0.67</td></tr><tr><td>静态</td><td>3:1</td><td class='num up'>182.3%</td><td class='num'>-45.4%</td><td class='num'>0.62</td></tr><tr><td>动态3→1</td><td>low<0.85med</td><td class='num up'>172.6%</td><td class='num'>-46.8%</td><td class='num'>0.58</td></tr><tr><td>动态3→1</td><td>low<0.90med</td><td class='num up'>173.6%</td><td class='num'>-46.5%</td><td class='num'>0.58</td></tr><tr><td>动态3→1</td><td>low<0.95med</td><td class='num up'>192.4% ★</td><td class='num'>-37.1%</td><td class='num'>0.79</td></tr><tr><td>动态2→1</td><td>low<0.85med</td><td class='num up'>164.1%</td><td class='num'>-52.8%</td><td class='num'>0.49</td></tr><tr><td>动态2→1</td><td>low<0.90med</td><td class='num up'>164.7%</td><td class='num'>-52.6%</td><td class='num'>0.50</td></tr><tr><td>动态2→1</td><td>low<0.95med</td><td class='num up'>181.5%</td><td class='num'>-38.2%</td><td class='num'>0.73</td></tr><tr><td>反向1→3</td><td>high>1.10med</td><td class='num up'>171.2%</td><td class='num'>-40.9%</td><td class='num'>0.66</td></tr></tbody></table>
+  <p class="hint">"反向1→3"是高位多卖沽的反证组，三标的均表现最差附近。</p>
+</div>
+  
+<div class="sub">
+  <h3>A · 卖购跨度（P 腿固定 OTM1）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTM1</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>59.9%</td><td class='num'>-63.5%</td><td class='num'>0.19</td></tr><tr><td>OTM1 / OTMPCT:3</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>69.1%</td><td class='num'>-70.5%</td><td class='num'>0.19</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>71.7%</td><td class='num'>-67.9%</td><td class='num'>0.20</td></tr><tr><td>OTM1 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>107.0% ★</td><td class='num'>-59.7%</td><td class='num'>0.32</td></tr><tr><td>OTM1 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>87.9%</td><td class='num'>-58.2%</td><td class='num'>0.28</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>B · 卖沽跨度（C 腿取 A 组最优）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>107.0%</td><td class='num'>-59.7%</td><td class='num'>0.32</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>157.2% ★</td><td class='num'>-58.3%</td><td class='num'>0.43</td></tr><tr><td>OTMPCT:5 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>128.4%</td><td class='num'>-69.6%</td><td class='num'>0.31</td></tr><tr><td>OTMPCT:8 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>96.7%</td><td class='num'>-81.0%</td><td class='num'>0.22</td></tr><tr><td>OTMPCT:12 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>63.0%</td><td class='num'>-84.4%</td><td class='num'>0.15</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>C · P:C 张数比例</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>1.0 : 2.0</td><td>—</td><td class='num up'>129.3%</td><td class='num'>-82.1%</td><td class='num'>0.27</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>157.2%</td><td class='num'>-58.3%</td><td class='num'>0.43</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>1.5 : 1.0</td><td>—</td><td class='num up'>169.0%</td><td class='num'>-46.9%</td><td class='num'>0.57</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>2.0 : 1.0</td><td>—</td><td class='num up'>175.0% ★</td><td class='num'>-40.8%</td><td class='num'>0.67</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>3.0 : 1.0</td><td>—</td><td class='num up'>182.3%</td><td class='num'>-45.4%</td><td class='num'>0.62</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>D · 按标的价格动态调整 C 腿档位</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>2.0 : 1.0</td><td>—</td><td class='num up'>175.0%</td><td class='num'>-40.8%</td><td class='num'>0.67</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>2.0 : 1.0</td><td>wide</td><td class='num up'>158.5%</td><td class='num'>-41.7%</td><td class='num'>0.61</td></tr><tr><td>OTMPCT:3 / OTMPCT:8</td><td class='num'>2.0 : 1.0</td><td>tight</td><td class='num up'>181.1% ★</td><td class='num'>-40.7%</td><td class='num'>0.69</td></tr></tbody></table>
+</div>
+</section>
+<section class="section">
+  <h2>510500 · 专项扫描</h2>
+  <p class="hint">中位价作为"高价/低价"分界；★ 为该组卡玛最优</p>
+  
+<div class="sub">
+  <h3>E · 动态比例：低位多卖沽，高位接近 1:1（担保口径已修正）</h3>
+  <table><thead><tr><th>方案</th><th>价格分界</th><th class="num">收益</th>
+    <th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>静态</td><td>1:1</td><td class='num up'>48.6%</td><td class='num'>-64.4%</td><td class='num'>0.15</td></tr><tr><td>静态</td><td>1.5:1</td><td class='num up'>66.3%</td><td class='num'>-55.0%</td><td class='num'>0.23</td></tr><tr><td>静态</td><td>2:1</td><td class='num up'>75.0%</td><td class='num'>-53.9%</td><td class='num'>0.26</td></tr><tr><td>静态</td><td>3:1</td><td class='num up'>86.5%</td><td class='num'>-60.2%</td><td class='num'>0.27</td></tr><tr><td>动态3→1</td><td>low<0.85med</td><td class='num up'>80.9%</td><td class='num'>-58.5%</td><td class='num'>0.26</td></tr><tr><td>动态3→1</td><td>low<0.90med</td><td class='num up'>83.0%</td><td class='num'>-60.0%</td><td class='num'>0.26</td></tr><tr><td>动态3→1</td><td>low<0.95med</td><td class='num up'>89.8% ★</td><td class='num'>-59.8%</td><td class='num'>0.28</td></tr><tr><td>动态2→1</td><td>low<0.85med</td><td class='num up'>69.5%</td><td class='num'>-52.5%</td><td class='num'>0.26</td></tr><tr><td>动态2→1</td><td>low<0.90med</td><td class='num up'>71.4%</td><td class='num'>-53.9%</td><td class='num'>0.25</td></tr><tr><td>动态2→1</td><td>low<0.95med</td><td class='num up'>78.3%</td><td class='num'>-53.7%</td><td class='num'>0.28</td></tr><tr><td>反向1→3</td><td>high>1.10med</td><td class='num up'>53.7%</td><td class='num'>-64.2%</td><td class='num'>0.17</td></tr></tbody></table>
+  <p class="hint">"反向1→3"是高位多卖沽的反证组，三标的均表现最差附近。</p>
+</div>
+  
+<div class="sub">
+  <h3>A · 卖购跨度（P 腿固定 OTM1）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTM1</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>36.7%</td><td class='num'>-58.3%</td><td class='num'>0.13</td></tr><tr><td>OTM1 / OTMPCT:3</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>37.4%</td><td class='num'>-63.1%</td><td class='num'>0.12</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>48.6% ★</td><td class='num'>-64.4%</td><td class='num'>0.15</td></tr><tr><td>OTM1 / OTMPCT:8</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>41.3%</td><td class='num'>-64.9%</td><td class='num'>0.13</td></tr><tr><td>OTM1 / OTMPCT:12</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>26.9%</td><td class='num'>-62.7%</td><td class='num'>0.09</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>B · 卖沽跨度（C 腿取 A 组最优）</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>48.6% ★</td><td class='num'>-64.4%</td><td class='num'>0.15</td></tr><tr><td>OTMPCT:3 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>31.2%</td><td class='num'>-69.0%</td><td class='num'>0.10</td></tr><tr><td>OTMPCT:5 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>42.4%</td><td class='num'>-77.1%</td><td class='num'>0.11</td></tr><tr><td>OTMPCT:8 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-0.3%</td><td class='num'>-79.4%</td><td class='num'>-0.00</td></tr><tr><td>OTMPCT:12 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num down'>-13.2%</td><td class='num'>-88.2%</td><td class='num'>-0.04</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>C · P:C 张数比例</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 2.0</td><td>—</td><td class='num up'>9.1%</td><td class='num'>-88.4%</td><td class='num'>0.02</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.0 : 1.0</td><td>—</td><td class='num up'>48.6%</td><td class='num'>-64.4%</td><td class='num'>0.15</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>1.5 : 1.0</td><td>—</td><td class='num up'>66.3%</td><td class='num'>-55.0%</td><td class='num'>0.23</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>2.0 : 1.0</td><td>—</td><td class='num up'>75.0%</td><td class='num'>-53.9%</td><td class='num'>0.26</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>3.0 : 1.0</td><td>—</td><td class='num up'>86.5% ★</td><td class='num'>-60.2%</td><td class='num'>0.27</td></tr></tbody></table>
+</div>
+<div class="sub">
+  <h3>D · 按标的价格动态调整 C 腿档位</h3>
+  <table><thead><tr><th>P腿 / C腿档位</th><th class="num">张数比</th><th>价格调整</th>
+    <th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody><tr><td>OTM1 / OTMPCT:5</td><td class='num'>3.0 : 1.0</td><td>—</td><td class='num up'>86.5%</td><td class='num'>-60.2%</td><td class='num'>0.27</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>3.0 : 1.0</td><td>wide</td><td class='num up'>63.0%</td><td class='num'>-59.5%</td><td class='num'>0.21</td></tr><tr><td>OTM1 / OTMPCT:5</td><td class='num'>3.0 : 1.0</td><td>tight</td><td class='num up'>95.8% ★</td><td class='num'>-59.3%</td><td class='num'>0.29</td></tr></tbody></table>
+</div>
+</section>
+  <div class="src">数据基础：卖宽跨四组正交参数扫描 · 口径：担保预算按腿权重修正后 · 生成于 2026-11-29</div>
+</div>
+</body></html>

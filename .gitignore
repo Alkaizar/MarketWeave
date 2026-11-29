@@ -9,6 +9,8 @@ data/**/*.parquet
 derived/
 outputs/backtest/*
 !outputs/backtest/.gitkeep
+# HTML 报告入库：供 GitHub Pages 直接发布
+!outputs/backtest/*.html
 outputs/figures/*
 outputs/tables/*
 outputs/reports/*
