@@ -12,14 +12,25 @@ from __future__ import annotations
 import argparse
 import math
 
+from scipy.stats import norm
+
 EULER_GAMMA = 0.5772156649
 
 
 def expected_max_sharpe(n_trials: int, sr_std: float = 1.0) -> float:
-    """N 次独立试验下，纯噪声的期望最大夏普（False Strategy Theorem）。"""
+    """N 次独立试验下，纯噪声的期望最大夏普（False Strategy Theorem）。
+
+    Bailey & López de Prado (2014) 公式 5：
+        E[max SR] = σ_SR × [(1−γ)·Φ⁻¹(1−1/N) + γ·Φ⁻¹(1−1/(N·e))]
+    必须用正态分位数的精确值。早期版本的渐进展开近似
+    √(2lnN)·(1−γ/(2lnN)) + γ/√(2lnN) 在 N=38~262 时高估 17~24%，
+    会系统性压低 DSR，已废弃（2026-11-30）。
+    """
     n = max(int(n_trials), 2)
-    z = math.sqrt(2 * math.log(n))
-    return sr_std * (z * (1 - EULER_GAMMA / (2 * math.log(n))) + EULER_GAMMA / z)
+    return sr_std * (
+        (1 - EULER_GAMMA) * norm.ppf(1 - 1 / n)
+        + EULER_GAMMA * norm.ppf(1 - 1 / (n * math.e))
+    )
 
 
 def deflated_sharpe_ratio(

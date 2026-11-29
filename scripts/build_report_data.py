@@ -24,6 +24,7 @@ import yaml
 
 from optionlab.backtest import load_backtest_config, run_backtest
 from optionlab.backtest.config import BacktestConfig, BandParams, CountBandParams
+from optionlab.backtest.engine import prepare_data
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
@@ -115,11 +116,16 @@ def build_symbol(symbol: str, registry: dict) -> dict:
     variants = all_variants(registry, report_only=True)
     results: dict[str, dict] = {}
 
+    # 一次预处理、全变体复用：prepare_data 约 3s，逐变体重载会浪费数分钟
+    pre_cfg = load_backtest_config()
+    pre_cfg.backtest.symbol = symbol
+    preloaded = prepare_data(pre_cfg)
+
     for variant in variants:
         key = variant["key"]
         cfg = apply_params(variant)
         cfg.backtest.symbol = symbol
-        result = run_backtest(cfg)
+        result = run_backtest(cfg, preloaded=preloaded)
         p = result.performance
         results[key] = {"variant": variant, "result": result, "config": cfg}
         print(
@@ -135,7 +141,7 @@ def build_symbol(symbol: str, registry: dict) -> dict:
 
     # ATM 无净贷记对照：与主方案同配置，只关净贷记
     bl_cfg = primary_cfg.model_copy(deep=True)
-    baseline = run_backtest(bl_cfg, net_credit_enabled=False)
+    baseline = run_backtest(bl_cfg, net_credit_enabled=False, preloaded=preloaded)
 
     eq = primary.equity_curve
     dates = eq["date"].dt.strftime("%Y-%m-%d").tolist()
