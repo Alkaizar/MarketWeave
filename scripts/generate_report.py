@@ -72,10 +72,13 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
         target = str(t.get("roll_target", ""))
         is_final = target == "FINAL CLOSE"
 
-        if idx == 0:
+        # 开仓事件：首笔，以及"离场后隔日重新入场"（趋势过滤等策略）。
+        # 移仓时本笔 entry_date == 上笔 exit_date，已合并进平仓行，不重复建。
+        if entry not in events:
+            is_first = idx == 0
             events[entry] = {
                 "date": entry,
-                "action": "首次开仓 Initial Entry",
+                "action": "首次开仓 Initial Entry" if is_first else "重新开仓 Re-entry",
                 "spot": float(t.get("spot_at_entry") or 0.0),
                 "closed": "—",
                 "closed_mat": "",
@@ -84,10 +87,10 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
                 "close_cost": 0.0,
                 "premium": float(t.get("entry_premium") or 0.0),
                 "net_cf": entry_cf,
-                "cum_cf": entry_cf,
+                "cum_cf": cum_cash,
                 "count": int(t.get("contracts_count") or 0),
                 "period_pnl": 0.0,
-                "cum_pnl": 0.0,
+                "cum_pnl": cumulative,
             }
             cum_cash += entry_cf
             events[entry]["cum_cf"] = cum_cash
