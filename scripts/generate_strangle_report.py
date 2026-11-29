@@ -25,6 +25,10 @@ def _pct(v: float | None) -> str:
     return "—" if v is None else f"{v * 100:.1f}%"
 
 
+def _ratio(v: float | None) -> str:
+    return "—" if v is None else f"{v:.2f}"
+
+
 def build_scan_html() -> str:
     data = json.loads(DATA.read_text(encoding="utf-8"))
     symbols = list(data["symbols"])
@@ -222,17 +226,70 @@ a {{ color:var(--accent); }}
 
 
 def build_strangle_detail(symbol: str) -> str:
-    """卖宽跨单标的详情页：绩效、参数对照、权益曲线、逐笔明细。"""
+    """卖宽跨单标的详情页：与卖沽同构的六章结构。"""
     from generate_report import build_nav
     nav = build_nav(f"strangle_{symbol}")
     ml = json.loads(MULTILEG_DATA.read_text(encoding="utf-8"))
+    scan = json.loads(DATA.read_text(encoding="utf-8"))["symbols"][symbol]
+    dynamic = json.loads(DYNAMIC_DATA.read_text(encoding="utf-8"))["symbols"][symbol]
+    put_data = json.loads(REPORT_DATA.read_text(encoding="utf-8"))
+
     variants = ml["symbols"][symbol]["short_strangle"]["variants"]
     primary_key = max(variants, key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9)
     primary = variants[primary_key]
     perf = primary["perf"]
     dates = _dates_for(symbol, len(primary["equity"]))
 
-    # 绩效表
+    # 买入持有基准（来自卖沽数据，同一标的区间）
+    bh = None
+    for key, bench in put_data["symbols"][symbol]["benchmarks"].items():
+        if "buy" in key.lower() or "持有" in str(bench.get("label", "")):
+            bh = bench
+            break
+    if bh is None:
+        bh = next(iter(put_data["symbols"][symbol]["benchmarks"].values()))
+    bh_perf = bh["perf"]
+
+    # 风险收益：跨策略族对照
+    fam_rows = []
+    for fam, fam_data in ml["symbols"][symbol].items():
+        vs = fam_data.get("variants", {})
+        if not vs:
+            continue
+        best = max(vs.values(), key=lambda v: v["perf"].get("calmar_ratio") or -9)
+        fam_rows.append((best["perf"].get("calmar_ratio") or -9, fam_data.get("label", fam), best["perf"]))
+    fam_rows.sort(reverse=True, key=lambda x: x[0])
+    risk_rows = "".join(
+        f"<tr><td>{label}</td><td class='num'>{_pct(p['total_return'])}</td>"
+        f"<td class='num'>{_pct(p['max_drawdown'])}</td>"
+        f"<td class='num'>{p['calmar_ratio']:.2f}</td>"
+        f"<td class='num'>{p['win_rate']:.1%}</td></tr>"
+        for _, label, p in fam_rows
+    ) + (
+        f"<tr class='total'><td>买入持有基准</td><td class='num'>{_pct(bh_perf['total_return'])}</td>"
+        f"<td class='num'>{_pct(bh_perf['max_drawdown'])}</td>"
+        f"<td class='num'>{_ratio(bh_perf.get('calmar_ratio'))}</td><td class='num'>—</td></tr>"
+    )
+
+    # 参数敏感：四组扫描（取该标的，显示各组最优）
+    sens_rows = []
+    for gkey, title in GROUPS.items():
+        pts = scan[gkey]
+        best = max(pts, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+        sens_rows.append(
+            f"<tr><td>{title}</td><td>{best['p_mny']} / {best['c_mny']}</td>"
+            f"<td class='num'>{_pct(best['ret'])}</td>"
+            f"<td class='num'>{best['calmar']:.2f}</td></tr>"
+        )
+    d_best = max(dynamic, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+    sens_rows.append(
+        f"<tr class='total'><td>E · 动态比例最优</td><td>{d_best['group']}</td>"
+        f"<td class='num'>{_pct(d_best['ret'])}</td>"
+        f"<td class='num'>{d_best['calmar']:.2f}</td></tr>"
+    )
+    sens_html = "".join(sens_rows)
+
+    # 绩效表（参数对照）
     perf_rows = "".join(
         f"<tr{' class=best' if k == primary_key else ''}><td>{v['label']}</td>"
         f"<td class='num'>{_pct(v['perf']['total_return'])}</td>"
@@ -243,7 +300,6 @@ def build_strangle_detail(symbol: str) -> str:
         for k, v in variants.items()
     )
 
-    # 逐笔明细（最近 40 笔）
     trades = primary["trades"][-40:]
     trade_rows = "".join(
         f"<tr><td>{t['date']}</td><td>{t['leg']} {t['direction']}</td>"
@@ -267,28 +323,38 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia
 h1 {{ font-size:34px; font-weight:700; margin:0 0 10px; }}
 h2 {{ font-family:Arial,sans-serif; font-size:13px; letter-spacing:1.5px; text-transform:uppercase;
   margin:32px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
+h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; letter-spacing:.5px; }}
 .subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:26px; }}
-.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); border-top:2px solid var(--ink);
+.tldr {{ border-left:3px solid var(--accent); padding:4px 0 4px 18px; margin-bottom:28px; }}
+.tldr p {{ margin:8px 0; font-size:13px; line-height:1.85; }}
+.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:28px; }}
 .card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
 .card:last-child {{ border-right:none; }}
 .card:not(:first-child) {{ padding-left:16px; }}
 .card .label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-bottom:8px; }}
-.card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
+.card .value {{ font-size:25px; font-weight:700; line-height:1.1; }}
 .up {{ color:var(--accent); }} .down {{ color:#16705a; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
 th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
 td {{ border-bottom:1px solid var(--rule); padding:9px 8px; }}
 .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 tr.best td {{ background:rgba(184,39,45,.05); font-weight:600; }}
+tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 #equity {{ width:100%; height:340px; }}
 .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); line-height:1.7; margin-top:10px; }}
+.risk {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:10px 14px; font-family:Arial,sans-serif; font-size:12px; line-height:1.7; margin-top:12px; }}
 details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12px; font-weight:600;
   padding:10px 0; border-bottom:1px solid var(--rule); }}
 .table-wrap {{ overflow-x:auto; }}
+.note {{ font-family:Arial,sans-serif; font-size:13px; color:#444; line-height:1.85; }}
+.note li {{ margin-bottom:6px; }}
+.mobile-hide {{ display:none; }}
 .footer {{ margin-top:32px; padding-top:16px; border-top:1px solid var(--rule);
   font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }}
-@media (max-width:640px) {{ .mast,.container {{ padding-left:16px; padding-right:16px; }} h1 {{ font-size:24px; }} }}
+@media (max-width:640px) {{ .mast,.container {{ padding-left:16px; padding-right:16px; }}
+  h1 {{ font-size:24px; }} .mobile-hide {{ display:none !important; }} }}
 """
     import json as _json
     eq_json = _json.dumps(primary["equity"], ensure_ascii=False)
@@ -301,26 +367,66 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
 {nav}
 <div class="container">
 <h1>{symbol} · 卖出宽跨式回测</h1>
-<div class="subtitle">Short Strangle · 共同区间 2022-09-19 起 · 初始资金 ¥1,000,000 · 主方案 {primary['label']}</div>
+<div class="subtitle">Short Strangle Rolling · 初始资金 ¥1,000,000 · {dates[0]} ~ {dates[-1]}（{len(dates)} 个交易日）· 生成于 {date.today().isoformat()}</div>
+
+<h2>回测结论<span class="en">Backtest Conclusion</span></h2>
+<div class="tldr">
+<p><strong>整体思路</strong>：同时卖出虚值认沽与认购，赚取时间价值；临近到期双向平仓滚动移仓。P 腿负责下行接货，C 腿负责上方让渡，净权利金为当期收入。</p>
+<p><strong>主方案</strong>：{primary['label']}——累计收益 {_pct(perf['total_return'])}、最大回撤 {_pct(perf['max_drawdown'])}、卡玛 {perf['calmar_ratio']:.2f}，为本地卡玛最高方案。</p>
+<p>买入持有收益 {_pct(bh_perf['total_return'])}、最大回撤 {_pct(bh_perf['max_drawdown'])}；卖宽跨以双向义务换取时间价值，收益来源与单边持有完全不同。</p>
+<p><strong>净贷记</strong>：滚仓 {primary['n_rolls']} 次，现金流不等于利润——旧仓亏损在买回时已实现，逐笔盈亏见下方明细。</p>
+<p><strong>风险</strong>：卖宽跨双向暴露，极端行情下亏损理论上无限；张数按担保预算约束，不保留裸卖的无限杠杆。</p>
+</div>
+
 <div class="cards">
   <div class="card"><div class="label">累计收益</div><div class="value up">{_pct(perf['total_return'])}</div></div>
+  <div class="card"><div class="label">年化收益</div><div class="value">{_pct(perf['annualized_return'])}</div></div>
   <div class="card"><div class="label">最大回撤</div><div class="value">{_pct(perf['max_drawdown'])}</div></div>
   <div class="card"><div class="label">卡玛比率</div><div class="value">{perf['calmar_ratio']:.2f}</div></div>
   <div class="card"><div class="label">胜率</div><div class="value">{perf['win_rate']:.1%}</div></div>
-  <div class="card"><div class="label">移仓次数</div><div class="value">{primary['n_rolls']}</div></div>
 </div>
-<h2>参数对照</h2>
-<table><thead><tr><th>方案</th><th class="num">收益</th><th class="num">回撤</th>
+
+<h2>风险收益<span class="en">Risk–Return Profile · 跨策略族</span></h2>
+<p class="hint" style="margin-bottom:10px">卖宽跨内部参数组对照：</p>
+<div class="table-wrap"><table><thead><tr><th>方案</th><th class="num">收益</th><th class="num">回撤</th>
 <th class="num">卡玛</th><th class="num">胜率</th><th class="num">移仓次数</th></tr></thead>
-<tbody>{perf_rows}</tbody></table>
-<p class="hint">主方案按卡玛最高选取。双卖的风险在极端行情下双向暴露，卡玛不替代对尾部的判断。</p>
-<h2>权益曲线</h2>
+<tbody>{perf_rows}</tbody></table></div>
+<p class="hint" style="margin-top:18px">跨策略族对照（各取本标的卡玛最高组）：</p>
+<div class="table-wrap"><table><thead><tr><th>策略族</th><th class="num">收益</th><th class="num">回撤</th>
+<th class="num">卡玛</th><th class="num">胜率</th></tr></thead><tbody>{risk_rows}</tbody></table></div>
+<p class="hint">买入持有为一次性投资，无逐笔交易，胜率不适用。卡玛 = 年化收益 ÷ |最大回撤|（Rf=0）。</p>
+<div class="risk">⚠ 风险提示：卖宽跨双向暴露，极端行情下亏损理论上无限；上表卡玛不替代对尾部风险与流动性的判断。</div>
+
+<h2>参数敏感<span class="en">Parameter Sensitivity · 专项扫描</span></h2>
+<div class="table-wrap"><table><thead><tr><th>扫描组</th><th>最优档位 / 方案</th>
+<th class="num">收益</th><th class="num">卡玛</th></tr></thead><tbody>{sens_html}</tbody></table></div>
+<p class="hint">四组正交扫描（卖购跨度→卖沽跨度→P:C比例→按价格调整）与一组动态比例，各组取卡玛最优。完整参数表见专项扫描页。</p>
+
+<h2>权益曲线<span class="en">Equity Curve</span></h2>
 <div id="equity"></div>
+
+<h2>策略规则<span class="en">Strategy Rules</span></h2>
+<div class="note">
+<p><strong>开仓</strong>：每月临近到期日，按标的现价选虚值认沽与认购各一档同时卖出，张数由担保预算约束。</p>
+<p><strong>动态比例</strong>：低位时 P 腿权重高于 C 腿（愿意接货），高位时收窄至接近 1:1（控制上方风险）；阈值取标的中位价分档。</p>
+<p><strong>移仓</strong>：到期或临近到期双向买回平仓，按当日可用合约重新开仓；现金流含权利金收入与买回成本。</p>
+<p><strong>约束</strong>：单标的担保按官方公式 × 腿权重计入预算；权益口径含空腿市值减项，不虚增首日权益。</p>
+</div>
+
+<h2>方法边界<span class="en">Limitations</span></h2>
+<div class="note"><ul>
+<li>成交价按结算价，滑点为 0；实盘买卖价差与冲击成本未计入。</li>
+<li>空腿保证金用上交所开仓公式加券商上浮，未考虑组合保证金优惠。</li>
+<li>回撤基于日终权益，不反映日内路径；极端跳空风险可能高于测算。</li>
+<li>卖宽跨双向风险，理论上无限；卡玛不替代对尾部与流动性的判断。</li>
+<li>参数扫描为历史区间内搜索，存在过拟合可能；跨标的结论一致性已作为稳健性证据。</li>
+</ul></div>
+
 <details><summary>逐笔移仓明细（最近 40 笔）</summary>
 <div class="table-wrap"><table><thead><tr><th>日期</th><th>腿</th><th class="num">张数</th>
 <th class="num">盈亏</th><th class="num">费用</th></tr></thead><tbody>{trade_rows}</tbody></table></div>
 </details>
-<div class="footer">数据来源 multileg_data.json · 口径见 docs/engineering_notes.md · 免责声明：研究记录，不构成投资建议</div>
+<div class="footer">数据来源 multileg_data.json / strangle_scan.json / dynamic_ratio.json · 口径见 docs/engineering_notes.md · 研究记录，不构成投资建议</div>
 </div>
 <script>
 var chart = echarts.init(document.getElementById('equity'));
@@ -336,7 +442,6 @@ window.addEventListener('resize', function(){{ chart.resize(); }});
 </script>
 </body></html>
 """
-
 
 PORTFOLIO_DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_portfolio.json"
 

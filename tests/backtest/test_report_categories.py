@@ -118,3 +118,20 @@ def test_all_strategy_categories_have_identical_structure() -> None:
             else "symbol" for k in (p["key"] for p in pages)
         ))
     assert len(set(structures)) == 1, f"策略大类页面结构不一致: {structures}"
+
+
+def test_detail_pages_have_same_chapter_structure() -> None:
+    """流程规范化：卖沽与卖宽跨的三标的详情页章节必须一致。"""
+    import re
+    bt = Path(__file__).resolve().parents[2] / "outputs" / "backtest"
+    expected = ["回测结论", "风险收益", "参数敏感", "权益曲线", "策略规则", "方法边界"]
+    for symbol in ("510300", "510500", "159915"):
+        for prefix, filename in (
+            ("卖沽", f"report_{symbol}.html"),
+            ("卖宽跨", f"report_strangle_{symbol}.html"),
+        ):
+            html = (bt / filename).read_text(encoding="utf-8")
+            chapters = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.S)
+            names = [re.sub(r"<[^>]+>", "", c).strip() for c in chapters]
+            for chapter in expected:
+                assert any(chapter in n for n in names), f"{prefix} {symbol} 缺章节: {chapter}"

@@ -1,8 +1,7 @@
 """生成跨策略总览页 report.html（全站默认页）。
 
-从三套数据源读核心指标，生成三块概览卡片 + 快速入口：
-  卖沽 / 卖宽跨 / 横向研究
-数字自动读取，不手写。新增策略大类需在此加一块（或未来抽成配置驱动）。
+研究首页风格：大标语 + 四个 KPI + 三张策略卡片（hero 数字 + 迷你表）+ 结论条。
+所有数字从 JSON 自动读取，不手写。
 """
 
 from __future__ import annotations
@@ -35,73 +34,85 @@ def build_html() -> str:
     put = _load("report_data.json")
     dynamic = _load("dynamic_ratio.json")
     multileg = _load("multileg_data.json")
+    st_pf = _load("strangle_portfolio.json")
 
     symbols = list(put["symbols"])
     order = [s for s in ("510300", "510500", "159915") if s in symbols]
 
-    # 卖沽：三标的 + 组合
-    put_rows = []
-    for s in order:
-        p = put["symbols"][s]
-        perf = p["variants"][p["primary"]]["perf"]
-        put_rows.append(
-            f"<tr><td>{s}</td><td class='num'>{_pct(perf['total_return'])}</td>"
-            f"<td class='num'>{_pct(perf['max_drawdown'])}</td>"
-            f"<td class='num'>{_ratio(perf.get('calmar_ratio'))}</td></tr>"
-        )
-    pf = put.get("portfolio")
-    pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
-    pf_row = ""
-    if pf_perf:
-        pf_row = (
-            f"<tr class='total'><td>组合（共享池）</td>"
-            f"<td class='num'>{_pct(pf_perf['total_return'])}</td>"
-            f"<td class='num'>{_pct(pf_perf['max_drawdown'])}</td>"
-            f"<td class='num'>{_ratio(pf_perf.get('calmar_ratio'))}</td></tr>"
-        )
-
-    # 卖宽跨：取动态比例扫描的最优（每标的）
-    st_rows = []
+    # ===== KPI =====
+    put_calmars = [
+        put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"]["calmar_ratio"]
+        for s in order
+    ]
+    best_put = max(zip(order, put_calmars, strict=True), key=lambda x: x[1])
+    st_bests = {}
     for s in order:
         rows = dynamic["symbols"].get(s, [])
-        if not rows:
-            continue
-        best = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
-        st_rows.append(
-            f"<tr><td>{s}</td><td>{best['group']}</td>"
-            f"<td class='num'>{_pct(best['ret'])}</td>"
-            f"<td class='num'>{_ratio(best['calmar'])}</td></tr>"
+        if rows:
+            st_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+    best_st = max(st_bests.items(), key=lambda x: x[1]["calmar"]) if st_bests else None
+    pf = put.get("portfolio")
+    pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
+    st_pf_perf = st_pf["variants"][st_pf["primary"]]["perf"]
+    kpi = [
+        ("覆盖标的", str(len(order)), "独立参数带"),
+        ("卖沽最优卡玛", _ratio(best_put[1]), f"{best_put[0]} · 主方案"),
+        ("卖宽跨最优卡玛", _ratio(best_st[1]["calmar"]) if best_st else "—",
+         f"{best_st[0]} · 动态比例" if best_st else ""),
+        ("组合收益 卖沽/宽跨", f"{_pct(pf_perf['total_return'])} / {_pct(st_pf_perf['total_return'])}"
+         if pf_perf else _pct(st_pf_perf['total_return']), "共享资金池"),
+    ]
+    kpi_html = "".join(
+        f"<div class='kpi'><div class='klabel'>{label}</div>"
+        f"<div class='kvalue'>{value}</div><div class='ksub'>{sub}</div></div>"
+        for label, value, sub in kpi
+    )
+
+    # ===== 卖沽卡片 =====
+    put_rows = "".join(
+        f"<tr><td>{s}</td>"
+        f"<td class='num'>{_pct(put['symbols'][s]['variants'][put['symbols'][s]['primary']]['perf']['total_return'])}</td>"
+        f"<td class='num'>{_ratio(put['symbols'][s]['variants'][put['symbols'][s]['primary']]['perf']['calmar_ratio'])}</td></tr>"
+        for s in order
+    )
+    if pf_perf:
+        put_rows += (
+            f"<tr class='total'><td>组合共享池</td><td class='num'>{_pct(pf_perf['total_return'])}</td>"
+            f"<td class='num'>{_ratio(pf_perf['calmar_ratio'])}</td></tr>"
         )
 
-    # 横向研究：按策略族汇总三标的平均卡玛
+    # ===== 卖宽跨卡片 =====
+    st_rows = "".join(
+        f"<tr><td>{s}</td><td>{r['group']}</td>"
+        f"<td class='num'>{_pct(r['ret'])}</td><td class='num'>{_ratio(r['calmar'])}</td></tr>"
+        for s, r in st_bests.items()
+    ) + (
+        f"<tr class='total'><td>组合共享池</td><td>动态最优</td>"
+        f"<td class='num'>{_pct(st_pf_perf['total_return'])}</td>"
+        f"<td class='num'>{_ratio(st_pf_perf['calmar_ratio'])}</td></tr>"
+    )
+
+    # ===== 横向研究卡片 =====
     fam_names = list(multileg["symbols"].get(order[0], {}).keys()) if order else []
     fam_rows = []
     for fam in fam_names:
-        calmars = []
-        rets = []
+        calmars, rets = [], []
         for s in order:
             variants = multileg["symbols"].get(s, {}).get(fam, {}).get("variants", {})
             if not variants:
                 continue
-            best = max(
-                variants.values(),
-                key=lambda v: v["perf"].get("calmar_ratio") or -9,
-            )
+            best = max(variants.values(), key=lambda v: v["perf"].get("calmar_ratio") or -9)
             calmars.append(best["perf"].get("calmar_ratio") or 0)
             rets.append(best["perf"].get("total_return") or 0)
-        if not calmars:
-            continue
-        label = multileg["symbols"][order[0]][fam].get("label", fam)
-        avg_calmar = sum(calmars) / len(calmars)
-        avg_ret = sum(rets) / len(rets)
-        fam_rows.append([avg_calmar, label, avg_ret])
+        if calmars:
+            label = multileg["symbols"][order[0]][fam].get("label", fam)
+            fam_rows.append([sum(calmars) / len(calmars), label, sum(rets) / len(rets)])
     fam_rows.sort(reverse=True, key=lambda x: x[0])
-    top_calmar = fam_rows[0][0] if fam_rows else None
+    top = fam_rows[0][0] if fam_rows else None
     fam_html = "".join(
-        f"<tr><td>{label}{' ★' if calmar == top_calmar else ''}</td>"
-        f"<td class='num'>{_pct(ret)}</td>"
-        f"<td class='num'>{_ratio(calmar)}</td></tr>"
-        for calmar, label, ret in fam_rows
+        f"<tr><td>{label}{' ★' if calmar == top else ''}</td>"
+        f"<td class='num'>{_pct(ret)}</td><td class='num'>{_ratio(calmar)}</td></tr>"
+        for calmar, label, ret in fam_rows[:6]
     )
 
     css = f"""
@@ -114,31 +125,47 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia
 .mast .brand em {{ color:var(--accent); font-style:normal; }}
 .mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 {NAV_CSS}
-.wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 72px; }}
+.wrap {{ max-width:1180px; margin:0 auto; padding:52px 32px 76px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
+  text-transform:uppercase; margin-bottom:16px; }}
+h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
+.lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
+.rule {{ height:2px; background:var(--ink); }}
+.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-bottom:1px solid var(--rule); }}
+.kpi {{ padding:20px 18px 22px 0; border-right:1px solid var(--rule); }}
+.kpi:last-child {{ border-right:none; }}
+.kpi:not(:first-child) {{ padding-left:18px; }}
+.klabel {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:12px; }}
+.kvalue {{ font-size:32px; font-weight:700; line-height:1; color:var(--accent); letter-spacing:-.5px; }}
+.ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
+.cards {{ display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--ink); }}
+.card {{ padding:28px 28px 26px 0; border-right:1px solid var(--rule); }}
+.card:last-child {{ border-right:none; }}
+.card:not(:first-child) {{ padding-left:28px; }}
+.card-no {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700; color:var(--accent);
+  letter-spacing:2px; margin-bottom:8px; }}
+.card h2 {{ font-size:26px; margin:0 0 6px; font-weight:700; }}
+.card .en {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:1px;
   text-transform:uppercase; margin-bottom:18px; }}
-h1 {{ font-size:46px; line-height:1.16; margin:0 0 18px; font-weight:700; }}
-.lede {{ font-size:18px; line-height:1.75; max-width:760px; color:#333; margin-bottom:40px; }}
-.grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:0;
-  border-top:2px solid var(--ink); }}
-.block {{ padding:24px 28px 28px 0; border-right:1px solid var(--rule); border-bottom:1px solid var(--rule); }}
-.block:last-child {{ border-right:none; }}
-.block h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
-  margin:0 0 4px; }}
-.block .hint {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin:0 0 16px; }}
+.card .desc {{ font-family:Arial,sans-serif; font-size:12px; line-height:1.75; color:#444;
+  min-height:62px; margin-bottom:18px; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
-th {{ border-bottom:1px solid var(--ink); padding:8px 6px; text-align:left; font-weight:600; }}
-td {{ border-bottom:1px solid var(--rule); padding:8px 6px; }}
+th {{ border-bottom:1px solid var(--ink); padding:7px 4px; text-align:left; font-weight:600; font-size:11px; }}
+td {{ border-bottom:1px solid var(--rule); padding:8px 4px; }}
 .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
-.entry {{ display:inline-block; margin-top:16px; font-family:Arial,sans-serif; font-size:12px;
-  font-weight:600; color:var(--accent); text-decoration:none; border-bottom:1px solid var(--accent); }}
+.entry {{ display:inline-flex; align-items:center; gap:8px; margin-top:20px;
+  font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--accent);
+  text-decoration:none; border-bottom:2px solid var(--accent); padding-bottom:3px; }}
 .entry:hover {{ background:rgba(184,39,45,.06); }}
-.note {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
-  padding:14px 18px; margin-top:36px; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
-.src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }}
+.note {{ border-left:4px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:16px 20px; margin-top:40px; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
+.src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:28px; }}
+@media (max-width:900px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }}
+  .cards {{ grid-template-columns:1fr; }} .card {{ border-right:none; border-bottom:1px solid var(--rule);
+  padding:24px 0; }} .card:not(:first-child) {{ padding-left:0; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
-  h1 {{ font-size:28px; }} .block {{ padding:20px 16px; border-right:none; }} }}
+  h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }} }}
 """
 
     return f"""<!DOCTYPE html>
@@ -147,38 +174,47 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <title>跨策略回测总览 · ETF 期权</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
-  <div class="kicker">Cross-Strategy Backtest Overview · Research Home</div>
-  <h1>ETF 期权回测 · 跨策略总览</h1>
-  <div class="lede">三个策略大类的核心结果汇总：卖沽（短期现金担保卖出认沽）、卖宽跨（双向卖权与动态比例）、横向研究（六类期权策略对比）。点击各块下方链接进入完整分析。</div>
+  <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
+  <h1>ETF 期权卖权策略<br>跨策略回测研究</h1>
+  <div class="lede">三标的、多策略族对照、完整的引擎级回测。所有结论来自引擎级回测与参数平原复核，口径统一、可复现。</div>
 
-  <div class="grid">
-    <div class="block">
-      <h2>卖沽 Short Put</h2>
-      <p class="hint">主方案 · 参数平原法选参 · 共同区间 2022-09 起</p>
-      <table><thead><tr><th>标的</th><th class="num">收益</th><th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
-      <tbody>{''.join(put_rows)}{pf_row}</tbody></table>
-      <a class="entry" href="report_shortput.html">进入卖沽总览 →</a>
+  <div class="rule"></div>
+  <div class="kpis">{kpi_html}</div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="card-no">01 / STRATEGY</div>
+      <h2>卖沽</h2>
+      <div class="en">Short Put · Cash-Secured</div>
+      <div class="desc">现金担保卖出平值认沽，临近到期滚动移仓。按标的价格带独立设计档位，参数平原法选参，组合在共享资金池下检验资金竞争。</div>
+      <table><thead><tr><th>标的</th><th class="num">收益</th><th class="num">卡玛</th></tr></thead>
+      <tbody>{put_rows}</tbody></table>
+      <a class="entry" href="report_shortput.html">进入卖沽研究 →</a>
     </div>
 
-    <div class="block">
-      <h2>卖宽跨 Short Strangle</h2>
-      <p class="hint">动态比例最优 · 低位多卖沽、高位收窄</p>
+    <div class="card">
+      <div class="card-no">02 / STRATEGY</div>
+      <h2>卖宽跨</h2>
+      <div class="en">Short Strangle · Dynamic Ratio</div>
+      <div class="desc">同时卖出虚值认沽与认购。专项扫描跨度、P:C 比例与按价格动态调整——低位多卖沽、高位收窄，在三个标的上均优于静态比例。</div>
       <table><thead><tr><th>标的</th><th>方案</th><th class="num">收益</th><th class="num">卡玛</th></tr></thead>
-      <tbody>{''.join(st_rows)}</tbody></table>
-      <a class="entry" href="report_strangle.html">进入卖宽跨专项 →</a>
+      <tbody>{st_rows}</tbody></table>
+      <a class="entry" href="report_strangle.html">进入卖宽跨研究 →</a>
     </div>
 
-    <div class="block">
-      <h2>横向研究 Cross-Strategy</h2>
-      <p class="hint">各策略族取三标的最优参数，按平均卡玛排序</p>
+    <div class="card">
+      <div class="card-no">03 / CROSS-CUTTING</div>
+      <h2>横向研究</h2>
+      <div class="en">Six Strategy Families</div>
+      <div class="desc">同一回测逻辑下横向比较六类期权策略。各策略族取三标的最优参数，按平均卡玛排序。</div>
       <table><thead><tr><th>策略族</th><th class="num">平均收益</th><th class="num">平均卡玛</th></tr></thead>
       <tbody>{fam_html}</tbody></table>
       <a class="entry" href="report_multileg.html">进入横向对比 →</a>
     </div>
   </div>
 
-  <div class="note"><strong>阅读提示</strong>：三类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向风险且理论上无限，买入类策略亏损有限但胜率低。卡玛比率只衡量收益与最大回撤之比，不替代对尾部风险与流动性的判断。各页方法边界与口径见对应报告。</div>
-  <div class="src">数据来源 report_data.json / dynamic_ratio.json / multileg_data.json · 生成于 {date.today().isoformat()}</div>
+  <div class="note"><strong>阅读提示</strong>：三类策略的风险结构不同——卖沽是单边下行风险，卖宽跨双向且理论上无限，买入类亏损有限但胜率低。卡玛比率只衡量收益与历史最大回撤之比，不替代对尾部风险与流动性的判断。方法边界见各页末章。</div>
+  <div class="src">数据来源 report_data.json / dynamic_ratio.json / multileg_data.json / strangle_portfolio.json · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>
 """
