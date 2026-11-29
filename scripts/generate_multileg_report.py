@@ -6,6 +6,8 @@ import json
 from datetime import date
 from pathlib import Path
 
+from generate_report import build_nav  # 全站统一报头
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_multileg.html"
@@ -116,10 +118,7 @@ td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>多策略期权回测 · 对比报告</title>
 <style>{css}</style></head><body>
-<div class="mast">
-  <div class="brand">ETF OPTIONS <em>RESEARCH</em></div>
-  <div class="nav"><a href="report.html">汇总封面</a> · <strong>多策略对比</strong></div>
-</div>
+{build_nav("多策略", symbols)}
 <div class="wrap">
   <div class="kicker">Multi-Strategy Options Backtest · Research Note</div>
   <h1>ETF 期权多策略回测 · 横向对比</h1>

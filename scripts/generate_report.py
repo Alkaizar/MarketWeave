@@ -200,23 +200,25 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
     return (cells, unit)
 
 
-def build_nav(active: str, symbols: list[str], style: str = "float") -> str:
-    """生成页面导航：各标的 + 组合 + 汇总。
-
-    style="float"：详情页右下角浮动胶囊（不占正文空间）
-    style="cover"：封面页内的横向导航条
-    """
+def build_nav(active: str, symbols: list[str]) -> str:
+    """生成全站统一报头导航（Economist 式细线栏）。当前页砖红高亮。"""
     items = [(s, f"report_{s}.html") for s in symbols]
     items += [
         ("组合", "report_portfolio.html"),
         ("多策略", "report_multileg.html"),
-        ("汇总", "report.html"),
+        ("总览", "report.html"),
     ]
-    links = "".join(
-        f'<a class="nav-item{" active" if label == active else ""}" href="{href}">{label}</a>'
+    links = " · ".join(
+        f'<strong>{label}</strong>' if label == active
+        else f'<a href="{href}">{label}</a>'
         for label, href in items
     )
-    return f'<nav class="topnav nav-{style}">{links}</nav>'
+    return (
+        '<div class="mast">'
+        '<div class="brand">ETF OPTIONS <em>RESEARCH</em></div>'
+        f'<div class="nav">{links}</div>'
+        '</div>'
+    )
 
 
 def build_html(symbol: str) -> str:
@@ -561,60 +563,74 @@ try {{
 <title>{symbol} 卖沽移仓回测报告</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>
+:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; padding: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #1f2937; }}
-.container {{ max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }}
-.nav-float {{ position: fixed; right: 24px; bottom: 24px; z-index: 999; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: rgba(255,255,255,.94); border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); backdrop-filter: blur(8px); }}
-.nav-item {{ display: inline-block; padding: 7px 15px; border-radius: 8px; background: transparent; border: 1px solid transparent; color: #4b5563; text-decoration: none; font-size: 13px; font-weight: 500; text-align: center; white-space: nowrap; }}
-.nav-item:hover {{ background: #f3f4f6; color: #185FA5; }}
-.nav-item.active {{ background: #185FA5; color: #fff; font-weight: 600; }}
-h1 {{ font-size: 26px; font-weight: 600; margin: 0 0 8px; }}
-h2 {{ font-size: 18px; font-weight: 600; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 2px solid #e5e7eb; }}
-h2 .en {{ font-size: 13px; font-weight: 400; color: #9ca3af; margin-left: 8px; }}
-.subtitle {{ color: #6b7280; font-size: 13px; margin-bottom: 24px; }}
-.tldr {{ background: #fff; border-left: 4px solid #c0392b; border-radius: 6px; padding: 18px 22px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }}
-.tldr p {{ margin: 6px 0; font-size: 14px; line-height: 1.7; }}
-.cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }}
-.card {{ background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }}
-.card .label {{ font-size: 12px; color: #6b7280; margin-bottom: 8px; }}
-.card .value {{ font-size: 22px; font-weight: 600; }}
-.card .value.up {{ color: #c0392b; }}
-.card .value.down {{ color: #16855a; }}
-.panel {{ background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 18px; margin-bottom: 20px; }}
-.hint {{ font-size: 12px; color: #6b7280; margin: 10px 0 0; }}
-.risk {{ background: #fff8e6; border-left: 3px solid #d68910; padding: 10px 14px; font-size: 13px; line-height: 1.7; margin-top: 12px; }}
-#equityChart {{ width: 100%; height: 380px; }}
-table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }}
-th {{ background: #f3f4f6; padding: 9px 8px; text-align: left; font-weight: 600; border-bottom: 2px solid #e5e7eb; white-space: nowrap; }}
-th.num {{ text-align: right; }}
-td {{ padding: 7px 8px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }}
-tr:hover td {{ background: #fafafa; }}
-.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-.daily th {{ vertical-align: bottom; }}
-.daily td {{ vertical-align: middle; }}
-.daily .code {{ white-space: normal; line-height: 1.35; min-width: 150px; }}
-.up {{ color: #c0392b; }}
-.down {{ color: #16855a; }}
-.tag {{ font-size: 11px; color: #6b7280; }}
-.en {{ font-size: 10.5px; font-weight: 400; color: #9ca3af; }}
-.code {{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; }}
-.sub {{ color: #9ca3af; font-size: 10px; }}
-.table-wrap {{ overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }}
-.btn-group {{ display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; padding: 4px; background: #eef0f3; border-radius: 10px; }}
-.btn {{ display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 12.5px; font-weight: 500; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #6b7280; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }}
-.btn:hover {{ background: #fff; color: #374151; }}
-.btn.active {{ background: #fff; color: #185FA5; border-color: #e5e7eb; box-shadow: 0 1px 3px rgba(0,0,0,.08); }}
-.btn .dot {{ width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; }}
-.btn.active .dot {{ background: #185FA5; }}
-details > summary {{ cursor: pointer; font-weight: 600; font-size: 16px; padding: 10px 0; }}
-.note {{ font-size: 13px; color: #4b5563; line-height: 1.8; }}
-.note li {{ margin-bottom: 6px; }}
-.footer {{ margin-top: 30px; font-size: 12px; color: #9ca3af; text-align: center; }}
+body {{ margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif;
+  background:var(--paper); color:var(--ink); }}
+.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 14px; border-bottom:3px double var(--ink);
+  display:flex; justify-content:space-between; align-items:baseline; }}
+.mast .brand {{ font-size:20px; font-weight:700; letter-spacing:.5px; }}
+.mast .brand em {{ color:var(--accent); font-style:normal; }}
+.mast .nav {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.mast .nav a {{ color:var(--ink); text-decoration:none; }}
+.mast .nav a:hover {{ color:var(--accent); text-decoration:underline; }}
+.mast .nav strong {{ color:var(--accent); }}
+.container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
+h1 {{ font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
+h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
+  font-weight:600; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
+h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; letter-spacing:.5px; }}
+.subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:28px; }}
+.tldr {{ border-left:3px solid var(--accent); padding:4px 0 4px 18px; margin-bottom:28px; }}
+.tldr p {{ margin:8px 0; font-size:14px; line-height:1.85; }}
+.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:0;
+  border-top:2px solid var(--ink); border-bottom:1px solid var(--rule); margin-bottom:28px; }}
+.card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
+.card:last-child {{ border-right:none; }}
+.card:not(:first-child) {{ padding-left:16px; }}
+.card .label {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:8px; }}
+.card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
+.card .value.up {{ color:var(--accent); }}
+.card .value.down {{ color:#16705a; }}
+.panel {{ margin-bottom:24px; }}
+.hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:10px 0 0; line-height:1.7; }}
+.risk {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:10px 14px; font-family:Arial,sans-serif; font-size:12px; line-height:1.7; margin-top:12px; }}
+#equityChart {{ width:100%; height:380px; }}
+table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12.5px; }}
+th {{ padding:9px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--ink); white-space:nowrap; }}
+th.num {{ text-align:right; }}
+td {{ padding:8px; border-bottom:1px solid var(--rule); white-space:nowrap; }}
+tr:hover td {{ background:rgba(184,39,45,.03); }}
+.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+.daily th {{ vertical-align:bottom; }}
+.daily td {{ vertical-align:middle; }}
+.daily .code {{ white-space:normal; line-height:1.35; min-width:150px; }}
+.up {{ color:var(--accent); }} .down,.neg {{ color:#16705a; }} .pos {{ color:var(--accent); }}
+.tag {{ font-size:11px; color:var(--muted); }}
+.code {{ font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; }}
+.sub {{ color:var(--muted); font-size:10px; }}
+.table-wrap {{ overflow-x:auto; border-top:1px solid var(--rule); }}
+.btn-group {{ display:inline-flex; flex-wrap:wrap; gap:4px; margin-bottom:14px; }}
+.btn {{ display:inline-flex; align-items:center; gap:6px; padding:7px 14px; font-family:Arial,sans-serif;
+  font-size:12px; font-weight:600; border:1px solid var(--rule); border-radius:2px;
+  background:transparent; color:var(--muted); cursor:pointer; }}
+.btn:hover {{ border-color:var(--ink); color:var(--ink); }}
+.btn.active {{ background:var(--accent); color:#fff; border-color:var(--accent); }}
+.btn .dot {{ width:7px; height:7px; border-radius:50%; background:var(--rule); }}
+.btn.active .dot {{ background:#fff; }}
+details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13px;
+  font-weight:600; letter-spacing:1px; padding:10px 0; border-bottom:1px solid var(--rule); }}
+.note {{ font-family:Arial,sans-serif; font-size:13px; color:#444; line-height:1.85; }}
+.note li {{ margin-bottom:6px; }}
+.footer {{ margin-top:36px; padding-top:16px; border-top:1px solid var(--rule);
+  font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }}
+@media (max-width:900px) {{ h1 {{ font-size:28px; }} .mast {{ padding:14px 20px; }} .container {{ padding:28px 20px; }} }}
 </style>
 </head>
 <body>
-<div class="container">
 {nav}
+<div class="container">
 <h1>{page_title}</h1>
 <div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
@@ -775,14 +791,8 @@ def build_overview_html(kind: str) -> str:
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
     rank_by_ret = sorted(symbols, key=lambda s: primaries[s]["perf"]["total_return"], reverse=True)
 
-    # 报头导航： Economist 式细线栏
-    sym_links = "".join(
-        f'<a href="report_{s}.html">{s}</a>' for s in symbols
-    )
-    nav_html = f"""<div class="mast">
-  <div class="brand">ETF OPTIONS <em>RESEARCH</em></div>
-  <div class="nav">{sym_links} · <a href="report_portfolio.html">组合</a> · <a href="report_multileg.html">多策略</a> · <strong>汇总</strong></div>
-</div>"""
+    # 全站统一报头导航（与详情页/多策略页共用 build_nav）
+    nav_html = build_nav("总览", symbols)
 
     # 标的名片（保留排名与 sparkline，但按 Economist 的细线卡片重排）
     cards = []
