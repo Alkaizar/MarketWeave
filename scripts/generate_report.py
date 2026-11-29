@@ -233,8 +233,11 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
 NAV_CSS = """
 /* 全站统一报头：所有页面共享，避免切换时字体字号漂移 */
 .mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px;
-  border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
-.mast .brand { font-size:20px; font-weight:700; }
+  border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:center; }
+.mast .brand { font-size:20px; font-weight:700; display:flex; align-items:center; gap:10px; }
+.mast .brand-mark { display:inline-flex; align-items:center; justify-content:center;
+  width:26px; height:26px; background:var(--accent); color:var(--paper);
+  border-radius:6px; font-family:Arial,sans-serif; font-size:11px; font-weight:700; letter-spacing:.5px; }
 .mast .brand em { color:var(--accent); font-style:normal; }
 .mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
 @media (max-width:900px) { .mast { padding:14px 20px; } }
@@ -361,7 +364,7 @@ def build_nav(active: str, symbols: list[str] | None = None) -> str:
     nav_items = "".join(cats_html)
     return (
         '<div class="mast">'
-        '<div class="brand">ETF OPTIONS <em>RESEARCH</em></div>'
+        '<div class="brand"><span class="brand-mark">OP</span>ETF OPTIONS <em>RESEARCH</em></div>'
         f'<div class="date">{date.today().isoformat()} · Research Note</div>'
         '</div>'
         f'<nav class="tabbar"><div class="tabbar-inner">{home_html}{nav_items}</div></nav>'

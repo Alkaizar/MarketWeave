@@ -21,6 +21,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "report.html"
 REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+# 展示用标的名称（数据口径仍用代码）
+SYMBOL_NAMES = {
+    "510300": "沪深300ETF",
+    "510500": "中证500ETF",
+    "159915": "创业板ETF",
+}
 
 
 def _pct(v: float | None) -> str:
@@ -115,7 +121,8 @@ def build_html() -> str:
             # 顶部：该标的行情 + 其自身决策指标
             decision_cells.append(
                 f"<div class='dec-cell'>"
-                f"<div class='dec-head'><span class='dec-sym'>{sym}</span>"
+                f"<div class='dec-head'><span class='dec-sym'>{sym}"
+                f"<small>{SYMBOL_NAMES.get(sym, '')}</small></span>"
                 f"<span class='dec-spot'>{a['spot']:.3f}</span>"
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
                 f"<div class='dec-main'>"
@@ -211,6 +218,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-head {{ display:flex; align-items:baseline; gap:10px; padding-bottom:10px;
   border-bottom:1px solid var(--rule); }}
 .dec-sym {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--ink); }}
+.dec-sym small {{ display:block; font-size:10px; font-weight:400; color:var(--muted); margin-top:2px; }}
 .dec-spot {{ font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }}
 .dec-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700;
   font-variant-numeric:tabular-nums; }}
@@ -219,8 +227,8 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-count {{ border-right:1px solid var(--rule); }}
 .dec-count span, .dec-metrics span {{ display:block; font-family:Arial,sans-serif;
   font-size:9px; color:var(--muted); letter-spacing:.5px; }}
-.dec-count b {{ display:block; font-size:30px; line-height:1.1; color:var(--accent); font-weight:700; }}
-.dec-count em {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); font-style:normal; margin-left:3px; }}
+.dec-count b {{ font-size:30px; line-height:1.1; color:var(--accent); font-weight:700; }}
+.dec-count em {{ font-family:Arial,sans-serif; font-size:12px; color:var(--muted); font-style:normal; margin-left:4px; }}
 .dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:9px 8px; }}
 .dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
   font-variant-numeric:tabular-nums; }}
