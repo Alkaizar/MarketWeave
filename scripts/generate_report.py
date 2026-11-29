@@ -719,9 +719,9 @@ h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; 
   padding:10px 14px; font-family:Arial,sans-serif; font-size:12px; line-height:1.7; margin-top:12px; }}
 #equityChart {{ width:100%; height:380px; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12.5px; }}
-th {{ padding:9px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--ink); white-space:nowrap; }}
+th {{ padding:9px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--ink); white-space:nowrap; box-sizing:border-box; }}
 th.num {{ text-align:right; }}
-td {{ padding:8px; border-bottom:1px solid var(--rule); white-space:nowrap; }}
+td {{ padding:8px; border-bottom:1px solid var(--rule); white-space:nowrap; box-sizing:border-box; }}
 tr:hover td {{ background:rgba(184,39,45,.03); }}
 .num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 .daily th {{ vertical-align:bottom; }}
@@ -862,8 +862,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <th>日期<br><span class="en">Date</span></th>
 <th>动作<br><span class="en">Action</span></th>
 <th class="num">ETF 价格<br><span class="en">Spot</span></th>
-<th>平仓合约<br><span class="en">Closed Contract</span></th>
-<th>开仓合约<br><span class="en">Opened Contract</span></th>
+<th>平仓<br><span class="en">Closed</span></th>
+<th>开仓<br><span class="en">Opened</span></th>
 <th class="num">张数<br><span class="en">Contracts</span></th>
 <th class="num">开仓权利金<br><span class="en">Premium</span></th>
 <th class="num">平仓成本<br><span class="en">Close Cost</span></th>
