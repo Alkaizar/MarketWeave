@@ -143,6 +143,8 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
 MULTILEG_DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
 REPORT_DATA = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 BT_DIR = PROJECT_ROOT / "outputs" / "backtest"
+# 组合页暂停展示（保证金口径待复核）：代码与数据保留，改 True 即恢复生成
+GENERATE_PORTFOLIO_PAGES = False
 
 
 def _dates_for(symbol: str, n: int) -> list[str]:
@@ -221,7 +223,7 @@ def build_strangle_overview() -> str:
     <div><div class="combo-label">组合收益</div><div class="combo-num up">{_pct(pf_perf['total_return'])}</div></div>
     <div><div class="combo-label">最大回撤</div><div class="combo-num">{_pct(pf_perf['max_drawdown'])}</div></div>
     <div><div class="combo-label">卡玛比率</div><div class="combo-num">{pf_perf['calmar_ratio']:.2f}</div></div>
-    <div class="combo-note">各标的取动态比例卡玛最优方案，在共享池下按先到先得分配张数。<a href="report_strangle_portfolio.html">查看组合详情 →</a></div>
+    <div class="combo-note">各标的取动态比例卡玛最优方案，在共享池下按先到先得分配张数。保证金按开仓锁定，口径待复核。组合详情页已暂停展示，代码与数据保留。</div>
   </div>
 </section>"""
 
@@ -679,9 +681,11 @@ def main() -> None:
     overview = BT_DIR / "report_strangle.html"
     overview.write_text(build_strangle_overview(), encoding="utf-8")
     print(f"卖宽跨总览已生成: {overview}")
-    pf_path = BT_DIR / "report_strangle_portfolio.html"
-    pf_path.write_text(build_strangle_portfolio_html(), encoding="utf-8")
-    print(f"卖宽跨组合页已生成: {pf_path}")
+    # 组合页暂停展示：代码保留，GENERATE_PORTFOLIO_PAGES=True 即恢复
+    if GENERATE_PORTFOLIO_PAGES:
+        pf_path = BT_DIR / "report_strangle_portfolio.html"
+        pf_path.write_text(build_strangle_portfolio_html(), encoding="utf-8")
+        print(f"卖宽跨组合页已生成: {pf_path}")
     for symbol in ("510300", "510500", "159915"):
         path = BT_DIR / f"report_strangle_{symbol}.html"
         path.write_text(build_strangle_detail(symbol), encoding="utf-8")

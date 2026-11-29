@@ -103,18 +103,18 @@ def test_all_strategy_categories_have_identical_structure() -> None:
     )
     cats = cfg["categories"]
     assert len(cats) >= 2
-    # 每类 6 页，前 5 页 role 一致，末页为专项扫描
+    # 每类 5 页（总览 + 三标的 + 专项扫描）；组合页已暂停展示，代码与数据保留
     structures = []
     for cat in cats:
         pages = cat["pages"]
-        assert len(pages) == 6
-        roles = [p["key"].split("_")[-1] for p in pages[:5]]
+        assert len(pages) == 5
+        roles = [p["key"].split("_")[-1] for p in pages[:4]]
         assert all(
-            r in ("510300", "510500", "159915", "overview", "portfolio") for r in roles
+            r in ("510300", "510500", "159915", "overview") for r in roles
         )
         assert pages[-1]["key"].endswith("_scan")
         structures.append(tuple(
-            k.split("_")[-1] if k.split("_")[-1] in ("overview", "portfolio", "scan")
+            k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan")
             else "symbol" for k in (p["key"] for p in pages)
         ))
     assert len(set(structures)) == 1, f"策略大类页面结构不一致: {structures}"

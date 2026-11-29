@@ -4,21 +4,22 @@
 
 ## 一、统一页面结构
 
-每个策略大类固定 6 个页面，顺序一致：
+每个策略大类固定 5 个页面，顺序一致：
 
 | 序 | 页面 | 内容 | 命名规则 |
 |---:|---|---|---|
 | 1 | 总览 | 该策略三标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
-| 2 | 组合 | 三标的共享资金池回测 + 权益曲线 + 逐笔明细 | `report_{key}_portfolio.html` |
-| 3-5 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
-| 6 | 专项扫描 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
+| 2-4 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
+| 5 | 专项扫描 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
 
 当前两个大类：
 
-- **卖沽**（key=`shortput`）：总览 / 组合 / 510300 / 510500 / 159915 / 专项扫描
-- **卖宽跨**（key=`strangle`）：总览 / 组合 / 510300 / 510500 / 159915 / 专项扫描
+- **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 专项扫描
+- **卖宽跨**（key=`strangle`）：总览 / 510300 / 510500 / 159915 / 专项扫描
 
-两类的 6 个页面**一一对应、顺序一致、命名对称**：`report_{key}.html` / `report_{key}_portfolio.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。卖沽组合页历史上曾命名为 `report_portfolio.html`，已改为 `report_shortput_portfolio.html`；旧文件名保留为重定向页，避免已分享链接失效。
+两类的 5 个页面**一一对应、顺序一致、命名对称**：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
+
+**组合页暂停展示（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径待复核，已从导航与首页撤下。引擎（`portfolio_engine.py` / `multileg_portfolio_engine.py`）、构建脚本、数据与生成函数全部保留；两个生成脚本各有 `GENERATE_PORTFOLIO_PAGES` 开关（默认 `False`），改 `True` 即恢复生成。总览页的组合表现段保留但已标注"口径待复核"。
 
 全站默认页 `report.html` 是研究首页（key=`home`，导航标签「首页」，与各策略下的「总览」区分），不属于任何策略大类。
 
@@ -44,9 +45,9 @@
 
 | 脚本 | 产出 |
 |---|---|
-| `generate_report.py` | 卖沽三标的页、组合页、总览页；共享 `NAV_CSS` 与 `build_nav` |
+| `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav`。组合页生成函数保留，`GENERATE_PORTFOLIO_PAGES=False` 暂停 |
 | `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
-| `generate_strangle_report.py` | 卖宽跨总览、组合、三标的详情、专项扫描 |
+| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描；组合页生成函数保留，`GENERATE_PORTFOLIO_PAGES=False` 暂停 |
 | `generate_home.py` | 跨策略总览 `report.html` |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
@@ -72,7 +73,7 @@
 - 空腿保证金按上交所《股票期权试点风险控制管理办法》第十五条：认购无 Min(K) 上限、认沽有 Min(K) 上限
 - 腿权重必须计入担保预算，禁止意外杠杆
 - 权益 = cash + 空腿担保 + 现货市值 + 多腿市值 − 空腿市值
-- 组合页：总担保 ≤ 权益 × 80%，单标的 ≤ 30%，先到先得
+- 组合页（暂停展示）：总担保 ≤ 权益 × 80%，单标的 ≤ 30%，先到先得；保证金按开仓锁定，未模拟维持保证金活变化与追保强平，口径待复核
 - 强制恒等式：`Σpnl = 期末权益 − 初始资金`；首日权益 ∈ [初始资金−1%, 初始资金]
 
 口径修正与踩坑记录见 Skill `backtest-methodology/references/pitfalls.md` 坑 13/14/15。

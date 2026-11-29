@@ -33,7 +33,6 @@ def build_html() -> str:
     nav = build_nav("home")
     put = _load("report_data.json")
     dynamic = _load("dynamic_ratio.json")
-    st_pf = _load("strangle_portfolio.json")
 
     symbols = list(put["symbols"])
     order = [s for s in ("510300", "510500", "159915") if s in symbols]
@@ -54,16 +53,12 @@ def build_html() -> str:
         if rows:
             st_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
     best_st = max(st_bests.items(), key=lambda x: x[1]["calmar"]) if st_bests else None
-    pf = put.get("portfolio")
-    pf_perf = pf["variants"][pf["primary"]]["perf"] if pf else None
-    st_pf_perf = st_pf["variants"][st_pf["primary"]]["perf"]
     kpi = [
         ("覆盖标的", str(len(order)), "独立参数带"),
         ("卖沽最优卡玛", _ratio(best_put[1]), f"{best_put[0]} · 主方案"),
         ("卖宽跨最优卡玛", _ratio(best_st[1]["calmar"]) if best_st else "—",
          f"{best_st[0]} · 动态比例" if best_st else ""),
-        ("组合收益 卖沽/宽跨", f"{_pct(pf_perf['total_return'])} / {_pct(st_pf_perf['total_return'])}"
-         if pf_perf else _pct(st_pf_perf['total_return']), "共享资金池"),
+        ("卖沽平均收益", _pct(avg_put_ret), "三标的独立回测"),
     ]
     kpi_html = "".join(
         f"<div class='kpi'><div class='klabel'>{label}</div>"
@@ -79,28 +74,18 @@ def build_html() -> str:
         f"<td class='num'>{_ratio(put['symbols'][s]['variants'][put['symbols'][s]['primary']]['perf']['calmar_ratio'])}</td></tr>"
         for s in order
     )
-    if pf_perf:
-        put_rows += (
-            f"<tr class='total'><td>组合共享池</td><td class='num'>{_pct(pf_perf['total_return'])}</td>"
-            f"<td class='num'>{_ratio(pf_perf['calmar_ratio'])}</td></tr>"
-        )
-
     # ===== 卖宽跨卡片 =====
     st_rows = "".join(
         f"<tr><td>{s}</td><td>{r['group']}</td>"
         f"<td class='num'>{_pct(r['ret'])}</td><td class='num'>{_ratio(r['calmar'])}</td></tr>"
         for s, r in st_bests.items()
-    ) + (
-        f"<tr class='total'><td>组合共享池</td><td>动态最优</td>"
-        f"<td class='num'>{_pct(st_pf_perf['total_return'])}</td>"
-        f"<td class='num'>{_ratio(st_pf_perf['calmar_ratio'])}</td></tr>"
     )
 
     # 策略条目：新增策略只需在此追加一项
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，共享资金池检验资金竞争。",
+            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。",
             "hero": _ratio(best_put[1]), "hero_label": f"最优卡玛 · {best_put[0]}",
             "sub": f"平均收益 {avg_put_ret:+.1%}",
             "href": "report_shortput.html", "cta": "进入卖沽研究",
@@ -111,7 +96,7 @@ def build_html() -> str:
             "desc": "双向卖出虚值期权，低位多卖沽、高位收窄；跨度与比例经正交扫描验证。",
             "hero": _ratio(best_st[1]["calmar"]) if best_st else "—",
             "hero_label": f"最优卡玛 · {best_st[0] if best_st else ''}",
-            "sub": f"组合卡玛 {st_pf_perf['calmar_ratio']:.2f}",
+            "sub": f"覆盖 {len(st_bests)} 个标的",
             "href": "report_strangle.html", "cta": "进入卖宽跨研究",
             "table_head": "标的 / 方案 / 收益 / 卡玛", "rows": st_rows,
         },
@@ -204,7 +189,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
   <h1>ETF 期权策略研究<br>回测与稳健性分析</h1>
-  <div class="lede">三标的、两类卖权策略，覆盖独立回测、参数平原复核与共享资金池检验。所有结论来自引擎级回测，口径统一、可复现。</div>
+  <div class="lede">三标的、两类卖权策略，覆盖独立回测与参数平原复核。所有结论来自引擎级回测，口径统一、可复现。</div>
 
   <div class="rule"></div>
   <div class="kpis">{kpi_html}</div>

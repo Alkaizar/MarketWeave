@@ -23,6 +23,8 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
+# 组合页暂停展示（保证金口径待复核）：代码与数据保留，改 True 即恢复生成
+GENERATE_PORTFOLIO_PAGES = False
 
 
 def _fmt_pct(value: float) -> str:
@@ -1018,12 +1020,12 @@ def build_overview_html(kind: str) -> str:
         combo_html = f"""
 <section class="section" id="portfolio">
   <h2>组合表现 · 共享资金池</h2>
-  <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得</p>
+  <p class="hint">总担保 ≤ 组合权益 80%，单标的 ≤ 30%，先到先得。保证金按开仓锁定，未模拟维持保证金活变化与追保强平——口径待复核，数字仅供参照。</p>
   <div class="combo">
     <div><span class="combo-label">累计收益</span><b class="combo-num">{_fmt_pct(pf_perf['total_return'])}</b></div>
     <div><span class="combo-label">最大回撤</span><b class="combo-num">{_fmt_pct(pf_perf['max_drawdown'])}</b></div>
     <div><span class="combo-label">卡玛比率</span><b class="combo-num">{_fmt_ratio(pf_perf.get('calmar_ratio'))}</b></div>
-    <div class="combo-note">成员标的共享现金池，反映真实资金竞争。<a href="report_portfolio.html">查看组合详情 →</a></div>
+    <div class="combo-note">成员标的共享现金池，反映真实资金竞争。组合详情页已暂停展示，代码与数据保留待复核。</div>
   </div>
 </section>"""
 
@@ -1185,7 +1187,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"HTML 报告已生成: {out}")
 
     # 组合页：与单标的同一布局（含内联 JS，需校验）
-    if "portfolio" in data:
+    # 暂停展示——保证金口径待复核；代码保留，GENERATE_PORTFOLIO_PAGES=True 即恢复
+    if GENERATE_PORTFOLIO_PAGES and "portfolio" in data:
         html = build_html("组合")
         pf_path = OUTPUT_PATH.with_name("report_shortput_portfolio.html")
         pf_path.write_text(html, encoding="utf-8")
