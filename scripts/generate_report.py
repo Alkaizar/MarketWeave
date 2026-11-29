@@ -206,21 +206,37 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
 NAV_CSS = """
 .tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
   backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
-.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; overflow-x:auto;
-  scrollbar-width:none; -webkit-overflow-scrolling:touch; }
-.tabbar-inner::-webkit-scrollbar { display:none; }
-.nav-group { display:flex; align-items:stretch; border-right:1px solid var(--rule); flex-shrink:0; }
-.nav-group:first-child { border-left:1px solid var(--rule); }
-.group-label { font-family:Arial,sans-serif; font-size:10px; font-weight:700; letter-spacing:1px;
-  color:var(--muted); padding:11px 12px; display:flex; align-items:center; border-bottom:3px solid transparent; }
-.nav-group.current .group-label { color:var(--accent); border-bottom-color:var(--accent); }
-.group-pages { display:flex; align-items:stretch; }
-.subtab { font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted);
-  text-decoration:none; padding:11px 14px; border-bottom:3px solid transparent; margin-bottom:-2px; white-space:nowrap; }
-.subtab:hover { color:var(--accent); background:rgba(184,39,45,.04); }
-.subtab.active { color:var(--accent); border-bottom-color:var(--accent); }
-@media (max-width:900px) { .tabbar-inner { padding:0 20px; } .subtab { padding:10px 11px; font-size:11px; } .group-label { padding:10px 9px; font-size:9px; } }
-@media (max-width:640px) { .tabbar-inner { padding:0 12px; } .subtab { padding:10px 10px; font-size:11px; } .group-label { padding:10px 8px; font-size:9px; } }
+.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; align-items:stretch; gap:0;
+  overflow:visible; }
+.nav-home { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 20px 11px 0; margin-right:12px; border-bottom:3px solid transparent;
+  margin-bottom:-2px; white-space:nowrap; }
+.nav-home:hover { color:var(--accent); }
+.nav-home.active { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-item { position:relative; display:flex; align-items:stretch; }
+.nav-top { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
+  text-decoration:none; padding:11px 18px; border-bottom:3px solid transparent; margin-bottom:-2px;
+  white-space:nowrap; display:flex; align-items:center; gap:5px; }
+.nav-item:hover .nav-top { color:var(--accent); }
+.nav-item.current .nav-top { color:var(--accent); border-bottom-color:var(--accent); }
+.nav-top.active { color:var(--accent); }
+.caret { font-size:9px; opacity:.7; transition:transform .15s; }
+.nav-item:hover .caret { transform:rotate(180deg); }
+.nav-dropdown { display:none; position:absolute; top:100%; left:0; min-width:150px;
+  background:var(--paper); border:1px solid var(--rule); border-top:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.10); z-index:200; }
+.nav-item:hover .nav-dropdown, .nav-item.open .nav-dropdown { display:block; }
+.nav-sub { display:block; font-family:Arial,sans-serif; font-size:12px; font-weight:500;
+  color:var(--muted); text-decoration:none; padding:10px 16px; border-bottom:1px solid var(--rule); }
+.nav-sub:last-child { border-bottom:none; }
+.nav-sub:hover { color:var(--accent); background:rgba(184,39,45,.05); }
+.nav-sub.active { color:var(--accent); font-weight:700; border-left:3px solid var(--accent); padding-left:13px; }
+@media (max-width:900px) { .tabbar-inner { padding:0 20px; } .nav-home { padding-right:14px; margin-right:6px; }
+  .nav-top { padding:10px 12px; font-size:12px; } }
+@media (max-width:640px) { .tabbar-inner { padding:0 12px; }
+  .nav-home { padding:10px 10px 10px 0; font-size:12px; }
+  .nav-top { padding:10px 9px; font-size:12px; }
+  .nav-dropdown { min-width:130px; } }
 """
 
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "report_categories.yaml"
@@ -237,39 +253,74 @@ def load_categories() -> list[dict]:
 
 
 def build_nav(active: str, symbols: list[str] | None = None) -> str:
-    """生成两级导航：一级策略大类，二级该大类下的页面。配置驱动。"""
-    categories = load_categories()
-    # 定位当前页所属大类
-    active_cat_key = None
+    """生成配置驱动的导航：总览入口 + 策略大类（多页自动带 hover/点击下拉）。"""
+    cfg = yaml.safe_load(CATEGORY_CONFIG.read_text(encoding="utf-8")) or {}
+    home = cfg["home"]
+    categories = sorted(cfg["categories"], key=lambda c: c.get("order", 999))
+
+    # 校验 key 唯一（含 home）
+    keys = [home["key"]] + [p["key"] for c in categories for p in c["pages"]]
+    if len(keys) != len(set(keys)):
+        raise ValueError(f"导航页面 key 重复: {[k for k in keys if keys.count(k) > 1]}")
+
+    # 定位当前页
+    active_cat = None
+    if active in (home["key"], home["label"]):
+        active_cat = home["key"]
     for cat in categories:
         if any(p["key"] == active or p["label"] == active for p in cat["pages"]):
-            active_cat_key = cat["key"]
+            active_cat = cat["key"]
             break
-    if active_cat_key is None:
+    if active_cat is None:
         raise ValueError(f"导航 active 未匹配任何页面: {active}")
 
-    groups = []
+    # 总览入口
+    home_html = (
+        f'<a class="nav-home{" active" if active_cat == home["key"] else ""}" '
+        f'href="{home["file"]}">{home["label"]}</a>'
+    )
+
+    # 策略大类：单页直接跳转，多页带下拉
+    cats_html = []
     for cat in categories:
-        pages = "".join(
-            f'<a class="subtab{" active" if (p["key"] == active or p["label"] == active) else ""}" '
-            f'href="{p["file"]}">{p["label"]}</a>'
-            for p in cat["pages"]
-        )
-        groups.append(
-            f'<div class="nav-group{" current" if cat["key"] == active_cat_key else ""}">'
-            f'<span class="group-label">{cat["label"]}</span>'
-            f'<span class="group-pages">{pages}</span>'
-            f'</div>'
-        )
-    nav_groups = "".join(groups)
+        multi = len(cat["pages"]) >= 2
+        is_current = cat["key"] == active_cat
+        if multi:
+            first = cat["pages"][0]
+            subs = "".join(
+                f'<a class="nav-sub{" active" if (p["key"] == active or p["label"] == active) else ""}" '
+                f'href="{p["file"]}">{p["label"]}</a>'
+                for p in cat["pages"]
+            )
+            cats_html.append(
+                f'<div class="nav-item has-sub{" current" if is_current else ""}">'
+                f'<a class="nav-top" href="{first["file"]}">{cat["label"]}<span class="caret">▾</span></a>'
+                f'<div class="nav-dropdown">{subs}</div>'
+                f'</div>'
+            )
+        else:
+            page = cat["pages"][0]
+            cats_html.append(
+                f'<div class="nav-item{" current" if is_current else ""}">'
+                f'<a class="nav-top{" active" if is_current else ""}" href="{page["file"]}">'
+                f'{cat["label"]}</a></div>'
+            )
+    nav_items = "".join(cats_html)
     return (
         '<div class="mast">'
         '<div class="brand">ETF OPTIONS <em>RESEARCH</em></div>'
         f'<div class="date">{date.today().isoformat()} · Research Note</div>'
         '</div>'
-        f'<nav class="tabbar"><div class="tabbar-inner">{nav_groups}</div></nav>'
+        f'<nav class="tabbar"><div class="tabbar-inner">{home_html}{nav_items}</div></nav>'
+        '<script>'
+        'document.querySelectorAll(".has-sub > .nav-top").forEach(function(a){'
+        'a.addEventListener("click",function(e){'
+        'if(window.matchMedia("(hover: none)").matches){'
+        'e.preventDefault();var p=a.parentElement;'
+        'document.querySelectorAll(".nav-item.open").forEach(function(x){if(x!==p)x.classList.remove("open")});'
+        'p.classList.toggle("open");}});});'
+        '</script>'
     )
-
 
 def build_html(symbol: str) -> str:
     """生成单个标的的完整 HTML。"""
@@ -870,7 +921,7 @@ def build_overview_html(kind: str) -> str:
     rank_by_ret = sorted(symbols, key=lambda s: primaries[s]["perf"]["total_return"], reverse=True)
 
     # 全站统一报头导航（与详情页/多策略页共用 build_nav）
-    nav_html = build_nav("总览", symbols)
+    nav_html = build_nav("shortput_overview")
 
     # 标的名片（保留排名与 sparkline，但按 Economist 的细线卡片重排）
     cards = []
@@ -1147,9 +1198,10 @@ def main(argv: list[str] | None = None) -> int:
             )
         print(f"HTML 报告已生成: {pf_path}")
 
-    # 汇总页（无内联 JS）
-    OUTPUT_PATH.write_text(build_overview_html("summary"), encoding="utf-8")
-    print(f"HTML 报告已生成: {OUTPUT_PATH}")
+    # 卖沽总览页（无内联 JS）；跨策略总览由 generate_home.py 产出 report.html
+    overview_path = OUTPUT_PATH.with_name("report_shortput.html")
+    overview_path.write_text(build_overview_html("summary"), encoding="utf-8")
+    print(f"HTML 报告已生成: {overview_path}")
     return 0
 
 
