@@ -887,11 +887,12 @@ def build_overview_html(kind: str) -> str:
         for sym in symbols
     }
     today = str(date.today())
-    rets = [primaries[s]["perf"]["total_return"] for s in symbols]
-    avg_ret = sum(rets) / len(rets)
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
     best_calmar_sym = max(symbols, key=lambda s: primaries[s]["perf"].get("calmar_ratio") or -9)
     best_calmar = primaries[best_calmar_sym]["perf"]["calmar_ratio"]
+    # 最浅回撤（绝对值最小）——第三项最优口径 KPI
+    shallow_dd_sym = min(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
+    shallow_dd = primaries[shallow_dd_sym]["perf"]["max_drawdown"]
     # 同一参数组跨标的的最大收益差——"档位不可套用"的量化证据
     common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
     spread = 0.0
@@ -1058,8 +1059,8 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   <div class="kpis">
     <div class="k"><span class="kl">最优卡玛</span><span class="kv">{_fmt_ratio(best_calmar)}</span><span class="ks">{best_calmar_sym} · 平原族综合分最高</span></div>
-    <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_fmt_pct(avg_ret)}</span><span class="ks">三标的独立回测</span></div>
-    <div class="k"><span class="kl">收益最优标的</span><span class="kv">{best_sym}</span><span class="ks">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</span></div>
+    <div class="k"><span class="kl">最高收益</span><span class="kv up">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</span><span class="ks">{best_sym} · 主方案</span></div>
+    <div class="k"><span class="kl">最浅回撤</span><span class="kv">{_fmt_pct(shallow_dd)}</span><span class="ks">{shallow_dd_sym} · 主方案</span></div>
   </div>
 
   <section class="section" id="findings">

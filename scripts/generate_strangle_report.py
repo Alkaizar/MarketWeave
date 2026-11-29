@@ -173,13 +173,13 @@ def build_strangle_overview() -> str:
     avg_dd = sum(r["dd"] for r in dyn_bests.values()) / len(dyn_bests) if dyn_bests else 0.0
     best_sym = max(dyn_bests, key=lambda s: dyn_bests[s]["ret"]) if dyn_bests else symbols[0]
     best_calmar_sym = max(dyn_bests, key=lambda s: dyn_bests[s]["calmar"]) if dyn_bests else symbols[0]
+    shallow_dd_sym = min(dyn_bests, key=lambda s: abs(dyn_bests[s]["dd"])) if dyn_bests else symbols[0]
 
-    # KPI：突出宽跨"高收益 / 深回撤"的风险收益特征
+    # KPI：与卖沽总览同构——三项均为最优口径（最优卡玛/最高收益/最浅回撤）
     kpis = [
-        ("动态最优平均收益", f"{avg_ret:+.1%}", "三标的动态比例最优"),
         ("最优卡玛", f"{dyn_bests[best_calmar_sym]['calmar']:.2f}", f"{best_calmar_sym} · 动态比例"),
-        ("平均最大回撤", f"{avg_dd:+.1%}", "深回撤是宽跨的代价"),
-        ("收益最高标的", best_sym, f"{dyn_bests[best_sym]['ret']:+.1%}"),
+        ("最高收益", f"{dyn_bests[best_sym]['ret']:+.1%}", f"{best_sym} · 动态比例"),
+        ("最浅回撤", f"{dyn_bests[shallow_dd_sym]['dd']:+.1%}", f"{shallow_dd_sym} · 动态比例"),
     ]
     kpi_html = "".join(
         f"<div class='k'><span class='kl'>{label}</span><span class='kv {'up' if '+' in v else ''}'>{v}</span>"
@@ -271,7 +271,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia
 h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .deck {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; margin-bottom:12px; }}
 .meta {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:36px; }}
-.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
+.kpis {{ display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:44px; }}
 .k {{ padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }}
 .k:last-child {{ border-right:none; }}
