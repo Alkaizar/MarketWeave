@@ -983,7 +983,7 @@ def build_overview_html(kind: str) -> str:
             f"{_fmt_pct(data['symbols'][s]['variants'][key]['perf']['total_return'])}</td>"
             for s in symbols
         )
-        label = data["symbols"][symbols[0]]["variants"][key]["label"].replace(f"[{symbols[0]}] ", "")
+        label = data["symbols"][symbols[0]]["variants"][key]["label"]
         matrix_rows.append(f"<tr><td>{label}</td>{cells}</tr>")
     matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
 

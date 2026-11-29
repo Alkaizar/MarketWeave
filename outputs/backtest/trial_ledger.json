@@ -1,10 +1,10 @@
 {
   "meta": {
     "generated_at": "2026-11-29",
-    "n_definition": "每标的 N = tuning网格点数(有逐点记录) + 注册表方案数(每个均跑过回测)；历史汇总扫描文件(local_perturbation/param_grid)只记摘要不记逐点，未重复计入。",
-    "dsr_source": "Bailey & López de Prado (2014), expected_max_sharpe + DSR；正态与实测矩两种口径均算。",
-    "interpretation": "DSR>0.95 才算扣除多重检验偏差后显著；<0.05 视为不显著。观测夏普<噪声期望最大夏普时 DSR≈0。",
-    "robustness_note": "DSR 对 N 口径不敏感：即使最乐观取 N=1（完全不校正），三标的 DSR 仍为 0——观测夏普 0.35~0.54 本身低于任何合理门槛。结论不是由 N 的选择造成的，而是夏普水平本身不足。"
+    "n_definition": "每标的 N = tuning网格点数 + 注册表方案数；整数分档扫描已替换小数scale/offset扫描",
+    "dsr_source": "Bailey & López de Prado (2014)",
+    "interpretation": "DSR>0.95显著;<0.05不显著",
+    "robustness_note": "DSR对N口径不敏感：即使N=1仍为0,由夏普水平本身决定。"
   },
   "symbols": {
     "159915": {
@@ -13,7 +13,7 @@
         "tuning_grid_points": 28,
         "registered_variants": 10,
         "N_total": 38,
-        "tuning_prototype": "dyn_pyramid_23_04"
+        "tuning_method": "scale/offset连续扰动"
       },
       "returns": {
         "annualized_sharpe": 0.3533,
@@ -30,19 +30,19 @@
     "510300": {
       "primary": "dyn_300_boost2",
       "trials": {
-        "tuning_grid_points": 20,
+        "tuning_grid_points": 252,
         "registered_variants": 10,
-        "N_total": 30,
-        "tuning_prototype": "dyn_300_boost"
+        "N_total": 262,
+        "tuning_method": "整数百分比档位扫描"
       },
       "returns": {
-        "annualized_sharpe": 0.539,
+        "annualized_sharpe": 0.5427,
         "n_observations": 1679,
-        "skew": 0.565,
-        "kurtosis": 27.48
+        "skew": 0.463,
+        "kurtosis": 27.23
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.6081,
+        "expected_max_sharpe_noise": 3.3372,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
@@ -50,19 +50,19 @@
     "510500": {
       "primary": "dyn_500_tuned",
       "trials": {
-        "tuning_grid_points": 42,
+        "tuning_grid_points": 120,
         "registered_variants": 11,
-        "N_total": 53,
-        "tuning_prototype": "dyn_pyramid_20_04"
+        "N_total": 131,
+        "tuning_method": "整数百分比档位扫描"
       },
       "returns": {
-        "annualized_sharpe": 0.3729,
+        "annualized_sharpe": 0.37,
         "n_observations": 1014,
-        "skew": 6.118,
-        "kurtosis": 143.68
+        "skew": 6.761,
+        "kurtosis": 162.0
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.8179,
+        "expected_max_sharpe_noise": 3.1226,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }

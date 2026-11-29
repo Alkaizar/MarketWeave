@@ -5,6 +5,8 @@
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
 # √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
+# 命名规则：label = "策略族 参数描述"，不含标的后缀与"（主方案）"等状态词；
+#           主方案由 primary 字段唯一标记，不在 label 里重复。
 # 令牌不写入本文件。
 
 symbols:
@@ -264,7 +266,7 @@ symbols:
       description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
       variants:
       - key: dyn_pyramid_20_04
-        label: '[510300] 动态保证金率 20%→0%（衰减0.4）'
+        label: 动态保证金率 20%→0%（衰减0.4）
         role: sensitivity
         note: 低价区20%、价格越高衰减、5.0以上0；参数扫描基线（×1.2调优前的原始档位）
         params:
@@ -284,7 +286,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_pyramid_20_05
-        label: '[510300] 动态保证金率 20%→0%（衰减0.5）'
+        label: 动态保证金率 20%→0%（衰减0.5）
         role: sensitivity
         note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
         params:
@@ -304,7 +306,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_pyramid_12_05
-        label: '[510300] 动态保证金率 12%→0%（衰减0.4）'
+        label: 动态保证金率 12%→0%（衰减0.4）
         role: sensitivity
         note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
         params:
@@ -324,7 +326,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_step08
-        label: '[510300] 动态保证金率 8%→0%（等差2%）'
+        label: 动态保证金率 8%→0%（等差2%）
         role: sensitivity
         note: 等差递减、5.0以上0；作为金字塔结构的对照
         params:
@@ -344,7 +346,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_300_boost
-        label: '[510300] 动态保证金率 24%→0%（主方案）'
+        label: 动态保证金率 24%→0%
         note: 参数扫描调优组（旧primary）；精细调参综合分0.2848，低于新方案0.3800；作为对照保留
         params:
           strategy.dynamic_floor.bands:
@@ -364,20 +366,20 @@ symbols:
           strategy.dynamic_floor.mode: band
         role: sensitivity
       - key: dyn_300_boost2
-        label: 动态保证金率 沪深300调优组2（底档36%）
-        note: 精细调参最优稳定点1.6/0.2(固定原型dyn_300_boost)：底档24%→38.4%、衰减变缓；综合分0.4100、年化+9.72%、回撤-28.45%、卡玛0.342(邻域CV0.0018极稳)
+        label: 动态保证金率 36%→0%（整数分档）
+        note: 整数档位扫描(scan_integer_bands.py)最优：[36, 36, 27, 15, 9]% ，分0.4174、年化+10.06%、回撤-28.53%、卡玛0.353；比例取整为整数百分比便于核对
         params:
           strategy.dynamic_floor.bands:
           - upper: 3.0
-            ratio: 0.384
+            ratio: 0.36
           - upper: 3.5
-            ratio: 0.384
+            ratio: 0.36
           - upper: 4.0
-            ratio: 0.2688
+            ratio: 0.27
           - upper: 4.5
-            ratio: 0.15456
+            ratio: 0.15
           - upper: 5.0
-            ratio: 0.08243
+            ratio: 0.09
           - upper: 999
             ratio: 0.0
           strategy.dynamic_floor.enabled: true
@@ -388,7 +390,7 @@ symbols:
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
       variants:
       - key: count_pyramid_50
-        label: '[510300] 倒金字塔分档 50→0'
+        label: 倒金字塔分档 50→0
         role: sensitivity
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
@@ -405,7 +407,7 @@ symbols:
           - upper: 999
             count: 0
       - key: count_pyramid_35
-        label: '[510300] 倒金字塔分档 35→0'
+        label: 倒金字塔分档 35→0
         role: sensitivity
         note: 底档缩小，验证张数尺度敏感性
         params:
@@ -422,7 +424,7 @@ symbols:
           - upper: 999
             count: 0
       - key: count_linear_30
-        label: '[510300] 等差分档 30→0（主方案）'
+        label: 等差分档 30→0
         role: sensitivity
         note: 收益+63.40%(全组最高)、卡玛1.94；count_by_price 族为孤峰(平原度0.26)，被平原法过滤，不作主方案
         params:
@@ -443,7 +445,7 @@ symbols:
       description: 固定担保下限/上限，不随标的价格变化
       variants:
       - key: fixed_20_80
-        label: '[510300] 固定比例 20%/80%'
+        label: 固定比例 20%/80%
         role: sensitivity
         note: 最基础的静态方案，作为动态方案的基线对照
         params:
@@ -475,7 +477,7 @@ symbols:
       description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
       variants:
       - key: dyn_pyramid_20_04
-        label: '[510500] 动态保证金率 20%→0%（衰减0.4）'
+        label: 动态保证金率 20%→0%（衰减0.4）
         role: sensitivity
         note: 底档20%（旧primary）；精细调参综合分0.2763，低于新方案0.2889；作为对照保留
         params:
@@ -492,26 +494,26 @@ symbols:
             ratio: 0.03
           - &id001
             upper: 999
-            ratio: 0
+            ratio: 0.0
       - key: dyn_500_tuned
-        label: 动态保证金率 中证500调优组（底档16.5%）
+        label: 动态保证金率 16%→0%（整数分档）
         role: primary
-        note: 精细调参最优平原点0.825/0.0375(tune_symbol推荐)：底档20%→16.5%；综合分0.2915、年化+6.60%、回撤-37.63%、卡玛0.175(邻域CV0.033稳定)；较原方案回撤改善6pp、卡玛提升
+        note: 整数档位扫描(scan_integer_bands.py)最优：[16, 14, 7, 3]% ，分0.2883、年化+6.71%、回撤-39.55%、卡玛0.170；比例取整为整数百分比便于核对
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
           strategy.dynamic_floor.bands:
           - upper: 5.0
-            ratio: 0.165
+            ratio: 0.16
           - upper: 6.0
-            ratio: 0.13819
+            ratio: 0.14
           - upper: 7.0
-            ratio: 0.07428
+            ratio: 0.07
           - upper: 8.0
-            ratio: 0.03064
+            ratio: 0.03
           - *id001
       - key: dyn_pyramid_20_05
-        label: '[510500] 动态保证金率 20%→0%（衰减0.5）'
+        label: 动态保证金率 20%→0%（衰减0.5）
         role: sensitivity
         note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
         params:
@@ -529,7 +531,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_pyramid_12_05
-        label: '[510500] 动态保证金率 12%→0%（衰减0.4）'
+        label: 动态保证金率 12%→0%（衰减0.4）
         role: sensitivity
         note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
         params:
@@ -547,7 +549,7 @@ symbols:
           - upper: 999
             ratio: 0
       - key: dyn_step08
-        label: '[510500] 动态保证金率 8%→0%（等差2%）'
+        label: 动态保证金率 8%→0%（等差2%）
         role: sensitivity
         note: 等差递减、8.0以上0；作为金字塔结构的对照
         params:
@@ -569,7 +571,7 @@ symbols:
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
       variants:
       - key: count_pyramid_50
-        label: '[510500] 倒金字塔分档 50→0'
+        label: 倒金字塔分档 50→0
         role: sensitivity
         note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
         params:
@@ -586,7 +588,7 @@ symbols:
           - upper: 999
             count: 0
       - key: count_pyramid_35
-        label: '[510500] 倒金字塔分档 35→0'
+        label: 倒金字塔分档 35→0
         role: sensitivity
         note: 底档缩小，验证张数尺度敏感性
         params:
@@ -603,7 +605,7 @@ symbols:
           - upper: 999
             count: 0
       - key: count_linear_30
-        label: '[510500] 等差分档 30→0'
+        label: 等差分档 30→0
         role: sensitivity
         note: 等差递减对照，验证金字塔结构是否优于等差
         params:
@@ -620,7 +622,7 @@ symbols:
           - upper: 999
             count: 0
       - key: count_500_35
-        label: '[510500] 倒金字塔分档 35→0（调优）'
+        label: 倒金字塔分档 35→0（调优）
         role: sensitivity
         note: 参数扫描：底档35张收益+40.71%/卡玛2.36，修正50张灾难
         params:
@@ -637,7 +639,7 @@ symbols:
           - upper: 999.0
             count: 0
       - key: count_500_25
-        label: '[510500] 倒金字塔分档 25→0（主方案）'
+        label: 倒金字塔分档 25→0
         role: sensitivity
         note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档；count_by_price 族为孤峰被过滤，不作主方案
         params:
@@ -658,7 +660,7 @@ symbols:
       description: 固定担保下限/上限，不随标的价格变化
       variants:
       - key: fixed_20_80
-        label: '[510500] 固定比例 20%/80%'
+        label: 固定比例 20%/80%
         role: sensitivity
         note: 最基础的静态方案，作为动态方案的基线对照
         params:

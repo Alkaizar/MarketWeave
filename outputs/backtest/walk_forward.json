@@ -38,59 +38,59 @@
       "primary": "dyn_300_boost2",
       "split_date": "2023-06-12",
       "full": {
-        "total_return": 0.902384,
-        "annualized_return": 0.09718,
-        "max_drawdown": -0.284494,
-        "calmar_ratio": 0.3416,
+        "total_return": 0.944391,
+        "annualized_return": 0.100642,
+        "max_drawdown": -0.285343,
+        "calmar_ratio": 0.3527,
         "total_trades": 84
       },
       "segments": {
         "first_half": {
-          "total_return": 0.323434,
-          "annualized_return": 0.084077,
-          "max_drawdown": -0.272124,
-          "calmar_ratio": 0.309,
+          "total_return": 0.348153,
+          "annualized_return": 0.089872,
+          "max_drawdown": -0.267606,
+          "calmar_ratio": 0.3358,
           "total_trades": 42
         },
         "second_half": {
-          "total_return": 0.393623,
-          "annualized_return": 0.100587,
+          "total_return": 0.396242,
+          "annualized_return": 0.101183,
           "max_drawdown": -0.285139,
-          "calmar_ratio": 0.3528,
+          "calmar_ratio": 0.3549,
           "total_trades": 43
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.323434
+      "min_segment_return": 0.348153
     },
     "510500": {
       "primary": "dyn_500_tuned",
       "split_date": "2024-10-28",
       "full": {
-        "total_return": 0.307387,
-        "annualized_return": 0.06603,
-        "max_drawdown": -0.376269,
-        "calmar_ratio": 0.1755,
+        "total_return": 0.312955,
+        "annualized_return": 0.067112,
+        "max_drawdown": -0.39545,
+        "calmar_ratio": 0.1697,
         "total_trades": 51
       },
       "segments": {
         "first_half": {
-          "total_return": 0.166064,
-          "annualized_return": 0.075544,
-          "max_drawdown": -0.376269,
-          "calmar_ratio": 0.2008,
+          "total_return": 0.169943,
+          "annualized_return": 0.077238,
+          "max_drawdown": -0.39545,
+          "calmar_ratio": 0.1953,
           "total_trades": 26
         },
         "second_half": {
-          "total_return": 0.135055,
-          "annualized_return": 0.062729,
-          "max_drawdown": -0.080893,
-          "calmar_ratio": 0.7755,
+          "total_return": 0.135832,
+          "annualized_return": 0.063078,
+          "max_drawdown": -0.080839,
+          "calmar_ratio": 0.7803,
           "total_trades": 26
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.135055
+      "min_segment_return": 0.135832
     }
   }
 }
