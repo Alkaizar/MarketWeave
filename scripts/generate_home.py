@@ -175,11 +175,11 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>跨策略回测总览 · ETF 期权</title><style>{css}</style></head><body>
+<title>ETF 期权策略 · 系统性回测研究</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Cross-Strategy Options Research · {date.today().isoformat()}</div>
-  <h1>ETF 期权卖权策略<br>跨策略回测研究</h1>
+  <h1>ETF 期权策略<br>系统性回测研究</h1>
   <div class="lede">三标的、多策略族对照、完整的引擎级回测。所有结论来自引擎级回测与参数平原复核，口径统一、可复现。</div>
 
   <div class="rule"></div>
