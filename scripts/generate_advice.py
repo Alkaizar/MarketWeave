@@ -1,10 +1,11 @@
 """生成首页「当前持仓建议」数据 advice.json。
 
-口径：**测算当前点位下的开仓下限**，不是回测末日的真实持仓。
+口径：**测算当前点位下的新开仓建议张数**，不是回测末日的真实持仓。
+用户可见文案只说「建议多少张」，不使用口径术语。
 - 方案来自已定稿的全样本回测结果 report_data.json（primary + 绩效）
 - 当前权益取该方案回测末日权益（策略运行到今天的应有资金）
 - 当前点位、ATM 认沽合约、保证金要素来自公开源快照 + feed 合约静态信息
-- 下限张数复用引擎的 DynamicFloorParams + Contract.collateral_per_contract
+- 建议张数复用引擎的 DynamicFloorParams + Contract.collateral_per_contract
   （与回测同源，口径一致）
 
 输出：outputs/backtest/advice.json

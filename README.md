@@ -101,6 +101,10 @@ score = √[ g(r) × f(c) ]                     几何平均
 
 回测结果 JSON 入库（约 3.6 MB，含暂隐的卖宽跨数据），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token；卖宽跨页面暂不生成（口径待复核）。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
 
+### 每日自动更新
+
+另有一个独立于 Tushare 的定时任务：每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。该数据源与本地 Tushare 数据隔离，无需本地推送，也不使用令牌。运行机制与字段口径见 `docs/public_data_update.md`。
+
 ## 可复现约定
 
 - 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。

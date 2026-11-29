@@ -1,8 +1,9 @@
 """公开源日度数据补全（新浪 ETF 日K + 新浪期权链快照）。
 
-设计原则（与 Tushare 数据兼容、可定期校准）：
-1. **不覆盖 Tushare 数据**：结果写入 data/_public_snapshot/{date}/，按日归档；
-   Tushare 数据始终是权威源，公开源只做增量补充与交叉验证。
+设计原则（GitHub 独立数据源，与本地 Tushare 隔离、可定期校准）：
+1. **快照按日归档到临时目录**：结果写入 data/_public_snapshot/{date}/，用完即弃不入库；
+   入库由 merge_public_daily.py 完成（data/github_feed/，每日增量）。
+   本地 Tushare 数据不参与自动更新，仅用于定期校准比对。
 2. **字段对齐**：ETF 日线列与 data/{sym}/etf_daily.csv 一致；期权 CSV 列与
    option_daily.csv 一致，便于后续 concat / 校准。
 3. **诚实标注缺失**：公开源拿不到"当日结算价 settle"，故 settle 列留空；
@@ -183,7 +184,7 @@ def main() -> None:
         target = args.date or str(int(etf["trade_date"].max()))
         df_etf = etf[etf["trade_date"].astype(int) <= int(target)].copy()
         local_etf = load_local(sym, "etf")
-        # 本地验证源优先用入库的 bootstrap（Actions 全新 checkout 时存在），
+        # 验证源优先用仓库内 github_feed（Actions 全新 checkout 时存在），
         # 回退到 Tushare 原始数据（仅本地有）。
         boot_etf = DATA.parent / "data" / "github_feed" / sym / "etf_daily.csv"
         if boot_etf.exists():

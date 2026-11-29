@@ -31,7 +31,10 @@ COLS = ["ts_code", "trade_date", "exchange", "pre_settle", "pre_close",
 
 
 def init_from_bootstrap(sym: str) -> None:
-    """首次运行时从 bootstrap 初始化基线，之后完全独立累积。"""
+    """本地重建兜底：feed 缺失时从 data_bootstrap/ 初始化基线。
+
+    正常路径下 feed 已随仓库入库，此函数不会改变任何文件。
+    """
     dst = FEED_BASE / sym / "option_daily.csv"
     if dst.exists():
         return
