@@ -114,17 +114,16 @@ def build_html() -> str:
                 f"<div class='adv-sym'>{sym} <span>ETF {a['spot']:.3f}</span></div>"
                 f"<div class='adv-plan'>推荐方案 <b>{a['primary']}</b> · {a['primary_label']}</div>"
                 f"<div class='adv-pos'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · 现价 {atm['current_price']:.4f}</div>"
-                f"<div class='adv-row'><span>下限比例 {a['floor_ratio']:.0%}</span>"
-                f"<span>保证金/张 {a['collateral_per_contract']:,.0f}</span></div>"
-                f"<div class='adv-pnl'>建议下限 <b>{a['recommended_min_count']} 张</b>"
-                f" <small>(上限 {a['cap_count']} 张)</small></div>"
+                f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
+                f"<span>策略比例 {a['floor_ratio']:.0%}</span></div>"
+                f"<div class='adv-pnl'>建议 <b>{a['recommended_min_count']} 张</b></div>"
                 f"<div class='adv-action'>权利金约 {a['premium_total']:,.0f} 元 · "
                 f"权益 {a['equity']:,.0f} 元 · 到期 {atm['maturity']}</div>"
                 f"</div>"
             )
         advice_html = (
-            "<div class='advice-head'><h2>当前开仓下限测算 · 基于最新行情</h2>"
-            f"<span>数据基准日 {advice['meta']['snapshot_date']} · 按当前点位测算下限仓位，非回测真实持仓，非投资建议</span></div>"
+            "<div class='advice-head'><h2>当前开仓建议 · 基于最新行情</h2>"
+            f"<span>数据基准日 {advice['meta']['snapshot_date']} · 按当前点位与策略参数测算，非投资建议</span></div>"
             "<div class='advice-grid'>" + "".join(cards) + "</div>"
         )
 

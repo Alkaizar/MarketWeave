@@ -92,10 +92,9 @@ def main() -> None:
         "meta": {
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "snapshot_date": snap_dir.name,
-            "basis": "测算当前点位下的开仓下限（非回测真实持仓）",
+            "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
             "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
-            "caveat": "仅供研究，非投资建议。下限是策略规定的最低仓位，不是硬顶；"
-                      "实际移仓张数可能高于下限（凑净贷记）。",
+            "caveat": "仅供研究，非投资建议。张数按策略规定的仓位规则测算。",
         },
         "symbols": {},
     }
@@ -119,7 +118,7 @@ def main() -> None:
                 "spot": spot, "primary": primary,
                 "primary_label": next(v for v in registry["symbols"][sym]["families"][0]["variants"]
                                       if v["key"] == primary)["label"],
-                "performance": perf, "status": "无可用认沽合约，无法测算下限",
+                "performance": perf, "status": "无可用认沽合约，无法给出建议张数",
                 "floor_ratio": floor_ratio, "equity": equity,
             }
             continue

@@ -42,7 +42,7 @@ jobs:
         run: python scripts/merge_public_daily.py
 
       - name: Generate portfolio advice
-        # 从已定稿方案参数 + 最新快照测算开仓下限，生成建议
+        # 从已定稿方案参数 + 最新快照测算新开仓建议张数
         run: python scripts/generate_advice.py
 
       - name: Validate advice

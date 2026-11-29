@@ -113,7 +113,7 @@ generate_advice.py      →  从 report_data.json 末笔持仓 + 快照生成 ad
 
 - 快照日期超过持仓合约到期日 → 建议标记「需重跑回测」，不拿过期持仓给建议。
 - 移仓提示：到期前 5 天起提示；但**定时任务不自动移仓**——移仓后需重跑全样本回测
-  更新 `report_data.json` 基线（因为持仓张数来自回测末笔，不是新开仓下限）。
+  更新 `report_data.json` 基线（回测末笔是历史移仓累积的真实持仓，与当前新开仓建议不同）。
 - 本地 Tushare 仍可定期校准：比对 `data/github_feed/` 与本地 `data/{sym}/option_daily.csv`，
   差异超阈值时以 Tushare 为准修正 feed。
 
@@ -122,17 +122,17 @@ generate_advice.py      →  从 report_data.json 末笔持仓 + 快照生成 ad
 清理快照后完整跑通：fetch（三标的验证 close/vol 0 误差）→ merge（幂等，累计行数稳定）→
 advice（三标的均成功估值）→ 生成首页。89 项测试全过。
 
-## 首页「当前开仓下限测算」口径
+## 首页「当前开仓建议」口径
 
-首页卡片展示的是**按当前点位测算的开仓下限**，不是回测末日的真实持仓：
+首页卡片展示的是**按当前点位测算的新开仓建议张数**，不是回测末日的真实持仓。用户可见文案只说「建议多少张」，不用口径术语（下限/上限）：
 
 - **方案**：取 report_data.json 的 primary（已定稿主方案）
 - **权益**：取该方案回测末日权益（策略运行到今天的应有资金）
-- **下限比例**：`resolve_floor(spot, dynamic_floor.bands)`，与回测同源
+- **策略比例**：`resolve_floor(spot, dynamic_floor.bands)`，与回测同源
 - **ATM 认沽**：feed 的 option_contracts.csv 中最近到期月、|K−spot| 最小的认沽合约
 - **保证金/张**：`Contract.collateral_per_contract`（上交所公式 + margin_buffer），与回测同源
-- **下限张数**：`int(equity × floor_ratio ÷ collateral)`，并显示 80% 上限张数
-- **权利金**：`每张权利金 × 下限张数`
+- **建议张数**：`min(int(equity × floor_ratio ÷ collateral), 80%权益可担保张数)`
+- **权利金**：`每张权利金 × 建议张数`
 
-与回测真实持仓的区别：真实持仓是历史移仓累积的结果（张数因凑净贷记可能高于下限），
-本卡片给的是"若现在按主方案新开仓，最低应卖几张"。下限不是硬顶——实际移仓可加张。
+与回测真实持仓的区别：真实持仓是历史移仓累积的结果（张数因凑净贷记可能更多），
+本卡片给的是"若现在按主方案新开仓，应卖几张"。
