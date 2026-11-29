@@ -12,12 +12,11 @@
 | 2-4 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
 | 5 | 专项扫描 | 该策略特有的参数稳健性／横向扫描 | `report_{key}_scan.html` |
 
-当前两个大类：
+当前展示一个大类：
 
 - **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 专项扫描
-- **卖宽跨**（key=`strangle`）：总览 / 510300 / 510500 / 159915 / 专项扫描
 
-两类的 5 个页面**一一对应、顺序一致、命名对称**：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
+**卖宽跨（key=`strangle`）暂隐（2026-11-29）**：口径待逐项复核，页面不生成、不入导航；结构与脚本保留，`config/report_categories.yaml` 中有恢复注释，取消注释并恢复 `ci.yml` / `pages.yml` 的 `generate_strangle_report.py` 步骤即可。届时其 5 页与卖沽一一对应、顺序一致、命名对称：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
 
 **多标的组合已移除（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错，已全部删除——两个组合引擎、两个构建脚本、组合页生成函数、组合数据与相关测试均移除；`short_put.py` 中的组合钩子（`CashPool` / `external_budget`）也一并清除。只保留单标的独立回测。总览页的组合表现章节、KPI 项与目录锚点已移除。
 
@@ -47,8 +46,8 @@
 |---|---|
 | `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav` |
 | `generate_shortput_scan.py` | 卖沽专项扫描页（参数平原复核） |
-| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描 |
-| `generate_home.py` | 跨策略总览 `report.html` |
+| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、专项扫描（暂隐，工作流不调用） |
+| `generate_home.py` | 首页 `report.html`（当前为卖沽专属总览） |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
 所有生成脚本从 `generate_report.py` 导入 `NAV_CSS` 与 `build_nav`，样式与导航只维护一处。

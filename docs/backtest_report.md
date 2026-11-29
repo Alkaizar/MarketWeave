@@ -2,7 +2,7 @@
 
 本文是**卖沽回测的权威流程文档**。创业板（159915）已按此流程完成，其他标的照此办理。
 数据取数见 `docs/data_maintenance.md`，口径与命名见 `docs/assumptions.md`。
-卖宽跨流程见本文后半部分；两类策略统一的页面结构与扩展流程见 `docs/report_structure.md`。
+卖宽跨流程见本文后半部分（**暂隐，口径待复核，不生成页面**）；页面结构与扩展流程见 `docs/report_structure.md`。
 
 ## 卖沽架构
 
@@ -35,7 +35,7 @@ scripts/generate_strangle_report.py ← 渲染 5 页（总览/三标的/专项�
 outputs/backtest/report_strangle*.html
 ```
 
-多腿引擎 `src/optionlab/backtest/multileg_engine.py` 负责选腿、保证金与现金流。两类策略共用 `config/report_categories.yaml` 的导航配置。
+多腿引擎 `src/optionlab/backtest/multileg_engine.py` 负责选腿、保证金与现金流（其页面暂隐、口径待复核）。导航由 `config/report_categories.yaml` 统一配置。
 
 ## 生成命令
 
@@ -45,7 +45,7 @@ python scripts/build_report_data.py              # 三标的回测 + 实验（�
 python scripts/generate_report.py                # 总览 + 三标的详情
 python scripts/generate_shortput_scan.py         # 专项扫描（参数平原复核）
 
-# === 卖宽跨 ===
+# === 卖宽跨（暂隐：口径待复核，以下命令仅维护用，不生成页面） ===
 python scripts/scan_strangle.py                  # 跨度×比例×价格调整四组扫描
 python scripts/scan_dynamic_ratio.py             # 动态比例验证（须在 scan_strangle 之后）
 python scripts/generate_strangle_report.py       # 总览 + 三标的详情 + 专项扫描
@@ -118,11 +118,11 @@ python scripts/generate_home.py                  # report.html（须在上述数
 **页面组织**：3 个详情页（159915/510300/510500）+ 1 个封面式汇总页 `report.html`。
 
 - **统一视觉**：各页（三个标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
-- **跨策略总览页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，展示两类策略——卖沽（三标的）与卖宽跨（动态比例最优），各含核心指标与入口。横向研究页 `report_multileg.html` **暂时停用**——早期简单回测口径可能有问题，数据待复核；脚本与数据保留，复核后再恢复。
+- **首页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，现为**卖沽专属总览**——三标的 KPI（最优卡玛/平均收益/平均回撤/最高收益）与卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留三标的独立回测。
-- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。结构为「首页入口 + 两个策略大类」：卖沽、卖宽跨各 5 页（总览 / 三标的详情 / 专项扫描），均自动生成 hover 下拉。PC 端 hover 展开，触屏设备点击展开。页面 key 全表唯一（卖沽标的用 `shortput_510300`、卖宽跨用 `strangle_510300` 区分），order 控制大类排序。
+- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/专项扫描）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
 - 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
-- **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/收益/回撤/卡玛/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。两页布局、表头、样式完全一致。两页 KPI 同构：四栏，展示同一整体最优方案（绝对综合分，与 `select_primary.py` 同公式）的四项画像——标的/收益率/卡玛/最大回撤；不用平均值，不混搭不同标的的最优值。两页的表格与核心发现均为同一口径，卖宽跨统一用动态比例最优方案。
+- **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/收益/回撤/卡玛/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（几何平均综合分，与 `select_primary.py` 同公式）的四项画像——标的/收益率/卡玛/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的 KPI 为三标的横向画像（最优卡玛/平均收益/平均回撤/最高收益）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 参数敏感 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
 - **移动端适配**：PC 端布局完全不变；≤900px 标签条横向可滚动；≤640px 走精简版——详情页只保留回测结论、风险收益、权益曲线，隐藏参数敏感/策略规则/方法边界/完整对照/逐日明细；总览页隐藏稳健性矩阵宽表，保留核心发现/标的概览；多策略页隐藏各策略详情宽表，保留总览表。核心数字与图表在手机端完整可读。
 
@@ -149,7 +149,7 @@ python scripts/generate_home.py                  # report.html（须在上述数
 累计现金流 = 开仓日(权利金−开仓费) + 各移仓/平仓日(net_roll_cash_flow−双边手续费)
 当期损益   = 开仓价 − 平仓价 − 该头寸开仓费 − 该头寸平仓费（不含开新仓费）
 ```
-曲线用 `equity_mtm`（净资产），回撤/卡玛均从它计算——真实反映浮亏（159915 最大回撤由 −4.85% 修正为 −41.47%）。引擎 `equity_curve` 同时保留旧口径 `equity`（已实现）与 `market_value`（持仓市值）供核对；`report_data.json` 的 `equity.values/curves` 为市值口径，`realized_values` 为旧口径。逐日明细表新增「累计现金流」列，满足 `本金 + 累计现金流 + 持仓市值 = 净资产` 的逐日对账。宽跨/多腿引擎暂未改，仍用旧口径。
+曲线用 `equity_mtm`（净资产），回撤/卡玛均从它计算——真实反映浮亏（159915 最大回撤由 −4.85% 修正为 −41.47%）。引擎 `equity_curve` 同时保留旧口径 `equity`（已实现）供核对；`report_data.json` 的 `equity.curves` 为唯一的市值口径曲线（历史上重复的 `values`/`market_values`/`realized_values` 字段已删），perf 与曲线同源。逐日明细表新增「累计现金流」列，满足 `本金 + 累计现金流 + 持仓市值 = 净资产` 的逐日对账；离场后隔日重新入场会补「重新开仓」行，保证开平仓链完整。宽跨/多腿引擎口径尚未复核，其页面暂隐。
 
 ## 探索性实验
 
