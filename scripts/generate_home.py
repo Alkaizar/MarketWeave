@@ -121,10 +121,12 @@ def build_html() -> str:
             # 顶部：该标的行情 + 其自身决策指标
             decision_cells.append(
                 f"<div class='dec-cell'>"
-                f"<div class='dec-head'><span class='dec-sym'>{sym}"
-                f"<small>{SYMBOL_NAMES.get(sym, '')}</small></span>"
-                f"<span class='dec-spot'>{a['spot']:.3f}</span>"
+                f"<div class='dec-head'>"
+                f"<div class='dec-title'><span class='dec-sym'>{sym}</span>"
+                f"<span class='dec-name'>{SYMBOL_NAMES.get(sym, '')}</span></div>"
+                f"<div class='dec-quote'><span class='dec-spot'>{a['spot']:.3f}</span>"
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
+                f"</div>"
                 f"<div class='dec-main'>"
                 f"<div class='dec-count'><span>建议张数</span>"
                 f"<b>{a['recommended_min_count']}</b><em>张</em></div>"
@@ -215,11 +217,12 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .rule {{ height:2px; background:var(--ink); }}
 .decision-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:6px 0 8px; }}
 .dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
-.dec-head {{ display:flex; align-items:baseline; gap:10px; padding-bottom:10px;
-  border-bottom:1px solid var(--rule); }}
+.dec-head {{ padding-bottom:10px; border-bottom:1px solid var(--rule); }}
+.dec-title {{ display:flex; align-items:baseline; gap:8px; }}
 .dec-sym {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--ink); }}
-.dec-sym small {{ display:block; font-size:10px; font-weight:400; color:var(--muted); margin-top:2px; }}
-.dec-spot {{ font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }}
+.dec-name {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.dec-quote {{ display:flex; align-items:baseline; gap:10px; margin-top:3px; }}
+.dec-spot {{ font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }}
 .dec-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700;
   font-variant-numeric:tabular-nums; }}
 .dec-chg.up {{ color:var(--accent); }} .dec-chg.down {{ color:#16705a; }}
