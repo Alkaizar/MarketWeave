@@ -135,7 +135,14 @@ def _pick_contract(
 def _collateral_per_contract(
     contract: Contract, spot_pre_close: float, buffer: float = 0.2
 ) -> float:
-    """上交所 ETF 期权义务仓保证金（近似）+ 券商上浮。"""
+    """上交所 ETF 期权义务仓开仓保证金 + 券商上浮。
+
+    依据《股票期权试点风险控制管理办法》第十五条：
+      认购 = [前结算价 + Max(12%×标的前收 − 认购虚值, 7%×标的前收)] × 合约单位
+      认沽 = Min[前结算价 + Max(12%×标的前收 − 认沽虚值, 7%×行权价), 行权价] × 合约单位
+    两者关键差异：认沽有 Min(行权价) 上限，认购没有；且下限项认沽用 7%×K、认购用 7%×S。
+    本函数不设 Min 上限于认购——早期版本误加，已按官方公式修正。
+    """
     k = contract.exercise_price
     if contract.call_put == "P":
         otm = max(spot_pre_close - k, 0.0)
@@ -144,8 +151,8 @@ def _collateral_per_contract(
         )
     else:
         otm = max(k - spot_pre_close, 0.0)
-        margin = min(
-            contract.settle + max(0.12 * spot_pre_close - otm, 0.07 * spot_pre_close), k
+        margin = contract.settle + max(
+            0.12 * spot_pre_close - otm, 0.07 * spot_pre_close
         )
     return margin * contract.multiplier * (1 + buffer)
 
@@ -380,11 +387,17 @@ def run_multileg_backtest(
             leg.current_settle * leg.contract.multiplier * leg.count
             for leg in positions if leg.direction == "long"
         )
+        # 空腿是按当前结算价可买回的义务，必须从权益扣除。
+        # 开仓时权利金进了 cash，这里扣回对应市值，权益才不会凭空增加。
+        short_value = sum(
+            leg.current_settle * leg.contract.multiplier * leg.count
+            for leg in positions if leg.direction == "short"
+        )
         spot_value = underlying_shares * spot
         equity_rows.append(
             {
                 "date": current,
-                "equity": cash + coll + spot_value + long_value,
+                "equity": cash + coll + spot_value + long_value - short_value,
                 "cash": cash,
                 "collateral": coll,
                 "spot": spot,

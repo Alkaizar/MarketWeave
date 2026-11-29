@@ -112,3 +112,47 @@ def test_weight_schedule_by_price() -> None:
     result = run_multileg_backtest(cfg, strat, start="20220919")
     delta = result.equity_curve["equity"].iloc[-1] - 1_000_000.0
     assert delta == pytest.approx(result.trades["pnl"].sum(), abs=1.0)
+
+
+@pytest.mark.parametrize(
+    "legs,hold",
+    [
+        ([LegSpec("P", "OTM1", "short")], False),
+        ([LegSpec("C", "OTM1", "short")], False),
+        ([LegSpec("P", "OTM1", "short"), LegSpec("C", "OTM1", "short")], False),
+        ([LegSpec("P", "OTM1", "short"), LegSpec("P", "OTM2", "long"),
+          LegSpec("C", "OTM1", "short"), LegSpec("C", "OTM2", "long")], False),
+        ([LegSpec("C", "OTM1", "short")], True),
+    ],
+)
+def test_first_day_equity_not_inflated(legs, hold) -> None:
+    """开仓首日权益不得凭空增加（空腿市值必须扣减）。手续费除外，误差 < 0.5%。"""
+    cfg = _cfg("510300")
+    strat = MultiLegConfig(name="eq", legs=legs, hold_underlying=hold, capital_ratio=0.4)
+    result = run_multileg_backtest(cfg, strat, start="20220919")
+    first = result.equity_curve["equity"].iloc[0]
+    assert 990_000 < first <= 1_000_000  # 只允许手续费级别的扣减
+
+
+def test_collateral_formula_put_vs_call() -> None:
+    """认沽保证金有 Min(K) 上限、下限用 7%×K；认购无上限、下限用 7%×S。"""
+    import pandas as pd
+
+    from optionlab.backtest.contracts import Contract
+    from optionlab.backtest.multileg_engine import _collateral_per_contract
+
+    def make(cp: str) -> Contract:
+        return Contract(
+            ts_code="X", exercise_price=3.0, multiplier=10000.0,
+            maturity_date=pd.Timestamp("2026-12-23"), settle=0.05,
+            volume=100.0, open_interest=100.0, is_standard=True, call_put=cp,
+        )
+
+    spot = 3.8
+    call_margin = _collateral_per_contract(make("C"), spot, buffer=0.0)
+    put_margin = _collateral_per_contract(make("P"), spot, buffer=0.0)
+    # 认沽有 Min(K) 上限；认购无上限
+    assert put_margin <= 3.0 * 10000
+    assert call_margin > 0
+    # 相同参数下两者不同（7%×K vs 7%×S）
+    assert call_margin != put_margin
