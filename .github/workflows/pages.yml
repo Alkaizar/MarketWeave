@@ -28,6 +28,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Generate reports from committed JSON
+        run: |
+          python scripts/generate_report.py
+          python scripts/generate_strangle_report.py
+          python scripts/generate_shortput_scan.py
+          python scripts/generate_home.py
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

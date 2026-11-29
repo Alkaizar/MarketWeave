@@ -9,8 +9,10 @@ data/**/*.parquet
 derived/
 outputs/backtest/*
 !outputs/backtest/.gitkeep
-# HTML 报告入库：供 GitHub Pages 直接发布
-!outputs/backtest/*.html
+# 报告数据入库：Actions 用这些 JSON 重新生成 HTML（约 4 MB）
+!outputs/backtest/*.json
+# HTML 不入库：由 Actions 生成后发布到 Pages
+# outputs/backtest/*.html 保持排除
 outputs/figures/*
 outputs/tables/*
 outputs/reports/*
