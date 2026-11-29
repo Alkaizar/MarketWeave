@@ -1,0 +1,31 @@
+# 回测报告分类结构（导航的唯一来源）
+#
+# 新增策略大类：在 categories 下追加一段，写 key/label/order 和 pages。
+# 新增页面：在对应大类的 pages 下追加，写 key/label/file。
+# 生成脚本按本配置生成两级导航；页面文件由各 generate_*.py 产出，文件名需与 file 一致。
+#
+# 当前页识别：调用 build_nav(active_key) 时，active_key 匹配某页面的 key。
+# 页面 key 必须全表唯一（脚本会校验）。
+
+categories:
+  - key: short_put
+    label: 卖沽
+    order: 10
+    pages:
+      - {key: overview, label: 总览, file: report.html}
+      - {key: portfolio, label: 组合, file: report_portfolio.html}
+      - {key: "510300", label: "510300", file: report_510300.html}
+      - {key: "510500", label: "510500", file: report_510500.html}
+      - {key: "159915", label: "159915", file: report_159915.html}
+
+  - key: multileg
+    label: 多策略
+    order: 20
+    pages:
+      - {key: multileg_overview, label: 横向对比, file: report_multileg.html}
+
+  - key: strangle
+    label: 卖宽跨
+    order: 30
+    pages:
+      - {key: strangle_scan, label: 专项扫描, file: report_strangle.html}

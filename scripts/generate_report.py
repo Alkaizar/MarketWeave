@@ -18,6 +18,8 @@ import re
 from datetime import date
 from pathlib import Path
 
+import yaml
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
@@ -200,33 +202,72 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
     return (cells, unit)
 
 
-# 导航标签顺序：总览 → 组合 → 标的（宽基优先：沪深300→中证500→创业板）→ 多策略
-PREFERRED_SYMBOL_ORDER = ("510300", "510500", "159915")
+
+NAV_CSS = """
+.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
+  backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
+.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; overflow-x:auto;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.tabbar-inner::-webkit-scrollbar { display:none; }
+.nav-group { display:flex; align-items:stretch; border-right:1px solid var(--rule); flex-shrink:0; }
+.nav-group:first-child { border-left:1px solid var(--rule); }
+.group-label { font-family:Arial,sans-serif; font-size:10px; font-weight:700; letter-spacing:1px;
+  color:var(--muted); padding:11px 12px; display:flex; align-items:center; border-bottom:3px solid transparent; }
+.nav-group.current .group-label { color:var(--accent); border-bottom-color:var(--accent); }
+.group-pages { display:flex; align-items:stretch; }
+.subtab { font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted);
+  text-decoration:none; padding:11px 14px; border-bottom:3px solid transparent; margin-bottom:-2px; white-space:nowrap; }
+.subtab:hover { color:var(--accent); background:rgba(184,39,45,.04); }
+.subtab.active { color:var(--accent); border-bottom-color:var(--accent); }
+@media (max-width:900px) { .tabbar-inner { padding:0 20px; } .subtab { padding:10px 11px; font-size:11px; } .group-label { padding:10px 9px; font-size:9px; } }
+@media (max-width:640px) { .tabbar-inner { padding:0 12px; } .subtab { padding:10px 10px; font-size:11px; } .group-label { padding:10px 8px; font-size:9px; } }
+"""
+
+CATEGORY_CONFIG = PROJECT_ROOT / "config" / "report_categories.yaml"
 
 
-def build_nav(active: str, symbols: list[str]) -> str:
-    """生成全站统一导航：纯品牌报头 + 左对齐 sticky 大标签条。"""
-    ordered_symbols = [s for s in PREFERRED_SYMBOL_ORDER if s in symbols]
-    ordered_symbols += [s for s in symbols if s not in PREFERRED_SYMBOL_ORDER]
-    items = [
-        ("总览", "report.html"),
-        ("组合", "report_portfolio.html"),
-    ]
-    items += [(s, f"report_{s}.html") for s in ordered_symbols]
-    items += [
-        ("多策略", "report_multileg.html"),
-        ("卖宽跨", "report_strangle.html"),
-    ]
-    tabs = "".join(
-        f'<a class="tab{" active" if label == active else ""}" href="{href}">{label}</a>'
-        for label, href in items
-    )
+def load_categories() -> list[dict]:
+    """加载报告分类配置，校验页面 key 唯一。"""
+    cfg = yaml.safe_load(CATEGORY_CONFIG.read_text(encoding="utf-8")) or {}
+    categories = sorted(cfg["categories"], key=lambda c: c.get("order", 999))
+    keys = [p["key"] for c in categories for p in c["pages"]]
+    if len(keys) != len(set(keys)):
+        raise ValueError(f"报告页面 key 重复: {[k for k in keys if keys.count(k) > 1]}")
+    return categories
+
+
+def build_nav(active: str, symbols: list[str] | None = None) -> str:
+    """生成两级导航：一级策略大类，二级该大类下的页面。配置驱动。"""
+    categories = load_categories()
+    # 定位当前页所属大类
+    active_cat_key = None
+    for cat in categories:
+        if any(p["key"] == active or p["label"] == active for p in cat["pages"]):
+            active_cat_key = cat["key"]
+            break
+    if active_cat_key is None:
+        raise ValueError(f"导航 active 未匹配任何页面: {active}")
+
+    groups = []
+    for cat in categories:
+        pages = "".join(
+            f'<a class="subtab{" active" if (p["key"] == active or p["label"] == active) else ""}" '
+            f'href="{p["file"]}">{p["label"]}</a>'
+            for p in cat["pages"]
+        )
+        groups.append(
+            f'<div class="nav-group{" current" if cat["key"] == active_cat_key else ""}">'
+            f'<span class="group-label">{cat["label"]}</span>'
+            f'<span class="group-pages">{pages}</span>'
+            f'</div>'
+        )
+    nav_groups = "".join(groups)
     return (
         '<div class="mast">'
         '<div class="brand">ETF OPTIONS <em>RESEARCH</em></div>'
         f'<div class="date">{date.today().isoformat()} · Research Note</div>'
         '</div>'
-        f'<nav class="tabbar"><div class="tabbar-inner">{tabs}</div></nav>'
+        f'<nav class="tabbar"><div class="tabbar-inner">{nav_groups}</div></nav>'
     )
 
 
@@ -581,16 +622,7 @@ body {{ margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",s
 .mast .brand {{ font-size:20px; font-weight:700; letter-spacing:.5px; }}
 .mast .brand em {{ color:var(--accent); font-style:normal; }}
 .mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }}
-.tabbar {{ position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
-  backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); }}
-.tabbar-inner {{ max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; }}
-.tab {{ display:inline-block; min-width:104px; padding:11px 16px; text-align:center;
-  font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted);
-  text-decoration:none; border-right:1px solid var(--rule); border-bottom:3px solid transparent;
-  margin-bottom:-1px; }}
-.tab:first-child {{ border-left:1px solid var(--rule); }}
-.tab:hover {{ color:var(--accent); background:rgba(184,39,45,.04); }}
-.tab.active {{ color:var(--accent); border-bottom-color:var(--accent); background:var(--paper); }}
+{NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
 h1 {{ font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
 h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
@@ -936,7 +968,7 @@ def build_overview_html(kind: str) -> str:
   </div>
 </section>"""
 
-    css = """
+    css = NAV_CSS + """
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC","Times New Roman",serif; }
@@ -945,16 +977,6 @@ body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,
 .mast .brand { font-size:20px; font-weight:700; letter-spacing:.5px; }
 .mast .brand em { color:var(--accent); font-style:normal; }
 .mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }
-.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
-  backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); }
-.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; }
-.tab { display:inline-block; min-width:104px; padding:11px 16px; text-align:center;
-  font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted);
-  text-decoration:none; border-right:1px solid var(--rule); border-bottom:3px solid transparent;
-  margin-bottom:-1px; }
-.tab:first-child { border-left:1px solid var(--rule); }
-.tab:hover { color:var(--accent); background:rgba(184,39,45,.04); }
-.tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--paper); }
 .wrap { max-width:1180px; margin:0 auto; padding:48px 32px 72px; }
 .kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:18px; }
@@ -1018,14 +1040,12 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   h1 { font-size:36px; }
   .tabbar-inner { padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .tabbar-inner::-webkit-scrollbar { display:none; }
-  .tab { min-width:88px; padding:10px 12px; font-size:11px; }
 }
 @media (max-width:640px) {
   .mast { padding:12px 16px 10px; }
   .mast .brand { font-size:16px; }
   .mast .date { font-size:9px; }
   .tabbar-inner { padding:0 12px; }
-  .tab { min-width:76px; padding:10px 12px; font-size:11px; }
   .wrap { padding:28px 16px 48px; }
   h1 { font-size:26px; }
   .deck { font-size:15px; }

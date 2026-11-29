@@ -26,8 +26,8 @@ def _pct(v: float | None) -> str:
 def build_html() -> str:
     data = json.loads(DATA.read_text(encoding="utf-8"))
     symbols = list(data["symbols"])
-    from generate_report import build_nav
-    nav = build_nav("卖宽跨", symbols)
+    from generate_report import NAV_CSS, build_nav
+    nav = build_nav("strangle_scan")
 
     dynamic = json.loads(DYNAMIC_DATA.read_text(encoding="utf-8"))["symbols"]
 
@@ -84,7 +84,7 @@ def build_html() -> str:
   {''.join(groups_html)}
 </section>""")
 
-    css = """
+    css = NAV_CSS + """
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }
@@ -92,10 +92,6 @@ body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,
 .mast .brand { font-size:20px; font-weight:700; }
 .mast .brand em { color:var(--accent); font-style:normal; }
 .mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
-.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97); backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); }
-.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; overflow-x:auto; scrollbar-width:none; }
-.tabbar-inner::-webkit-scrollbar { display:none; }
-.tab { display:inline-block; min-width:104px; padding:11px 16px; text-align:center; font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted); text-decoration:none; border-right:1px solid var(--rule); border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; }
 .tab:first-child { border-left:1px solid var(--rule); }
 .tab:hover { color:var(--accent); }
 .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
@@ -115,7 +111,7 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
 .num { text-align:right; font-variant-numeric:tabular-nums; }
 .up { color:var(--accent); } .down { color:#16705a; }
 .src { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }
-@media (max-width:640px) { .mast,.wrap { padding-left:16px; padding-right:16px; } h1 { font-size:26px; } .tab { min-width:76px; padding:10px 12px; font-size:11px; } table { font-size:11px; } }
+@media (max-width:640px) { .mast,.wrap { padding-left:16px; padding-right:16px; } h1 { font-size:26px; } table { font-size:11px; } }
 """
 
     return f"""<!DOCTYPE html>

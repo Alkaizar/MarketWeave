@@ -6,7 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from generate_report import build_nav  # 全站统一报头
+from generate_report import NAV_CSS, build_nav  # 全站统一报头与导航样式
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
@@ -86,7 +86,7 @@ def build_html() -> str:
   </table></div>
 </div>""")
 
-    css = """
+    css = NAV_CSS + """
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif; background:var(--paper); color:var(--ink); }
@@ -94,40 +94,13 @@ body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",se
 .mast .brand { font-size:20px; font-weight:700; }
 .mast .brand em { color:var(--accent); font-style:normal; }
 .mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }
-.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97); backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); }
-.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; }
-.tab { display:inline-block; min-width:104px; padding:11px 16px; text-align:center; font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted); text-decoration:none; border-right:1px solid var(--rule); border-bottom:3px solid transparent; margin-bottom:-1px; }
-.tab:first-child { border-left:1px solid var(--rule); }
-.tab:hover { color:var(--accent); background:rgba(184,39,45,.04); }
-.tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--paper); }
-.wrap { max-width:1180px; margin:0 auto; padding:48px 32px 60px; }
-.kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
-h1 { font-size:44px; line-height:1.16; margin:0 0 20px; font-weight:700; }
-.lede { font-size:18px; color:#333; line-height:1.75; max-width:740px; }
-.section { margin-bottom:40px; scroll-margin-top:20px; }
-.section h2 { font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase; border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }
-.section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 16px; }
-.panel { border-top:1px solid var(--rule); padding:16px 0 0; }
-table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
-th { border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }
-td { border-bottom:1px solid var(--rule); padding:10px 8px; }
-td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
-.pos { color:var(--accent); } .neg { color:#16705a; }
-.tag { font-size:10px; color:var(--muted); }
-.note { font-family:Arial,sans-serif; font-size:13px; color:#444; line-height:1.9; }
-.footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:16px; font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }
 @media (max-width:900px) {
-  .tabbar-inner { padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-  .tabbar-inner::-webkit-scrollbar { display:none; }
-  .tab { min-width:88px; padding:10px 12px; font-size:11px; }
   h1 { font-size:34px; }
 }
 @media (max-width:640px) {
   .mast { padding:12px 16px 10px; }
   .mast .brand { font-size:16px; }
   .mast .date { font-size:9px; }
-  .tabbar-inner { padding:0 12px; }
-  .tab { min-width:76px; padding:10px 12px; font-size:11px; }
   .wrap { padding:28px 16px 48px; }
   h1 { font-size:26px; }
   .lede { font-size:15px; }
@@ -139,7 +112,7 @@ td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>多策略期权回测 · 对比报告</title>
 <style>{css}</style></head><body>
-{build_nav("多策略", symbols)}
+{build_nav("multileg_overview")}
 <div class="wrap">
   <div class="kicker">Multi-Strategy Options Backtest · Research Note</div>
   <h1>ETF 期权多策略回测 · 横向对比</h1>
