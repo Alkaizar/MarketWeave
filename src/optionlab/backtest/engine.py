@@ -41,6 +41,36 @@ class BacktestResult:
     config: BacktestConfig
 
 
+def _position_market_value(
+    daily: pd.DataFrame,
+    contracts: pd.DataFrame,
+    position,
+    date: pd.Timestamp,
+) -> float:
+    """当前持仓市值（卖方为负值）= −结算价 × 合约乘数 × 张数。
+
+    期权空头是义务，市值记为负数；开仓时收到权利金（正现金流），
+    与持仓市值（负）相抵，净资产只减手续费。持仓市值随每日结算价
+    变动，构成权益曲线的波动来源。
+
+    当日无有效结算价时用最近历史价兜底（只用过去数据，无前视偏差）。
+    """
+    if position is None:
+        return 0.0
+    code = position.contract.ts_code
+    frame = daily.loc[
+        daily["ts_code"].eq(code) & daily["trade_date"].eq(date)
+    ]
+    if not frame.empty and pd.notna(frame["settle"].iloc[0]):
+        settle = float(frame["settle"].iloc[0])
+    else:
+        past = daily.loc[daily["ts_code"].eq(code) & daily["trade_date"].le(date)]
+        if past.empty:
+            return 0.0
+        settle = float(past["settle"].iloc[-1])
+    return -settle * position.contract.multiplier * position.contracts_count
+
+
 def _roll_dates(
     etf: pd.DataFrame, contracts: pd.DataFrame, days: int
 ) -> dict[pd.Timestamp, pd.Timestamp]:
@@ -198,6 +228,8 @@ def run_backtest(
                     {
                         "date": current, "equity": strategy.equity,
                         "cash": strategy.cash, "position": "", "spot": spot,
+                        "market_value": 0.0,
+                        "equity_mtm": strategy.equity,
                     }
                 )
                 continue
@@ -215,6 +247,9 @@ def run_backtest(
             if not frame.empty:
                 strategy.open_position(current, spot)
 
+        # 持仓市值（卖方为负）+ 市值口径权益
+        mv = _position_market_value(daily, contracts, strategy.position, current)
+        equity_mtm = strategy.equity + mv
         equity_rows.append(
             {
                 "date": current,
@@ -224,6 +259,8 @@ def run_backtest(
                 if strategy.position
                 else "",
                 "spot": spot,
+                "market_value": mv,
+                "equity_mtm": equity_mtm,
             }
         )
 
@@ -234,6 +271,8 @@ def run_backtest(
             equity_rows[-1]["equity"] = strategy.equity
             equity_rows[-1]["cash"] = strategy.cash
             equity_rows[-1]["position"] = ""
+            equity_rows[-1]["market_value"] = 0.0
+            equity_rows[-1]["equity_mtm"] = strategy.equity
 
     equity_curve = pd.DataFrame(equity_rows)
     trades = strategy.trades_frame()

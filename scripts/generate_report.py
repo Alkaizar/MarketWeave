@@ -59,9 +59,16 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
     """把逐笔交易合并为按日期的事件流（首开 / 移仓 / 末端平仓）。"""
     events: dict[str, dict] = {}
     cumulative = 0.0
+    cum_cash = 0.0
     for idx, t in enumerate(trades):
         entry, exit_ = t["entry_date"], t["exit_date"]
         pnl = float(t.get("pnl") or 0.0)
+        # 真实现金流：与权益曲线同源
+        #   开仓日 = 权利金 − 开仓手续费
+        #   平仓/移仓日 = net_roll_cash_flow − 双边手续费
+        # 恒等式：净资产 = 本金 + 累计现金流 + 持仓市值(负)
+        entry_cf = float(t.get("entry_premium") or 0.0) - float(t.get("entry_fee") or 0.0)
+        exit_cf = float(t.get("net_roll_cash_flow") or 0.0) - float(t.get("fee") or 0.0)
         target = str(t.get("roll_target", ""))
         is_final = target == "FINAL CLOSE"
 
@@ -76,13 +83,18 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
                 "opened_mat": str(t.get("closed_maturity") or ""),
                 "close_cost": 0.0,
                 "premium": float(t.get("entry_premium") or 0.0),
-                "net_cf": float(t.get("entry_premium") or 0.0),
+                "net_cf": entry_cf,
+                "cum_cf": entry_cf,
                 "count": int(t.get("contracts_count") or 0),
                 "period_pnl": 0.0,
                 "cum_pnl": 0.0,
             }
+            cum_cash += entry_cf
+            events[entry]["cum_cf"] = cum_cash
 
         cumulative += pnl
+        cum_cash += exit_cf
+
         if is_final:
             action = "数据末端平仓 Final Close"
         elif "Net Credit" in target:
@@ -100,7 +112,8 @@ def _build_daily_events(trades: list[dict]) -> list[dict]:
             "opened_mat": str(t.get("opened_maturity") or "") if is_roll else "",
             "close_cost": float(t.get("close_cost") or 0.0),
             "premium": float(t.get("new_premium") or 0.0) if is_roll else 0.0,
-            "net_cf": float(t.get("net_roll_cash_flow") or 0.0),
+            "net_cf": exit_cf,
+            "cum_cf": cum_cash,
             "count": int(t.get("contracts_count") or 0) if is_roll else 0,
             "period_pnl": pnl,
             "cum_pnl": cumulative,
@@ -115,6 +128,7 @@ def _build_trade_rows(trades: list[dict], variant: str) -> str:
         net = float(e["net_cf"])
         period = float(e.get("period_pnl") or 0.0)
         cum = float(e["cum_pnl"])
+        cum_cf = float(e.get("cum_cf") or 0.0)
         closed_cell = (
             f"{e['closed']}<br><span class='sub'>到期 {e['closed_mat']}</span>"
             if e["closed"] != "—" else "—"
@@ -136,6 +150,7 @@ def _build_trade_rows(trades: list[dict], variant: str) -> str:
             f"<td class='num {_sign_class(net)}'>{_fmt_money(net)}</td>"
             f"<td class='num {_sign_class(period)}'>{_fmt_money(period)}</td>"
             f"<td class='num {_sign_class(cum)}'>{_fmt_money(cum)}</td>"
+            f"<td class='num {_sign_class(cum_cf)}'>{_fmt_money(cum_cf)}</td>"
             "</tr>"
         )
     return "\n".join(rows)
@@ -814,7 +829,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>
 <div class="panel"><div id="equityChart"></div>
-<p class="hint">权益 = 可用现金 + 冻结担保，持仓期间不反映期权浮动盈亏。首日开仓权利金即时入账，故曲线起点高于初始资金；累计收益仍以初始资金为基准。</p></div>
+<p class="hint">净资产 = 本金 + 累计现金流 + 持仓市值（卖方为负，按当日结算价重估）。首月仅扣手续费，起点约等于初始资金；持仓期间随结算价波动，真实反映浮盈浮亏。</p></div>
 
 <h2 class="mobile-hide">策略规则<span class="en">Strategy Rules</span></h2>
 <div class="panel mobile-hide">
@@ -837,7 +852,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <col style="width:88px"><col style="width:130px"><col style="width:78px">
 <col style="width:160px"><col style="width:160px"><col style="width:56px">
 <col style="width:96px"><col style="width:96px"><col style="width:98px">
-<col style="width:98px"><col style="width:100px">
+<col style="width:98px"><col style="width:100px"><col style="width:110px">
 </colgroup>
 <thead><tr>
 <th>日期<br><span class="en">Date</span></th>
@@ -851,9 +866,11 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <th class="num">净现金流<br><span class="en">Net CF</span></th>
 <th class="num">当期损益<br><span class="en">Period P&amp;L</span></th>
 <th class="num">累计损益<br><span class="en">Cumulative P&amp;L</span></th>
+<th class="num">累计现金流<br><span class="en">Cumulative CF</span></th>
 </tr></thead>
 <tbody>{detail_rows}</tbody>
 </table>
+<p class="hint">对账口径：净资产 = 本金 + 累计现金流 + 持仓市值（卖方为负，按当日结算价重估）。上方权益曲线即用此口径，持仓期间随结算价波动；累计损益为已落袋的会计损益，与累计现金流的时点归属不同。</p>
 </div>
 </details>
 
@@ -862,7 +879,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <ul class="note">
 <li>首日（{first_day}）按严格平值开仓；末日（{last_day}）强制平仓（非策略移仓）。</li>
 <li>成交价用结算价代理，无盘口买卖价；滑点设为 0，需按券商实际费率调整。</li>
-<li>权益曲线在持仓期间不反映期权浮动盈亏。</li>
+<li>权益曲线为市值口径：持仓市值按当日结算价重估（卖方为负），逐日反映浮盈浮亏。</li>
 <li>原始数据不入库，复现需本地行情文件；方案与参数见策略方案登记。</li>
 </ul>
 </div>
@@ -963,7 +980,7 @@ def build_overview_html(kind: str) -> str:
             if k in data["symbols"][sym]["variants"]
         )
         findings.append(f"<strong>各标的专属调优</strong>：{detail}。")
-    findings.append("权益曲线持仓期间不反映浮亏；滑点 0、结算价成交。口径见工程说明。")
+    findings.append("权益曲线按结算价逐日重估持仓市值（卖方为负），反映浮亏；滑点 0、结算价成交。口径见工程说明。")
     findings_html = "".join(
         f'<div class="finding"><span class="fnum">{i:02d}</span><span>{t}</span></div>'
         for i, t in enumerate(findings, 1)

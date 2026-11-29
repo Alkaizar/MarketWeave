@@ -66,10 +66,11 @@ class TradeRecord:
     close_cost: float
     new_premium: float
     net_roll_cash_flow: float
-    fee: float
+    fee: float  # 该笔移仓的双边手续费（平旧仓 + 开新仓）
     slippage: float
     pnl: float
     roll_target: str
+    entry_fee: float = 0.0  # 本批头寸开仓时付的手续费（平仓时计入其损益）
     spot_at_entry: float = 0.0
     spot_at_roll: float = 0.0
     closed_ts_code: str = ""
@@ -393,7 +394,10 @@ class ShortPutStrategy:
                 net_roll_cash_flow=net_flow,
                 fee=close_tx_cost.total + open_tx_cost.total,
                 slippage=close_tx_cost.slippage + open_tx_cost.slippage,
-                pnl=realized - pos.entry_cost - close_tx_cost.total - open_tx_cost.total,
+                # 当期损益 = 开仓价 − 平仓价 − 该头寸开仓费 − 该头寸平仓费
+                # 开新仓手续费属于下一批头寸的成本，不计入本期损益
+                pnl=realized - pos.entry_cost - close_tx_cost.total,
+                entry_fee=pos.entry_cost,
                 roll_target=roll_note,
                 spot_at_entry=pos.spot_at_entry,
                 spot_at_roll=spot,
@@ -422,6 +426,8 @@ class ShortPutStrategy:
             contracts_count=new_count,
             entry_date=trade_date,
             entry_premium=new_premium,
+            # 新仓的开仓费要传递下去，供本批头寸平仓时计入其当期损益
+            entry_cost=open_tx_cost.total,
             collateral=new_contract.collateral_per_contract * new_count,
             spot_at_entry=spot,
             roll_count=pos.roll_count + 1,
@@ -450,6 +456,7 @@ class ShortPutStrategy:
                 fee=tx.fee,
                 slippage=tx.slippage,
                 pnl=realized,
+                entry_fee=pos.entry_cost,
                 roll_target="NO ROLL - position closed",
                 spot_at_entry=pos.spot_at_entry,
                 closed_ts_code=pos.contract.ts_code,
@@ -493,6 +500,7 @@ class ShortPutStrategy:
                 fee=tx.total,
                 slippage=tx.slippage,
                 pnl=realized,
+                entry_fee=pos.entry_cost,
                 roll_target="FINAL CLOSE",
                 spot_at_entry=pos.spot_at_entry,
                 closed_ts_code=pos.contract.ts_code,

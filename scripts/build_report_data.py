@@ -166,7 +166,7 @@ def build_symbol(symbol: str, registry: dict) -> dict:
                 "label": "ATM 移仓（无净贷记）",
                 "perf": baseline.performance.to_dict(),
                 "trades": baseline.strategy.trades_frame().to_dict("records"),
-                "values": [round(v, 2) for v in baseline.equity_curve["equity"]],
+                "values": [round(v, 2) for v in baseline.equity_curve["equity_mtm"]],
             },
             "buy_hold": {
                 "label": "ETF 买入持有",
@@ -177,9 +177,12 @@ def build_symbol(symbol: str, registry: dict) -> dict:
         "variants": variant_data,
         "equity": {
             "dates": dates,
-            "values": [round(v, 2) for v in eq["equity"]],
+            # 市值口径：现金+担保+持仓市值(负值)，与 perf 的回撤/卡玛同源
+            "values": [round(v, 2) for v in eq["equity_mtm"]],
+            "market_values": [round(v, 2) for v in eq["market_value"]],
+            "realized_values": [round(v, 2) for v in eq["equity"]],
             "curves": {
-                key: [round(v, 2) for v in item["result"].equity_curve["equity"]]
+                key: [round(v, 2) for v in item["result"].equity_curve["equity_mtm"]]
                 for key, item in results.items()
             },
         },

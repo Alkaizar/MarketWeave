@@ -49,7 +49,8 @@ def compute_performance(
     """计算绩效指标。
 
     Args:
-        equity_curve: 含 date/equity 列的权益曲线
+        equity_curve: 含 date/equity 列的权益曲线；若有 equity_mtm 列，
+            优先用市值口径（现金+担保+持仓市值负值）算收益与回撤
         trades: 逐笔记录，含 pnl 与 net_roll_cash_flow 列
         initial_capital: 初始资金
 
@@ -69,7 +70,9 @@ def compute_performance(
             calmar_ratio=None,
         )
 
-    equity = equity_curve["equity"].to_numpy(dtype=float)
+    # 市值口径优先：含持仓市值（负值），真实反映浮亏与回撤
+    eq_col = "equity_mtm" if "equity_mtm" in equity_curve.columns else "equity"
+    equity = equity_curve[eq_col].to_numpy(dtype=float)
     final_equity = float(equity[-1])
     total_return = final_equity / initial_capital - 1.0
 
