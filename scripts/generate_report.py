@@ -26,6 +26,9 @@ LEDGER_PATH = PROJECT_ROOT / "outputs" / "backtest" / "trial_ledger.json"
 WF_PATH = PROJECT_ROOT / "outputs" / "backtest" / "walk_forward.json"
 OUTPUT_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report.html"
 
+# 标签页图标：红底白字 OP（沿用历史品牌标记），内联 SVG 无需额外文件
+FAVICON = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%23b8272d%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Arial%2Csans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EOP%3C%2Ftext%3E%3C%2Fsvg%3E"
+
 
 def _fmt_pct(value: float) -> str:
     return f"{value * 100:.2f}%"
@@ -729,7 +732,7 @@ try {{
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{symbol} 卖沽移仓回测报告</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
@@ -1108,7 +1111,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 """
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{len(symbols)} 标的卖沽移仓回测 · 汇总</title>
 <style>{css}</style></head><body>

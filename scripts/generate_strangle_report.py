@@ -6,7 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from generate_report import NAV_CSS  # 全站共享导航样式
+from generate_report import FAVICON, NAV_CSS  # 全站共享导航样式
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_scan.json"
@@ -117,7 +117,7 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
 """
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>卖宽跨专项扫描 · ETF 期权回测</title><style>{css}</style></head><body>
 {nav}
@@ -326,7 +326,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   .mobile-hide {{ display:none; }} }}
 """
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>卖宽跨回测 · 多标的汇总</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
@@ -486,7 +486,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
     eq_json = _json.dumps(primary["equity"], ensure_ascii=False)
     dates_json = _json.dumps(dates, ensure_ascii=False)
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{symbol} 卖宽跨回测详情</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>{css}</style></head><body>

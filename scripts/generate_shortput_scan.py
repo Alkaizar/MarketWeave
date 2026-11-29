@@ -14,7 +14,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
-from generate_report import NAV_CSS, build_nav  # noqa: E402
+from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
@@ -109,7 +109,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   h1 {{ font-size:26px; }} table {{ font-size:11px; }} }}
 """
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>卖沽专项扫描 · 参数平原复核</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">

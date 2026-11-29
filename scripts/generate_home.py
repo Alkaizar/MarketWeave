@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from generate_report import NAV_CSS, build_nav
+from generate_report import FAVICON, NAV_CSS, build_nav
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
@@ -317,7 +317,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ETF 期权卖沽：基于行情的开仓建议</title><style>{css}</style></head><body>
 {nav}

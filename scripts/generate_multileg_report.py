@@ -10,7 +10,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from generate_report import NAV_CSS, build_nav  # 全站统一报头与导航样式
+from generate_report import FAVICON, NAV_CSS, build_nav  # 全站统一报头与导航样式
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
@@ -107,7 +107,7 @@ body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",se
 """
 
     return f"""<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>多策略期权回测 · 对比报告</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><title>多策略期权回测 · 对比报告</title>
 <style>{css}</style></head><body>
 {build_nav("home")}
 <div class="wrap">
