@@ -171,6 +171,8 @@ class ShortPutStrategy:
             )
         budget = self.equity * self.config.strategy.max_collateral_ratio
         cap = int(budget // collateral_per_contract)
+        if self.config.strategy.max_contracts is not None:
+            cap = min(cap, self.config.strategy.max_contracts)
         return min(fixed, cap)
 
     def _settle_fallback(self, ts_code: str, trade_date: pd.Timestamp) -> float | None:
@@ -347,6 +349,7 @@ class ShortPutStrategy:
                     max_collateral_ratio=self.config.strategy.max_collateral_ratio,
                     fixed_count=resolve_count(spot, self.config.strategy.count_by_price),
                     margin_buffer=self.config.strategy.margin_buffer,
+                    max_contracts=self.config.strategy.max_contracts,
                 )
                 if new_contract is not None:
                     direction = (

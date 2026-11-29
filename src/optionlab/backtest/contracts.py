@@ -342,6 +342,7 @@ def select_roll(
     max_collateral_ratio: float = 0.8,
     fixed_count: int | None = None,
     margin_buffer: float = 0.0,
+    max_contracts: int | None = None,
 ) -> tuple[Contract | None, int]:
     """净贷记滚仓（Net Credit Roll / Roll Up and Out）。
 
@@ -393,6 +394,8 @@ def select_roll(
         contract = contracts[idx]
         per_collateral = contract.collateral_per_contract
         n_max = int(collateral_budget * max_collateral_ratio // per_collateral)
+        if max_contracts is not None:
+            n_max = min(n_max, max_contracts)
         if n_max < 1:
             continue
         if fixed_count is not None:

@@ -136,6 +136,7 @@ class StrategyParams(BaseModel):
 
     collateral_ratio: float = Field(gt=0, le=1)  # 下限（保底仓位）
     max_collateral_ratio: float = Field(gt=0, le=1)  # 上限（张数硬顶）
+    max_contracts: int | None = Field(default=None, gt=0)  # 绝对张数上限（None=不限制，对照实验用）
     margin_buffer: float = Field(default=0.0, ge=0, le=2)  # 券商保证金上浮（0.2=上浮20%）
     dynamic_floor: DynamicFloorParams = Field(default_factory=DynamicFloorParams)
     count_by_price: CountByPriceParams = Field(default_factory=CountByPriceParams)

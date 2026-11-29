@@ -143,12 +143,19 @@ def quantile_experiment(
 
 # ---------- 实验 D：趋势过滤 ----------
 def trend_experiment(
-    ma: int = 60, symbol: str = "159915", return_trades: bool = False
+    ma: int = 60,
+    symbol: str = "159915",
+    ratio: float | None = None,
+    return_trades: bool = False,
 ):
     """移仓日跌破均线则平仓离场，不再新开；站上均线才恢复移仓。
 
     只在移仓日检查，离场与恢复同一节奏。跌破时复刻引擎的
     "买回旧仓 + 平仓离场"路径（_finalize_no_roll），不新开仓。
+
+    ratio: 固定保证金下限比例（如 0.20/0.30/0.50）。趋势策略不应用
+           "价格越高开越少"的动态档位（那是高抛低吸思路，与趋势相悖）；
+           给定 ratio 时开仓统一按该比例，None 则保留引擎默认动态档位（旧行为）。
     """
     etf = load_etf(symbol)
     orig_roll = ShortPutStrategy.roll_position
@@ -175,7 +182,15 @@ def trend_experiment(
         self.cash += pos.collateral - close_cost - close_tx_cost.total
         self._finalize_no_roll(pos, trade_date, close_cost, close_tx_cost)
 
-    return run_experiment(patch_roll=patch_roll, symbol=symbol, return_trades=return_trades)
+    patch_floor = None
+    if ratio is not None:
+        def patch_floor(self, spot):
+            return ratio
+
+    return run_experiment(
+        patch_roll=patch_roll, patch_floor=patch_floor,
+        symbol=symbol, return_trades=return_trades,
+    )
 
 
 def collect_experiments() -> list[dict]:
@@ -197,9 +212,11 @@ def collect_experiments() -> list[dict]:
         ),
         "D": (
             "移仓日跌破 N 日均线则平仓离场、不新开仓；站上均线后的移仓日恢复滚动。"
-            "离场与进场都在移仓日检查，节奏对称。三组均线全部大幅亏损"
-            "（MA20 −10.10%、MA60 −4.16%、MA120 −5.80%）——每次离场都错过权利金，"
-            "重新进场又滞后，证明趋势择时不适合这个机械滚动的卖沽框架。"
+            "离场与进场都在移仓日检查，节奏对称。开仓按固定 20% 保证金下限——"
+            "趋势策略不应用'价格越高开越少'的动态档位（那是高抛低吸思路，与趋势相悖）。"
+            "固定 20% 下三组仍难盈利（MA20 −4.98%、MA60 +3.18%、MA120 −0.72%），"
+            "但较动态档位（−10.10%/−4.16%/−5.80%）全面改善——每次离场都错过权利金，"
+            "重新进场又滞后，趋势择时不适合这个机械滚动的卖沽框架。"
         ),
     }
 
@@ -221,17 +238,19 @@ def collect_experiments() -> list[dict]:
         )
 
     for ma in (20, 60, 120):
-        p, trades = trend_experiment(ma=ma, return_trades=True)
+        # 趋势策略用固定 20% 保证金下限，不用动态档位（后者是高抛低吸思路，与趋势相悖）
+        p, trades = trend_experiment(ma=ma, ratio=0.20, return_trades=True)
         rows.append(
             {
                 "trades": trades,
                 "group": "D",
                 "group_detail": group_details["D"],
                 "label": f"趋势过滤 MA{ma}",
-                "param": f"移仓日<MA{ma}离场",
+                "param": f"MA{ma}离场 + 固定20%",
                 "detail": (
                     f"移仓日若标的收盘价低于 {ma} 日均线，买回旧仓平仓离场、不新开仓；"
                     f"之后每个移仓日重新判断，站上 {ma} 日均线才恢复滚动移仓。"
+                    "开仓统一按固定 20% 保证金下限，不随标的价格调档。"
                 ),
                 "perf": p.to_dict(),
             }
@@ -254,9 +273,9 @@ def main() -> None:
     for w in (120, 250, 500):
         _show(f"window{w}", quantile_experiment(window=w))
 
-    print("\n=== D 趋势过滤 ===")
+    print("\n=== D 趋势过滤（固定 20% 保证金） ===")
     for ma in (20, 60, 120):
-        _show(f"MA{ma}", trend_experiment(ma=ma))
+        _show(f"MA{ma}", trend_experiment(ma=ma, ratio=0.20))
 
 
 
