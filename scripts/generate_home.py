@@ -100,7 +100,7 @@ def build_html() -> str:
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。低回撤、高卡玛，风险收益更稳健。",
+            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。相对卖宽跨回撤更浅，但卡玛也更低——代价与收益需并看。",
             "hero": _ratio(best_put[1]), "hero_label": f"最优卡玛 · {best_put[0]}",
             "sub": f"平均收益 {avg_put_ret:+.1%}",
             "href": "report_shortput.html", "cta": "进入卖沽研究",
@@ -224,7 +224,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <div class="verdict">
     <div class="verdict-kicker">核心结论 · The Verdict</div>
-    <p>两类策略是<strong>收益与风险的两种取舍</strong>，不是同一维度的高低之分：卖沽平均收益 {_pct(avg_put_ret)}、平均回撤仅 {_pct(avg_put_dd)}，卡玛最高 {_ratio(best_put[1])}；卖宽跨平均收益 {_pct(avg_st_ret)} 高出 {avg_st_ret - avg_put_ret:.0%}，但平均回撤深达 {_pct(avg_st_dd)}，卡玛不足 1。<strong>追求稳健选卖沽，承受深回撤换高收益选卖宽跨。</strong></p>
+    <p>两类策略是<strong>收益与风险的两种取舍</strong>，不是同一维度的高低之分：卖沽平均收益 {_pct(avg_put_ret)}、平均回撤 {_pct(avg_put_dd)}，最优卡玛 {_ratio(best_put[1])}；卖宽跨平均收益 {_pct(avg_st_ret)} 高出 {avg_st_ret - avg_put_ret:.0%}，但平均回撤深达 {_pct(avg_st_dd)}。<strong>卖沽以更浅的回撤换较低收益，卖宽跨以深回撤博取高收益——两类策略的卡玛都在 1 以下，均需警惕尾部风险。</strong></p>
   </div>
 
   <div class="entries-head"><h2>两类策略 · 研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
