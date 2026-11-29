@@ -77,7 +77,7 @@ def build_html() -> str:
             )
         head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
         detail_sections.append(f"""
-<div class="section">
+<div class="section mobile-hide">
   <h2>{label}</h2>
   <p class="hint">来源：{src}</p>
   <div class="panel"><table>
@@ -116,6 +116,24 @@ td.num,th.num { text-align:right; font-variant-numeric:tabular-nums; }
 .tag { font-size:10px; color:var(--muted); }
 .note { font-family:Arial,sans-serif; font-size:13px; color:#444; line-height:1.9; }
 .footer { margin-top:32px; border-top:1px solid var(--rule); padding-top:16px; font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }
+@media (max-width:900px) {
+  .tabbar-inner { padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabbar-inner::-webkit-scrollbar { display:none; }
+  .tab { min-width:88px; padding:10px 12px; font-size:11px; }
+  h1 { font-size:34px; }
+}
+@media (max-width:640px) {
+  .mast { padding:12px 16px 10px; }
+  .mast .brand { font-size:16px; }
+  .mast .date { font-size:9px; }
+  .tabbar-inner { padding:0 12px; }
+  .tab { min-width:76px; padding:10px 12px; font-size:11px; }
+  .wrap { padding:28px 16px 48px; }
+  h1 { font-size:26px; }
+  .lede { font-size:15px; }
+  .mobile-hide { display:none !important; }
+  .note { font-size:12px; }
+}
 """
 
     return f"""<!DOCTYPE html>

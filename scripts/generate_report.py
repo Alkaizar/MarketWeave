@@ -638,7 +638,37 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 .note li {{ margin-bottom:6px; }}
 .footer {{ margin-top:36px; padding-top:16px; border-top:1px solid var(--rule);
   font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }}
-@media (max-width:900px) {{ h1 {{ font-size:28px; }} .mast {{ padding:14px 20px; }} .container {{ padding:28px 20px; }} }}
+/* 平板：导航横向滚动，正文略收紧 */
+@media (max-width:900px) {{
+  h1 {{ font-size:28px; }}
+  .mast {{ padding:14px 20px; }}
+  .container {{ padding:28px 20px; }}
+  .tabbar-inner {{ padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }}
+  .tabbar-inner::-webkit-scrollbar {{ display:none; }}
+  .tab {{ min-width:88px; padding:10px 12px; font-size:11px; }}
+}}
+/* 手机：只保留核心内容，宽表与次要章节隐藏 */
+@media (max-width:640px) {{
+  body {{ font-size:14px; }}
+  .mast {{ padding:12px 16px 10px; }}
+  .mast .brand {{ font-size:16px; }}
+  .mast .date {{ font-size:9px; }}
+  .tabbar-inner {{ padding:0 12px; }}
+  .tab {{ min-width:76px; padding:10px 12px; font-size:11px; }}
+  .container {{ padding:22px 16px 40px; }}
+  h1 {{ font-size:24px; }}
+  h2 {{ font-size:12px; margin:24px 0 10px; }}
+  .subtitle {{ font-size:10px; line-height:1.6; }}
+  .tldr p {{ font-size:13px; }}
+  .cards {{ grid-template-columns:repeat(2,1fr); }}
+  .card {{ padding:12px 10px 14px 0; }}
+  .card:not(:first-child) {{ padding-left:10px; }}
+  .card .value {{ font-size:21px; }}
+  #equityChart {{ height:280px; }}
+  .table-wrap {{ overflow-x:auto; }}
+  .mobile-hide {{ display:none !important; }}
+  .note {{ font-size:12px; }}
+}}
 </style>
 </head>
 <body>
@@ -675,7 +705,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
 </div>
 
-<details>
+<details class="mobile-hide">
 <summary>完整对照与实验记录（点击展开）</summary>
 <div class="panel">
 <p class="hint">主表按"同类只留一个 + 收益/卡玛最优必留"筛选。以下方案未入选主表，保留作反面证据与调参记录；参数含义见第二列。</p>
@@ -691,8 +721,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </div>
 </details>
 
-<h2>参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
-<div class="panel">
+<h2 class="mobile-hide">参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
+<div class="panel mobile-hide">
 <div class="table-wrap">
 <table class="compare">
 <tr><th>方案 Variant</th>{sens_header}</tr>
@@ -706,8 +736,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <div class="panel"><div id="equityChart"></div>
 <p class="hint">权益 = 可用现金 + 冻结担保，持仓期间不反映期权浮动盈亏。首日开仓权利金即时入账，故曲线起点高于初始资金；累计收益仍以初始资金为基准。</p></div>
 
-<h2>策略规则<span class="en">Strategy Rules</span></h2>
-<div class="panel">
+<h2 class="mobile-hide">策略规则<span class="en">Strategy Rules</span></h2>
+<div class="panel mobile-hide">
 <ul class="note">
 <li>开仓 Entry：严格平值 ATM（|K−S| 最小，等距取虚值 OTM）</li>
 <li>担保 Collateral：券商上浮 20% 的交易所保证金；张数下限按比例/价格查表，80% 保证金为硬顶</li>
@@ -719,7 +749,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </ul>
 </div>
 
-<details>
+<details class="mobile-hide">
 <summary>逐日移仓明细 Daily Roll Events（点击展开）</summary>
 <div class="btn-group" id="detailBtns">{detail_buttons}</div>
 <div class="table-wrap">
@@ -748,8 +778,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </div>
 </details>
 
-<h2>方法边界<span class="en">Limitations</span></h2>
-<div class="panel">
+<h2 class="mobile-hide">方法边界<span class="en">Limitations</span></h2>
+<div class="panel mobile-hide">
 <ul class="note">
 <li>首日（{first_day}）按严格平值开仓；末日（{last_day}）强制平仓（非策略移仓）。</li>
 <li>成交价用结算价代理，无盘口买卖价；滑点设为 0，需按券商实际费率调整。</li>
@@ -980,7 +1010,35 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 .toc a { color:var(--ink); text-decoration:none; margin-right:16px; }
 .toc a:hover { color:var(--accent); }
 .src { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:34px; font-style:italic; }
-@media (max-width:900px) { .kpis,.combo { grid-template-columns:repeat(2,1fr); } h1 { font-size:36px; } }
+@media (max-width:900px) {
+  .kpis,.combo { grid-template-columns:repeat(2,1fr); }
+  h1 { font-size:36px; }
+  .tabbar-inner { padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .tabbar-inner::-webkit-scrollbar { display:none; }
+  .tab { min-width:88px; padding:10px 12px; font-size:11px; }
+}
+@media (max-width:640px) {
+  .mast { padding:12px 16px 10px; }
+  .mast .brand { font-size:16px; }
+  .mast .date { font-size:9px; }
+  .tabbar-inner { padding:0 12px; }
+  .tab { min-width:76px; padding:10px 12px; font-size:11px; }
+  .wrap { padding:28px 16px 48px; }
+  h1 { font-size:26px; }
+  .deck { font-size:15px; }
+  .kpis { grid-template-columns:repeat(2,1fr); }
+  .kpis .k:nth-child(2) { border-right:none; }
+  .kpis .k:nth-child(-n+2) { border-bottom:1px solid var(--rule); }
+  .kv { font-size:27px; }
+  .cards { grid-template-columns:1fr; }
+  .card { border-right:none !important; }
+  .combo { grid-template-columns:repeat(2,1fr); gap:16px 0; }
+  .combo > div:nth-child(2) { border-right:none; }
+  .combo-num { font-size:25px; }
+  .mobile-hide { display:none !important; }
+  .toc { line-height:2.2; }
+  .finding { font-size:12px; }
+}
 """
 
     return f"""<!DOCTYPE html>
@@ -1010,7 +1068,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   {combo_html}
 
-  <section class="section" id="matrix">
+  <section class="section mobile-hide" id="matrix">
     <h2>策略族稳健性矩阵</h2>
     <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p>
     <table>
