@@ -94,17 +94,10 @@ def build_html() -> str:
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif; background:var(--paper); color:var(--ink); }
-.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
-.mast .brand { font-size:20px; font-weight:700; }
-.mast .brand em { color:var(--accent); font-style:normal; }
-.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }
 @media (max-width:900px) {
   h1 { font-size:34px; }
 }
 @media (max-width:640px) {
-  .mast { padding:12px 16px 10px; }
-  .mast .brand { font-size:16px; }
-  .mast .date { font-size:9px; }
   .wrap { padding:28px 16px 48px; }
   h1 { font-size:26px; }
   .lede { font-size:15px; }

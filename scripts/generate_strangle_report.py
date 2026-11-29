@@ -94,10 +94,6 @@ def build_scan_html() -> str:
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }
-.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
-.mast .brand { font-size:20px; font-weight:700; }
-.mast .brand em { color:var(--accent); font-style:normal; }
-.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
 .tab:first-child { border-left:1px solid var(--rule); }
 .tab:hover { color:var(--accent); }
 .tab.active { color:var(--accent); border-bottom-color:var(--accent); }
@@ -273,11 +269,6 @@ def build_strangle_overview() -> str:
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
-.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.mast .brand {{ font-size:20px; font-weight:700; }}
-.mast .brand em {{ color:var(--accent); font-style:normal; }}
-.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 {NAV_CSS}
 .wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 72px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }}
@@ -453,11 +444,6 @@ def build_strangle_detail(symbol: str) -> str:
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
-.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.mast .brand {{ font-size:20px; font-weight:700; }}
-.mast .brand em {{ color:var(--accent); font-style:normal; }}
-.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
 h1 {{ font-size:34px; font-weight:700; margin:0 0 10px; }}
@@ -617,11 +603,6 @@ def build_strangle_portfolio_html() -> str:
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
-.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.mast .brand {{ font-size:20px; font-weight:700; }}
-.mast .brand em {{ color:var(--accent); font-style:normal; }}
-.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
 h1 {{ font-size:34px; font-weight:700; margin:0 0 10px; }}

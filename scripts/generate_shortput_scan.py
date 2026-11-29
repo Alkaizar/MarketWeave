@@ -85,11 +85,6 @@ def build_html() -> str:
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
-.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.mast .brand {{ font-size:20px; font-weight:700; }}
-.mast .brand em {{ color:var(--accent); font-style:normal; }}
-.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 {NAV_CSS}
 .wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 64px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }}

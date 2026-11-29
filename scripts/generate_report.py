@@ -204,6 +204,15 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
 
 
 NAV_CSS = """
+/* 全站统一报头：所有页面共享，避免切换时字体字号漂移 */
+.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px;
+  border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+.mast .brand { font-size:20px; font-weight:700; }
+.mast .brand em { color:var(--accent); font-style:normal; }
+.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
+@media (max-width:900px) { .mast { padding:14px 20px; } }
+@media (max-width:640px) { .mast { padding:12px 16px 10px; }
+  .mast .brand { font-size:16px; } .mast .date { font-size:9px; } }
 .tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
   backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
 .tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; align-items:stretch; gap:0;
@@ -668,11 +677,6 @@ try {{
 * {{ box-sizing: border-box; }}
 body {{ margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif;
   background:var(--paper); color:var(--ink); }}
-.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.mast .brand {{ font-size:20px; font-weight:700; letter-spacing:.5px; }}
-.mast .brand em {{ color:var(--accent); font-style:normal; }}
-.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
 h1 {{ font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
@@ -727,7 +731,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 /* 平板：导航横向滚动，正文略收紧 */
 @media (max-width:900px) {{
   h1 {{ font-size:28px; }}
-  .mast {{ padding:14px 20px; }}
   .container {{ padding:28px 20px; }}
   .tabbar-inner {{ padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }}
   .tabbar-inner::-webkit-scrollbar {{ display:none; }}
@@ -736,9 +739,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 /* 手机：只保留核心内容，宽表与次要章节隐藏 */
 @media (max-width:640px) {{
   body {{ font-size:14px; }}
-  .mast {{ padding:12px 16px 10px; }}
-  .mast .brand {{ font-size:16px; }}
-  .mast .date {{ font-size:9px; }}
   .tabbar-inner {{ padding:0 12px; }}
   .tab {{ min-width:76px; padding:10px 12px; font-size:11px; }}
   .container {{ padding:22px 16px 40px; }}
@@ -1023,11 +1023,6 @@ def build_overview_html(kind: str) -> str:
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC","Times New Roman",serif; }
-.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
-  display:flex; justify-content:space-between; align-items:baseline; }
-.mast .brand { font-size:20px; font-weight:700; letter-spacing:.5px; }
-.mast .brand em { color:var(--accent); font-style:normal; }
-.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }
 .wrap { max-width:1180px; margin:0 auto; padding:48px 32px 72px; }
 .kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:18px; }
@@ -1093,9 +1088,6 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   .tabbar-inner::-webkit-scrollbar { display:none; }
 }
 @media (max-width:640px) {
-  .mast { padding:12px 16px 10px; }
-  .mast .brand { font-size:16px; }
-  .mast .date { font-size:9px; }
   .tabbar-inner { padding:0 12px; }
   .wrap { padding:28px 16px 48px; }
   h1 { font-size:26px; }
