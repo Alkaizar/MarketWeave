@@ -73,66 +73,17 @@ def build_html() -> str:
     avg_ret = sum(p["total_return"] for p in put_perfs.values()) / len(order)
     avg_dd = sum(p["max_drawdown"] for p in put_perfs.values()) / len(order)
 
-    # ===== 顶部 KPI：以建议为主线 =====
+    # ===== 顶部三列：每标的行云 + 其自身决策指标 =====
     snap_date = advice["meta"]["snapshot_date"] if advice else ""
     snap_display = (f"{snap_date[:4]}-{snap_date[4:6]}-{snap_date[6:8]}"
                     if len(snap_date) == 8 else snap_date)
-    def kpi_row(valid: list[dict]) -> list[tuple[str, str, str]]:
-        if not valid:
-            return [
-                ("预计权利金", "—", "无行情数据"),
-                ("保证金占用", "—", "无行情数据"),
-                ("平均仓位比例", "—", "无行情数据"),
-                ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]),
-                 f"{best_sym} · 主方案"),
-            ]
-        premium = sum(a["premium_total"] for a in valid)
-        equity = sum(a["equity"] for a in valid)
-        margin = sum(a["recommended_min_count"] * a["collateral_per_contract"] for a in valid)
-        avg_ratio = sum(a["floor_ratio"] for a in valid) / len(valid)
-        return [
-            ("预计权利金", f"¥{premium:,.0f}", "按建议张数测算"),
-            ("保证金占用", f"{margin / equity:.1%}", f"{margin / 10000:,.1f}万 / 权益{equity / 10000:,.0f}万"),
-            ("平均仓位比例", f"{avg_ratio:.1%}", f"{len(valid)} 标的均值"),
-            ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]),
-             f"{best_sym} · 主方案"),
-        ]
 
-    valid_advice = (
-        [a for a in advice["symbols"].values() if a.get("status") == "ok"]
-        if advice and advice.get("symbols") else []
-    )
-    kpi = kpi_row(valid_advice)
-    kpi_html = "".join(
-        f"<div class='kpi'><div class='klabel'>{label}</div>"
-        f"<div class='kvalue{' kvalue-long' if len(value) > 10 else ''}'>{value}</div>"
-        f"<div class='ksub'>{sub}</div></div>"
-        for label, value, sub in kpi
-    )
-
-    # ===== 行情行 + 三标的开仓建议卡 =====
-    quote_html = ""
+    # ===== 顶部三列：每标的行情 + 其自身决策指标 =====
+    # ===== 下方三卡：方案区间明细（文字上移、区间表下移，保证对齐） =====
+    decision_html = ""
     advice_html = ""
     if advice and advice.get("symbols"):
-        # 涨红跌绿（A 股惯例）
-        quotes = []
-        for sym in order:
-            a = advice["symbols"].get(sym)
-            if not a or a.get("status") != "ok" or a.get("change_pct") is None:
-                continue
-            chg = a["change_pct"]
-            cls = "up" if chg >= 0 else "down"
-            sign = "+" if chg >= 0 else ""
-            quotes.append(
-                f"<div class='quote-cell'><span class='quote-sym'>{sym}</span>"
-                f"<span class='quote-num'>{a['spot']:.3f}</span>"
-                f"<span class='quote-chg {cls}'>{sign}{chg:.2%}</span></div>"
-            )
-        if quotes:
-            quote_html = (
-                "<div class='quote-strip'><div class='quote-label'>当日行情</div>"
-                "<div class='quote-cells'>" + "".join(quotes) + "</div></div>"
-            )
+        decision_cells = []
         cards = []
         plan_rows = []
         for sym in order:
@@ -143,27 +94,52 @@ def build_html() -> str:
             fam = registry["symbols"][sym]["families"][0]
             variant = next(v for v in fam["variants"] if v["key"] == primary)
             bands = variant["params"]["strategy.dynamic_floor.bands"]
+
             if a.get("status") != "ok":
+                decision_cells.append(
+                    f"<div class='dec-cell'><div class='dec-sym'>{sym}</div>"
+                    f"<div class='dec-warn'>{a.get('status', '数据缺失')}</div></div>"
+                )
                 cards.append(
                     f"<div class='adv-card'><div class='adv-sym'>{sym}</div>"
-                    f"<div class='adv-spot'>{a.get('spot', 0):.3f}</div>"
                     f"<div class='adv-warn'>{a.get('status', '数据缺失')}</div></div>"
                 )
                 continue
+
             atm = a["atm"]
+            chg = a.get("change_pct")
+            chg_cls = "up" if (chg or 0) >= 0 else "down"
+            chg_txt = f"{'+' if (chg or 0) >= 0 else ''}{chg:.2%}" if chg is not None else "—"
+            margin = a["recommended_min_count"] * a["collateral_per_contract"]
+
+            # 顶部：该标的行情 + 其自身决策指标
+            decision_cells.append(
+                f"<div class='dec-cell'>"
+                f"<div class='dec-head'><span class='dec-sym'>{sym}</span>"
+                f"<span class='dec-spot'>{a['spot']:.3f}</span>"
+                f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
+                f"<div class='dec-main'>"
+                f"<div class='dec-count'><span>建议张数</span>"
+                f"<b>{a['recommended_min_count']}</b><em>张</em></div>"
+                f"<div class='dec-metrics'>"
+                f"<div><span>预计权利金</span><b>¥{a['premium_total']:,.0f}</b></div>"
+                f"<div><span>保证金占用</span><b>¥{margin:,.0f}</b></div>"
+                f"<div><span>仓位比例</span><b>{a['floor_ratio']:.0%}</b></div>"
+                f"<div><span>历史卡玛</span><b>{_ratio(put_perfs[sym]['calmar_ratio'])}</b></div>"
+                f"</div></div></div>"
+            )
+
+            # 下方：文字上移（方案/合约/权利金），区间表下移
             cards.append(
                 f"<div class='adv-card'>"
-                f"<div class='adv-sym'>{sym} <span>ETF {a['spot']:.3f}</span></div>"
-                f"<div class='adv-plan'>推荐方案 <b>{primary}</b> · {a['primary_label']}</div>"
-                f"<div class='adv-bands'><div class='adv-thead'>方案区间 → 仓位比例</div>"
-                f"<table>{band_table(bands, a['spot'])}</table></div>"
-                f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
-                f"<span>当前仓位比例 {a['floor_ratio']:.0%}</span></div>"
-                f"<div class='adv-pnl'>建议 <b>{a['recommended_min_count']} 张</b></div>"
+                f"<div class='adv-sym'>{sym} <span>{primary}</span></div>"
+                f"<div class='adv-plan'>{a['primary_label']}</div>"
                 f"<div class='adv-action'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · "
                 f"现价 {atm['current_price']:.4f} · 到期 {atm['maturity']}</div>"
-                f"<div class='adv-action'>权利金约 {a['premium_total']:,.0f} 元 · "
-                f"账户权益 {a['equity']:,.0f} 元</div>"
+                f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
+                f"<span>账户权益 {a['equity']:,.0f}</span></div>"
+                f"<div class='adv-bands'><div class='adv-thead'>方案区间 → 仓位比例</div>"
+                f"<table>{band_table(bands, a['spot'])}</table></div>"
                 f"</div>"
             )
             plan_rows.append(
@@ -173,8 +149,11 @@ def build_html() -> str:
                 f"<td class='num'>{a['recommended_min_count']}</td>"
                 f"<td class='num'>{_ratio(put_perfs[sym]['calmar_ratio'])}</td></tr>"
             )
+        decision_html = (
+            "<div class='decision-grid'>" + "".join(decision_cells) + "</div>"
+        )
         advice_html = (
-            "<div class='advice-head'><h2>开仓方案 · 三标的测算</h2>"
+            "<div class='advice-head'><h2>标的方案 · 区间与合约明细</h2>"
             f"<span>数据基准日 {snap_display} · 按当前点位与策略参数测算，非投资建议</span></div>"
             "<div class='advice-grid'>" + "".join(cards) + "</div>"
             "<div class='plan-head'><h2>方案对照 · 区间与建议张数</h2></div>"
@@ -227,38 +206,28 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
-.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-bottom:1px solid var(--rule); }}
-.kpi {{ padding:20px 18px 22px 0; border-right:1px solid var(--rule); }}
-.kpi:last-child {{ border-right:none; }}
-.kpi:not(:first-child) {{ padding-left:18px; }}
-.klabel {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:12px; }}
-.kvalue {{ font-size:clamp(18px,3.5vw,26px); font-weight:700; line-height:1.1; color:var(--accent); letter-spacing:-.5px;
-  overflow-wrap:anywhere; word-break:break-word; }}
-.ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
-.verdict {{ margin-top:40px; padding:22px 26px; border-left:4px solid var(--accent);
-  background:rgba(184,39,45,.04); }}
-.verdict-kicker {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700;
-  letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }}
-.verdict p {{ font-size:15px; line-height:1.85; margin:0; max-width:900px; }}
-.verdict strong {{ font-weight:700; }}
+.decision-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:6px 0 8px; }}
+.dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
+.dec-head {{ display:flex; align-items:baseline; gap:10px; padding-bottom:10px;
+  border-bottom:1px solid var(--rule); }}
+.dec-sym {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--ink); }}
+.dec-spot {{ font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }}
+.dec-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700;
+  font-variant-numeric:tabular-nums; }}
+.dec-chg.up {{ color:var(--accent); }} .dec-chg.down {{ color:#16705a; }}
+.dec-main {{ display:grid; grid-template-columns:112px 1fr; gap:12px; margin-top:12px; align-items:center; }}
+.dec-count {{ border-right:1px solid var(--rule); }}
+.dec-count span, .dec-metrics span {{ display:block; font-family:Arial,sans-serif;
+  font-size:9px; color:var(--muted); letter-spacing:.5px; }}
+.dec-count b {{ display:block; font-size:30px; line-height:1.1; color:var(--accent); font-weight:700; }}
+.dec-count em {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); font-style:normal; margin-left:3px; }}
+.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:9px 8px; }}
+.dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
+  font-variant-numeric:tabular-nums; }}
+.dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
+@media (max-width:900px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
+@media (max-width:640px) {{ .dec-main {{ grid-template-columns:100px 1fr; }} }}
 .asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
-.quote-strip {{ display:flex; align-items:stretch; border:1px solid var(--rule); margin:4px 0 30px; }}
-.quote-label {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700; letter-spacing:2px;
-  text-transform:uppercase; color:var(--muted); padding:14px 18px; border-right:1px solid var(--rule);
-  display:flex; align-items:center; white-space:nowrap; }}
-.quote-cells {{ display:grid; grid-template-columns:repeat(3,1fr); flex:1; }}
-.quote-cell {{ display:flex; align-items:baseline; gap:10px; padding:14px 18px;
-  border-right:1px solid var(--rule); }}
-.quote-cell:last-child {{ border-right:none; }}
-.quote-sym {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--muted); }}
-.quote-num {{ font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }}
-.quote-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }}
-.quote-chg.up {{ color:var(--accent); }} .quote-chg.down {{ color:#16705a; }}
-@media (max-width:640px) {{ .quote-strip {{ display:block; }}
-  .quote-label {{ border-right:none; border-bottom:1px solid var(--rule); }}
-  .quote-cells {{ grid-template-columns:1fr; }}
-  .quote-cell {{ border-right:none; border-bottom:1px solid var(--rule); }}
-  .quote-cell:last-child {{ border-bottom:none; }} }}
 .advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:40px 0 14px; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
@@ -275,7 +244,9 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .adv-pnl.up {{ color:var(--accent); }} .adv-pnl.down {{ color:#16705a; }}
 .adv-pnl small {{ font-size:10px; font-weight:400; color:var(--muted); }}
 .adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:8px;
-  padding-top:8px; border-top:1px solid var(--rule); }}
+  padding-top:8px; border-top:1px solid var(--rule); line-height:1.6; }}
+.adv-action b {{ display:inline-block; max-width:13em; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; vertical-align:bottom; }}
 .adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
 .adv-bands {{ margin-top:12px; }}
 .adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
@@ -333,7 +304,6 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 .note {{ border-left:4px solid var(--accent); background:rgba(184,39,45,.04);
   padding:16px 20px; margin-top:40px; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
 .src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:28px; }}
-@media (max-width:1000px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }} }}
 @media (max-width:860px) {{ .entry-row {{ grid-template-columns:minmax(0,1fr) 120px; }}
   .entry-cta {{ grid-column:1 / -1; }} }}
 @media (max-width:640px) {{ .entry-row {{ grid-template-columns:1fr; gap:12px; }}
@@ -341,9 +311,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   .entries-head {{ display:block; }} .entries-head span {{ display:block; margin-top:6px; }}
   .verdict {{ padding:16px 18px; }} .verdict p {{ font-size:13px; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
-  h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }}
-  .kvalue-long {{ font-size:15px; letter-spacing:-1px; }}
-  .kpi {{ padding:14px 12px 16px 0; }} .kpi:not(:first-child) {{ padding-left:12px; }} }}
+  h1 {{ font-size:30px; }} }}
 """
 
 
@@ -359,8 +327,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   <div class="lede">以最新行情为输入，给出三标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。<br><span class="asof">行情基准日 {snap_display} · 公开源快照</span></div>
 
   <div class="rule"></div>
-{quote_html}
-  <div class="kpis">{kpi_html}</div>
+{decision_html}
 
 {advice_html}
 
