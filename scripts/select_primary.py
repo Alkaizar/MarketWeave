@@ -1,11 +1,17 @@
-"""按参数平原法选择各标的的主方案（primary）。
+"""按参数平原法 + 族内归一化综合分选择各标的的主方案（primary）。
 
-金融领域回测选参的最佳实践（见 docs/backtest_report.md「主方案选择方法」）：
+方法（2026-11-29 定稿，见 docs/backtest_report.md「主方案选择方法」）：
 1. 族内平原度：用收益与卡玛的变异系数（CV）衡量参数邻域稳定性，CV 越小越平。
    单方案族不构成平原，不参与比较；负均值 CV 视为无穷大。
-2. 选最稳定族：收益 CV 与卡玛 CV 的均值最小者。
-3. 两阶段筛选：在最稳定族内，先按收益门槛（全组最高收益 × 70%）筛，
-   再在达标者里取卡玛最高者为主方案。
+2. 选最稳定族：收益 CV 与卡玛 CV 的均值最小者——过滤孤峰族。
+3. 族内归一化综合分：在存活族内，以族内最高收益、最高卡玛为基准，
+   score = 0.5 × (收益 / 族内最高收益) + 0.5 × (卡玛 / 族内最高卡玛)，
+   取综合分最高者为主方案。负分保留，如实反映亏损。
+
+为何弃用旧的「收益门槛 + 卡玛」：门槛取全组最高收益 × 70%，基准来自
+已被排除的孤峰族方案；且门槛常筛空候选而触发 fallback，实际退化为
+「族内收益最高」，卡玛未参与决策。综合分让收益与卡玛各占一半，逻辑自洽。
+归一化在族内进行——孤峰不进入基准，避免其高收益抬高分母。
 
 用法：python scripts/select_primary.py [--apply]  （--apply 才写注册表）
 """
@@ -22,7 +28,8 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-RET_FLOOR_RATIO = 0.70
+RET_WEIGHT = 0.50
+CALMAR_WEIGHT = 0.50
 
 
 def _cv(values: list[float]) -> float:
@@ -59,22 +66,26 @@ def select_primary(symbol: str, data: dict, registry: dict) -> tuple[str, dict]:
     stable_family = min(family_cv, key=lambda k: family_cv[k])
     candidates = family_members[stable_family]
 
-    # 3. 两阶段：收益门槛 → 卡玛最高
-    max_ret = max(variants[k]["perf"]["total_return"] for k in variants)
-    floor = max_ret * RET_FLOOR_RATIO
-    qualified = [k for k in candidates if variants[k]["perf"]["total_return"] >= floor]
-    if not qualified:
-        # 稳定族内无方案达门槛时，退而取族内收益最高者
-        qualified = [max(candidates, key=lambda k: variants[k]["perf"]["total_return"])]
-    primary = max(qualified, key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9)
+    # 3. 族内归一化综合分：收益与卡玛各占一半，基准取族内最高（孤峰不进入基准）
+    max_ret = max(variants[k]["perf"]["total_return"] for k in candidates)
+    max_calmar = max(variants[k]["perf"].get("calmar_ratio") or -9 for k in candidates)
+
+    def score(key: str) -> float:
+        perf = variants[key]["perf"]
+        ret_s = perf["total_return"] / max_ret if max_ret else 0.0
+        calmar_s = (perf.get("calmar_ratio") or -9) / max_calmar if max_calmar else 0.0
+        return RET_WEIGHT * ret_s + CALMAR_WEIGHT * calmar_s
+
+    scores = {k: score(k) for k in candidates}
+    primary = max(scores, key=lambda k: scores[k])
 
     return primary, {
         "family_cv": family_cv,
         "stable_family": stable_family,
         "family_members": family_members,
         "max_ret": max_ret,
-        "floor": floor,
-        "qualified": qualified,
+        "max_calmar": max_calmar,
+        "scores": scores,
     }
 
 
@@ -96,8 +107,17 @@ def main() -> int:
             f"  最稳定族: {detail['stable_family']} "
             f"→ 成员 {detail['family_members'][detail['stable_family']]}"
         )
-        print(f"  收益门槛 {detail['floor']:+.2%}（最高 {detail['max_ret']:+.2%} × 70%）")
-        print(f"  达标 {detail['qualified']} → 主方案 {primary}")
+        print(
+            f"  族内基准: 最高收益 {detail['max_ret']:+.2%} / "
+            f"最高卡玛 {detail['max_calmar']:.3f}"
+        )
+        for key, sc in sorted(detail["scores"].items(), key=lambda kv: -kv[1]):
+            perf = data["symbols"][symbol]["variants"][key]["perf"]
+            print(
+                f"    {key:24s} 收益 {perf['total_return']:+7.2%} "
+                f"卡玛 {(perf.get('calmar_ratio') or -9):6.3f} → 综合分 {sc:6.3f}"
+            )
+        print(f"  → 主方案 {primary}")
         if args.apply:
             reg = registry["symbols"][symbol]
             for fam in reg["families"]:
@@ -109,8 +129,8 @@ def main() -> int:
         header = """# 回测方案注册表（数据与报告的唯一方案来源）
 #
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
-# 主方案选择：参数平原法（scripts/select_primary.py）——族内平原度最低者，
-# 再按收益门槛（最高收益×70%）筛，最后取卡玛最高。见 docs/backtest_report.md。
+# 主方案选择（scripts/select_primary.py）：先用参数平原法选平原度最低的族
+# 过滤孤峰，再在族内按归一化综合分（收益50%+卡玛50%）取最高。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 

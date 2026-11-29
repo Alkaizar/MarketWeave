@@ -1,8 +1,8 @@
 # 回测方案注册表（数据与报告的唯一方案来源）
 #
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
-# 主方案选择：参数平原法（scripts/select_primary.py）——族内平原度最低者，
-# 再按收益门槛（最高收益×70%）筛，最后取卡玛最高。见 docs/backtest_report.md。
+# 主方案选择（scripts/select_primary.py）：先用参数平原法选平原度最低的族
+# 过滤孤峰，再在族内按归一化综合分（收益50%+卡玛50%）取最高。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 
