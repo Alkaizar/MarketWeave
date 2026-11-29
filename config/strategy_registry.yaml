@@ -240,7 +240,7 @@ symbols:
           strategy.collateral_ratio: 0.2
           strategy.max_collateral_ratio: 0.8
           strategy.dynamic_floor.enabled: false
-    benchmarks: &id001
+    benchmarks: &id002
     - key: atm_roll
       label: ATM 移仓（无净贷记）
       description: 与主方案相同张数规则，但关闭净贷记约束
@@ -459,9 +459,10 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510500':
-    primary: dyn_pyramid_20_04
+    primary: dyn_500_tuned
     report_variants:
     - dyn_pyramid_20_04
+    - dyn_500_tuned
     - dyn_pyramid_20_05
     - count_pyramid_50
     - count_linear_30
@@ -475,8 +476,8 @@ symbols:
       variants:
       - key: dyn_pyramid_20_04
         label: '[510500] 动态保证金率 20%→0%（衰减0.4）'
-        role: primary
-        note: 低价区20%、价格越高衰减、8.0以上0；参数扫描基线（count族调优前的动态档位）
+        role: sensitivity
+        note: 底档20%（旧primary）；精细调参综合分0.2763，低于新方案0.2889；作为对照保留
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
@@ -489,8 +490,26 @@ symbols:
             ratio: 0.08
           - upper: 8.0
             ratio: 0.03
-          - upper: 999
+          - &id001
+            upper: 999
             ratio: 0
+      - key: dyn_500_tuned
+        label: 动态保证金率 中证500调优组（底档16.5%）
+        role: primary
+        note: 精细调参最优平原点0.825/0.0375(tune_symbol推荐)：底档20%→16.5%；综合分0.2915、年化+6.60%、回撤-37.63%、卡玛0.175(邻域CV0.033稳定)；较原方案回撤改善6pp、卡玛提升
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+          strategy.dynamic_floor.bands:
+          - upper: 5.0
+            ratio: 0.165
+          - upper: 6.0
+            ratio: 0.13819
+          - upper: 7.0
+            ratio: 0.07428
+          - upper: 8.0
+            ratio: 0.03064
+          - *id001
       - key: dyn_pyramid_20_05
         label: '[510500] 动态保证金率 20%→0%（衰减0.5）'
         role: sensitivity
@@ -654,4 +673,4 @@ symbols:
     - key: buy_hold
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
-benchmarks: *id001
+benchmarks: *id002
