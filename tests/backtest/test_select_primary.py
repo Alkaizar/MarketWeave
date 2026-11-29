@@ -87,10 +87,19 @@ def test_absolute_score_no_normalization() -> None:
 
 
 def test_score_balances_return_and_calmar(fake_data: dict, fake_registry: dict) -> None:
-    """族内综合分：收益略低但卡玛高者应胜出，不被单一收益主导。"""
+    """几何平均：卡玛略高者胜出，不被单一收益主导。
+
+    a=(22%, 卡玛1.02), b=(23%, 卡玛1.00)。几何平均分 a≈0.6414 > b≈0.6409：
+    卡玛 1.02 vs 1.00 的边际贡献大于收益 23% vs 22%——短板（此处收益）
+    获更高权重，符合"不被单一收益主导"。算术平均下则 b 略胜。
+    """
     primary, detail = select_primary("TEST", fake_data, fake_registry)
-    # 绝对分：a = 0.5×0.22/0.27 + 0.5×1.02/2.02 ≈ 0.660
-    #         b = 0.5×0.23/0.28 + 0.5×1.00/2.00 ≈ 0.661
-    # 新公式下 b 略胜（收益 0.23 vs 0.22 的差异略大于卡玛差异）
-    assert detail["scores"]["stable_b"] > detail["scores"]["stable_a"]
-    assert primary == "stable_b"
+    assert detail["scores"]["stable_a"] > detail["scores"]["stable_b"]
+    assert primary == "stable_a"
+
+
+def test_geometric_score_penalizes_low_calmar() -> None:
+    """低卡玛区间：收益高但卡玛低者应输给收益低但卡玛高者。"""
+    high_ret_low_calmar = absolute_score({"total_return": 0.08, "calmar_ratio": 0.10})
+    low_ret_high_calmar = absolute_score({"total_return": 0.06, "calmar_ratio": 0.14})
+    assert low_ret_high_calmar > high_ret_low_calmar

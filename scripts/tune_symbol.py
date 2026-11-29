@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -38,10 +39,13 @@ RET_REFERENCE = 0.05  # 与 select_primary.py 一致
 
 
 def score(annualized: float, calmar: float) -> float:
-    """与 select_primary.py 相同的绝对综合分。"""
+    """与 select_primary.py 相同的绝对综合分：几何平均 √[g(r)×f(c)]。
+
+    短板自动获更高权重——卡玛低时偏向卡玛，卡玛>1 后偏向收益。
+    """
     g = max(0.0, annualized) / (max(0.0, annualized) + RET_REFERENCE)
     f = max(0.0, calmar) / (max(0.0, calmar) + 1.0)
-    return 0.5 * g + 0.5 * f
+    return math.sqrt(g * f) if g > 0 and f > 0 else 0.0
 
 
 def tune(
@@ -116,7 +120,7 @@ def tune(
         "meta": {
             "symbol": symbol, "family": family, "prototype": proto_key,
             "scales": scales, "offsets": offsets,
-            "objective": "0.5×年化/(年化+5%) + 0.5×卡玛/(卡玛+1)",
+            "objective": "√[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均）",
             "stable_rule": "十字邻域CV<0.15 且邻域无崩点",
         },
         "points": points,

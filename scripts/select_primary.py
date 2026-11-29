@@ -4,12 +4,14 @@
 1. 族内平原度：用年化收益与卡玛的变异系数（CV）衡量参数邻域稳定性，
    CV 越小越平。单方案族不构成平原；负均值 CV 视为无穷大。
 2. 选最稳定族：年化收益 CV 与卡玛 CV 的均值最小者——过滤孤峰族，防过拟合。
-3. 族内绝对综合分（无归一化，两个 Hill 函数，2026-11-29 用户定稿）：
+3. 族内绝对综合分（无归一化，两个 Hill 函数 + 几何平均，2026-11-29 用户定稿）：
    g(r) = max(0, r) / (max(0, r) + 0.05)   年化收益分，5% 为合格线
    f(c) = c / (c + 1)                      卡玛分，c=1（收益覆盖回撤）得 0.5
-   score = 0.5 × g(r) + 0.5 × f(c)
+   score = √[ g(r) × f(c) ]                几何平均，短板自动获更高权重
+   几何平均让卡玛低时自动偏向卡玛（边际权重可达收益的 4~5 倍），
+   卡玛 >1 后收益变短板、自动偏向收益——连续无需分段。
    两个函数都映射到 [0,1]，无需按族内最高归一化——分数是绝对的、
-   可跨标的/跨时间比较。卡玛 1 以上边际递减（1→2 仅增 0.17），收益优先。
+   可跨标的/跨时间比较。任一项为负则总分 0。
 
 为何弃用旧的族内归一化综合分：归一化是相对排名，样本变化导致老方案分数全变，
 且全为烂方案时最优者仍得 1.0 分（虚假高分）。Hill 函数给出绝对分，
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 from pathlib import Path
 
@@ -30,8 +33,6 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-RET_WEIGHT = 0.50
-CALMAR_WEIGHT = 0.50
 RET_REFERENCE = 0.05  # 合格年化收益：g(5%) = 0.5
 
 
@@ -55,10 +56,14 @@ def calmar_score(c: float) -> float:
 
 
 def absolute_score(perf: dict) -> float:
-    """绝对综合分：收益 50% + 卡玛 50%，无归一化。"""
-    return RET_WEIGHT * return_score(_ret(perf)) + CALMAR_WEIGHT * calmar_score(
-        perf.get("calmar_ratio") or 0.0
-    )
+    """绝对综合分：收益分与卡玛分的几何平均 √[g(r)×f(c)]。
+
+    几何平均让短板获得更高边际权重：卡玛低时自动偏向卡玛，
+    卡玛高（>1）时收益变成短板、自动偏向收益——连续无需分段。
+    """
+    g = return_score(_ret(perf))
+    f = calmar_score(perf.get("calmar_ratio") or 0.0)
+    return math.sqrt(g * f) if g > 0 and f > 0 else 0.0
 
 
 def _cv(values: list[float]) -> float:
@@ -125,7 +130,7 @@ def main() -> int:
             f"  最稳定族: {detail['stable_family']} "
             f"→ 成员 {detail['family_members'][detail['stable_family']]}"
         )
-        print("  绝对综合分: 0.5×年化/(年化+5%) + 0.5×卡玛/(卡玛+1)")
+        print("  绝对综合分: √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均）")
         for key, sc in sorted(detail["scores"].items(), key=lambda kv: -kv[1]):
             perf = data["symbols"][symbol]["variants"][key]["perf"]
             print(
@@ -146,7 +151,7 @@ def main() -> int:
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
 # 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
-# 0.5×年化/(年化+5%) + 0.5×卡玛/(卡玛+1)，无归一化。见 docs/backtest_report.md。
+# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 

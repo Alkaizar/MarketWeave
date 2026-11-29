@@ -3,7 +3,7 @@
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
 # 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
-# 0.5×年化/(年化+5%) + 0.5×卡玛/(卡玛+1)，无归一化。见 docs/backtest_report.md。
+# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 
