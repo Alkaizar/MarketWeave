@@ -60,3 +60,31 @@ def test_covered_call_underlying_financing() -> None:
     first_cash = result.equity_curve["cash"].iloc[0]
     assert first_cash > 0
     assert result.equity_curve["equity"].iloc[0] > 0
+
+
+def test_new_moneyness_formats() -> None:
+    """OTM:N 与 OTMPCT:X 两种档位格式都能工作。"""
+    cfg = _cfg("510300")
+    for mny in ("OTM1", "OTM2", "OTMPCT:5"):
+        strat = MultiLegConfig(
+            name=mny, legs=[LegSpec("P", mny, "short"), LegSpec("C", mny, "short")]
+        )
+        result = run_multileg_backtest(cfg, strat, start="20220919")
+        assert len(result.trades) > 0
+        assert result.equity_curve["equity"].iloc[0] > 0
+
+
+def test_fractional_weight_and_price_adjust() -> None:
+    """浮点腿权重与按价格动态调整档位都能工作。"""
+    cfg = _cfg("510300")
+    strat = MultiLegConfig(
+        name="adaptive",
+        legs=[
+            LegSpec("P", "OTM1", "short", 2.0),
+            LegSpec("C", "OTM1", "short", 1.0, (4.0, "OTMPCT:8")),
+        ],
+    )
+    result = run_multileg_backtest(cfg, strat, start="20220919")
+    assert len(result.trades) > 0
+    delta = result.equity_curve["equity"].iloc[-1] - 1_000_000.0
+    assert delta == pytest.approx(result.trades["pnl"].sum(), abs=1.0)

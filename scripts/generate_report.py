@@ -213,7 +213,10 @@ def build_nav(active: str, symbols: list[str]) -> str:
         ("组合", "report_portfolio.html"),
     ]
     items += [(s, f"report_{s}.html") for s in ordered_symbols]
-    items += [("多策略", "report_multileg.html")]
+    items += [
+        ("多策略", "report_multileg.html"),
+        ("卖宽跨", "report_strangle.html"),
+    ]
     tabs = "".join(
         f'<a class="tab{" active" if label == active else ""}" href="{href}">{label}</a>'
         for label, href in items

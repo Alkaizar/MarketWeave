@@ -27,12 +27,20 @@ from optionlab.io.loaders import (
 
 @dataclass
 class LegSpec:
-    """一条腿的定义。"""
+    """一条腿的定义。
+
+    moneyness 支持：
+      ATM / OTM1~OTM4 / ITM1 —— 按行权价距离排序的档位
+      OTMPCT:5 —— 虚值 5%（按标的价格百分比，跨标的可比）
+    price_adjust —— 按标的价格动态调整档位，格式 (阈值, 高价位moneyness)：
+      例如 (3.5, "OTMPCT:10") 表示 spot > 3.5 时该腿改取虚值 10%
+    """
 
     call_put: str  # "P" 或 "C"
-    moneyness: str  # "ATM" / "OTM1" / "OTM2" / "ITM1"（相对标的价的行权价档）
+    moneyness: str
     direction: str  # "short" 或 "long"
-    weight: int = 1  # 该腿张数相对基准的倍数
+    weight: float = 1.0  # 该腿张数相对基准的倍数（支持浮点比例，如 1.5）
+    price_adjust: tuple[float, str] | None = None  # (价格阈值, 高价时档位)
 
 
 @dataclass
@@ -83,22 +91,32 @@ def _pick_contract(
     if sub.empty:
         return None
     sub["dist"] = (sub["exercise_price"] - spot).abs()
-    if moneyness == "ATM":
+
+    # OTMPCT:X —— 取虚值程度最接近 X% 的合约（跨标的可比）
+    if moneyness.startswith("OTMPCT:"):
+        pct = float(moneyness.split(":", 1)[1]) / 100.0
+        if call_put == "P":
+            sub = sub[sub["exercise_price"] < spot].copy()
+            sub["target_dist"] = (spot - sub["exercise_price"]) / spot
+        else:
+            sub = sub[sub["exercise_price"] > spot].copy()
+            sub["target_dist"] = (sub["exercise_price"] - spot) / spot
+        if sub.empty:
+            return None
+        chosen = (sub["target_dist"] - pct).abs().idxmin()
+        contracts = frame_to_contracts(sub.loc[[chosen]])
+        return contracts[0] if contracts else None
+
+    # OTM:N —— 第 N 近的虚值档
+    if moneyness.startswith("OTM") and moneyness[3:].isdigit():
+        n = int(moneyness[3:])
+        if call_put == "P":
+            sub = sub[sub["exercise_price"] < spot].sort_values("dist")
+        else:
+            sub = sub[sub["exercise_price"] > spot].sort_values("dist")
+        sub = sub.iloc[n - 1:]
+    elif moneyness == "ATM":
         pass
-    elif moneyness == "OTM1":
-        if call_put == "P":
-            sub = sub[sub["exercise_price"] < spot]
-        else:
-            sub = sub[sub["exercise_price"] > spot]
-    elif moneyness == "OTM2":
-        ranked = sub.sort_values("dist")
-        # 取第二近的虚值合约
-        if call_put == "P":
-            sub = sub[sub["exercise_price"] < spot].sort_values("dist").iloc[1:]
-        else:
-            sub = sub[sub["exercise_price"] > spot].sort_values("dist").iloc[1:]
-        ranked = sub
-        sub = ranked
     elif moneyness == "ITM1":
         if call_put == "P":
             sub = sub[sub["exercise_price"] > spot]
@@ -259,7 +277,12 @@ def run_multileg_backtest(
         total_long_premium = 0.0
         for spec in strategy.legs:
             frame = frame_p if spec.call_put == "P" else frame_c
-            contract = _pick_contract(frame, spot, spec.call_put, spec.moneyness)
+            moneyness = spec.moneyness
+            if spec.price_adjust is not None:
+                threshold, high_moneyness = spec.price_adjust
+                if spot > threshold:
+                    moneyness = high_moneyness
+            contract = _pick_contract(frame, spot, spec.call_put, moneyness)
             if contract is None:
                 continue
             settle = float(
