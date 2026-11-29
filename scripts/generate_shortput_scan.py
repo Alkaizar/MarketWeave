@@ -115,6 +115,43 @@ def build_html() -> str:
             + "".join(dsr_rows) + "</tbody></table></div>"
         )
 
+    # 方向性对照：检验「价高仓低」是否数据支持，而非未经检验的先验
+    dir_html = ""
+    dir_path = BT / "direction_controls.json"
+    if dir_path.exists():
+        dc = json.loads(dir_path.read_text(encoding="utf-8"))
+        dir_rows = []
+        for sym, rec in dc["symbols"].items():
+            for shape, info in rec["results"].items():
+                p = info["perf"]
+                mark = " ← 胜出" if shape == rec["best_shape"] else ""
+                cls = "pos" if shape == rec["best_shape"] else ""
+                dir_rows.append(
+                    f"<tr><td>{sym}</td><td>{dc['meta']['shapes'][shape]}</td>"
+                    f"<td class='num {cls}'>{_pct(p['annualized_return'])}</td>"
+                    f"<td class='num'>{_pct(p['max_drawdown'])}</td>"
+                    f"<td class='num'>{p['calmar_ratio']:.3f}</td>"
+                    f"<td class='num {cls}'><b>{info['score']:.4f}</b>{mark}</td></tr>"
+                )
+        winners = {s: r["best_shape"] for s, r in dc["symbols"].items()}
+        all_pyramid = all(v == "pyramid" for v in winners.values())
+        dir_html = (
+            "<div class='section'><h2>方向性对照 · 仓位-价格关系</h2>"
+            "<p class='hint'>现有方案族均隐含「价高仓低」。本实验保持主方案的价格分档边界，"
+            "只改变仓位比例随价格的方向：反向（价高仓高）、常数（价格无信息）、U 型（非线性）。"
+            "同一数据、同一目标函数，口径与主回测一致。</p>"
+            "<table><thead><tr><th>标的</th><th>方向</th><th class='num'>年化收益</th>"
+            "<th class='num'>最大回撤</th><th class='num'>卡玛</th>"
+            "<th class='num'>综合分</th></tr></thead><tbody>"
+            + "".join(dir_rows) + "</tbody></table>"
+            "<p class='hint'>结论："
+            + ("三标的均由「价高仓低」胜出——该方向是本样本数据支持的结论，而非未检验的先验。"
+               if all_pyramid else
+               f"胜出方向：{'、'.join(f'{s}={v}' for s, v in winners.items())}；"
+               "需重新审视「价高仓低」这一预设。")
+            + "</p></div>"
+        )
+
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
@@ -151,6 +188,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <h1>卖沽 · 参数平原与稳健性复核</h1>
   <div class="lede">以各预设方案为原型，保持档位形态，只扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
   <div class="takeaway"><strong>复核结论</strong>：共检验 {len(all_stats)} 个方案原型，判定为孤峰的有 <strong>{spike_text}</strong>。{'各原型邻域稳健性均达平原标准，未发现孤峰；这不等于方案显著——DSR 汇总见下节。' if not spikes else '孤峰方案不应据此否定整个策略族，需结合 DSR 与样本外检验判断。'}判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+{dir_html}
 {dsr_html}
   {''.join(sections)}
   <div class="src">数据基础：各策略族参数局部扰动回测（每族 25 点）+ 多重检验校正（trial_ledger.json）· 口径：参数平原稳健性检验与 DSR · 生成于 {date.today().isoformat()}</div>
