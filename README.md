@@ -1,13 +1,15 @@
-# ETF 期权分析工程
+# MarketWeave
 
-面向 ETF 期权历史行情的本地分析工程，覆盖数据核验、期权链构建、隐含波动率与 Greeks 计算、策略回测与研究登记。
+面向资本市场行情数据的本地量化研究工程，把数据核验、衍生品分析、策略回测与报告生成串成一条可复现的流水线。当前以 ETF 期权为主，模块化架构支持扩展至其他标的与策略类型。
+
+名字取 Market（市场）与 Weave（编织）——把分散的行情、合约、策略与结论织成一条完整链路。
 
 原始数据来自 Tushare Pro 官方 REST API，令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
 
 ## 目录结构
 
 ```text
-Option/
+MarketWeave/
 ├─ pyproject.toml            # 依赖、ruff、pytest 配置
 ├─ config/default.yaml       # 标的、分析参数、路径配置
 ├─ data/                     # 原始数据（不入库，README 与审计摘要入库）
