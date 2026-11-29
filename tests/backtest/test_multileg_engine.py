@@ -156,3 +156,22 @@ def test_collateral_formula_put_vs_call() -> None:
     assert call_margin > 0
     # 相同参数下两者不同（7%×K vs 7%×S）
     assert call_margin != put_margin
+
+
+def test_multileg_portfolio_identity() -> None:
+    """多腿共享池组合：首日权益不虚高、Σpnl = 权益变动。"""
+    from optionlab.backtest.multileg_engine import LegSpec, MultiLegConfig
+    from optionlab.backtest.multileg_portfolio_engine import run_multileg_portfolio
+
+    books = []
+    for sym in ("510300", "510500"):
+        cfg = _cfg(sym)
+        strat = MultiLegConfig(
+            name=sym, legs=[LegSpec("P", "OTMPCT:3", "short"), LegSpec("C", "OTMPCT:8", "short")]
+        )
+        books.append((cfg, strat))
+    result = run_multileg_portfolio(books, start="20220919")
+    assert 990_000 < result["equity"][0] <= 1_000_000
+    delta = result["equity"][-1] - 1_000_000
+    pnl = sum(t["pnl"] for t in result["trades"])
+    assert delta == pytest.approx(pnl, abs=1.0)

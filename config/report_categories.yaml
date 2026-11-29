@@ -31,7 +31,8 @@ categories:
     order: 20
     pages:
       - {key: strangle_overview, label: 总览, file: report_strangle.html}
-      - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}
+      - {key: strangle_portfolio, label: 组合, file: report_strangle_portfolio.html}
       - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
       - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
       - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
+      - {key: strangle_scan, label: 专项扫描, file: report_strangle_scan.html}

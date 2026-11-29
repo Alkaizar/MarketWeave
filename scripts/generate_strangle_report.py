@@ -214,7 +214,8 @@ a {{ color:var(--accent); }}
   <table><thead><tr><th>标的</th><th class="num">最优收益</th><th class="num">最大回撤</th>
     <th class="num">卡玛</th><th class="num">动态收益</th><th class="num">动态卡玛</th><th>详情</th></tr></thead>
     <tbody>{''.join(rows)}</tbody></table>
-  <a class="entry" href="report_strangle_scan.html">查看参数专项扫描 →</a>
+  <a class="entry" href="report_strangle_portfolio.html">查看共享资金池组合 →</a>
+  <a class="entry" href="report_strangle_scan.html" style="margin-left:24px">查看参数专项扫描 →</a>
   <div class="src">数据来源 multileg_data.json / dynamic_ratio.json · 口径见 docs/engineering_notes.md</div>
 </div></body></html>
 """
@@ -336,12 +337,125 @@ window.addEventListener('resize', function(){{ chart.resize(); }});
 </body></html>
 """
 
+
+PORTFOLIO_DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_portfolio.json"
+
+
+def build_strangle_portfolio_html() -> str:
+    """卖宽跨组合页：共享资金池表现 + 各标的腿配置 + 权益曲线。"""
+    from generate_report import build_nav
+    nav = build_nav("strangle_portfolio")
+    data = json.loads(PORTFOLIO_DATA.read_text(encoding="utf-8"))
+    v = data["variants"][data["primary"]]
+    perf = v["perf"]
+    dates = data["equity"]["dates"]
+    values = data["equity"]["values"]
+
+    # 各标的腿配置
+    leg_rows = "".join(
+        f"<tr><td>{sym}</td><td>{info['group']}</td>"
+        f"<td>{info['p_mny']} / {info['c_mny']}</td>"
+        f"<td>{info.get('p_weight', 1.0):g} : 1</td></tr>"
+        for sym, info in v["legs"].items()
+    )
+
+    # 逐笔（最近 40 笔）
+    trades = data["trades"][-40:]
+    trade_rows = "".join(
+        f"<tr><td>{t['date']}</td><td>{t['strategy']}</td><td>{t['leg']} {t['direction']}</td>"
+        f"<td class='num'>{t['count']}</td>"
+        f"<td class='num {'up' if t['pnl'] >= 0 else 'down'}'>{t['pnl']:+,.0f}</td></tr>"
+        for t in trades
+    )
+
+    css = f"""
+:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
+.mast {{ max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink);
+  display:flex; justify-content:space-between; align-items:baseline; }}
+.mast .brand {{ font-size:20px; font-weight:700; }}
+.mast .brand em {{ color:var(--accent); font-style:normal; }}
+.mast .date {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+{NAV_CSS}
+.container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
+h1 {{ font-size:34px; font-weight:700; margin:0 0 10px; }}
+h2 {{ font-family:Arial,sans-serif; font-size:13px; letter-spacing:1.5px; text-transform:uppercase;
+  margin:32px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
+.subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:26px; }}
+.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); border-top:2px solid var(--ink);
+  border-bottom:1px solid var(--rule); margin-bottom:28px; }}
+.card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
+.card:last-child {{ border-right:none; }}
+.card:not(:first-child) {{ padding-left:16px; }}
+.card .label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-bottom:8px; }}
+.card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
+.up {{ color:var(--accent); }}
+table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
+th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
+td {{ border-bottom:1px solid var(--rule); padding:9px 8px; }}
+.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+#equity {{ width:100%; height:340px; }}
+.hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); line-height:1.7; margin-top:10px; }}
+details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12px; font-weight:600;
+  padding:10px 0; border-bottom:1px solid var(--rule); }}
+.table-wrap {{ overflow-x:auto; }}
+.footer {{ margin-top:32px; padding-top:16px; border-top:1px solid var(--rule);
+  font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:center; font-style:italic; }}
+@media (max-width:640px) {{ .mast,.container {{ padding-left:16px; padding-right:16px; }} h1 {{ font-size:24px; }} }}
+"""
+    import json as _json
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卖宽跨组合 · 共享资金池回测</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>{css}</style></head><body>
+{nav}
+<div class="container">
+<h1>卖宽跨 · 共享资金池组合</h1>
+<div class="subtitle">Short Strangle Portfolio · 三标的共享现金池 · 总担保 ≤ 权益 80% / 单标的 ≤ 30% · 先到先得</div>
+<div class="cards">
+  <div class="card"><div class="label">累计收益</div><div class="value up">{_pct(perf['total_return'])}</div></div>
+  <div class="card"><div class="label">最大回撤</div><div class="value">{_pct(perf['max_drawdown'])}</div></div>
+  <div class="card"><div class="label">卡玛比率</div><div class="value">{perf['calmar_ratio']:.2f}</div></div>
+  <div class="card"><div class="label">移仓笔数</div><div class="value">{perf['total_trades']}</div></div>
+</div>
+<h2>各标的腿配置</h2>
+<table><thead><tr><th>标的</th><th>方案</th><th>P腿 / C腿</th><th>张数比</th></tr></thead>
+<tbody>{leg_rows}</tbody></table>
+<p class="hint">各标的取动态比例扫描的卡玛最优方案；共享池下先到先得，实际张数受双重约束压缩。</p>
+<h2>组合权益曲线</h2>
+<div id="equity"></div>
+<details><summary>逐笔移仓明细（最近 40 笔）</summary>
+<div class="table-wrap"><table><thead><tr><th>日期</th><th>标的</th><th>腿</th>
+<th class="num">张数</th><th class="num">盈亏</th></tr></thead><tbody>{trade_rows}</tbody></table></div>
+</details>
+<div class="footer">数据来源 strangle_portfolio.json · 口径见 docs/engineering_notes.md · 免责声明：研究记录，不构成投资建议</div>
+</div>
+<script>
+var chart = echarts.init(document.getElementById('equity'));
+chart.setOption({{
+  tooltip: {{ trigger: 'axis' }},
+  grid: {{ left: 60, right: 20, top: 20, bottom: 40 }},
+  xAxis: {{ type: 'category', data: {_json.dumps(dates)}, axisLabel: {{ interval: 150 }} }},
+  yAxis: {{ type: 'value', scale: true, axisLabel: {{ formatter: function(v){{ return (v/10000).toFixed(0)+'万'; }} }} }},
+  series: [{{ name: '权益', type: 'line', data: {_json.dumps(values)}, showSymbol: false,
+    lineStyle: {{ color: '#b8272d', width: 1.5 }}, areaStyle: {{ color: 'rgba(184,39,45,.08)' }} }}]
+}});
+window.addEventListener('resize', function(){{ chart.resize(); }});
+</script>
+</body></html>
+"""
+
 def main() -> None:
     OUTPUT.write_text(build_scan_html(), encoding="utf-8")
     print(f"卖宽跨专项扫描已生成: {OUTPUT}")
     overview = BT_DIR / "report_strangle.html"
     overview.write_text(build_strangle_overview(), encoding="utf-8")
     print(f"卖宽跨总览已生成: {overview}")
+    pf_path = BT_DIR / "report_strangle_portfolio.html"
+    pf_path.write_text(build_strangle_portfolio_html(), encoding="utf-8")
+    print(f"卖宽跨组合页已生成: {pf_path}")
     for symbol in ("510300", "510500", "159915"):
         path = BT_DIR / f"report_strangle_{symbol}.html"
         path.write_text(build_strangle_detail(symbol), encoding="utf-8")

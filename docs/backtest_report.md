@@ -205,10 +205,13 @@ python scripts/generate_report.py
 卖宽跨与卖沽采用相同的页面体系，由 `scripts/generate_strangle_report.py` 生成：
 
 - `report_strangle.html` —— 策略总览：三标的绩效对比（静态最优 vs 动态比例最优）+ 入口
+- `report_strangle_portfolio.html` —— 组合页：三标的共享资金池回测（总担保 ≤ 权益 80%、单标的 ≤ 30%、先到先得）+ ECharts 权益曲线 + 逐笔明细
 - `report_strangle_{symbol}.html` —— 三标的详情页：绩效卡、参数对照表、ECharts 权益曲线、逐笔移仓明细（最近 40 笔）
-- `report_strangle_scan.html` —— 专项扫描：跨度 × 比例 × 按价格动态调整的四组正交扫描
+- `report_strangle_scan.html` —— 专项扫描：跨度 × 比例 × 按价格动态调整的四组正交扫描（额外的分析页，不对应卖沽结构）
 
-数据来自 `multileg_data.json` 的 `short_strangle` 段（含权益曲线与逐笔交易）与 `dynamic_ratio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日，与多腿权益长度一致）。
+前 5 页与卖沽结构一一对应（总览/组合/510300/510500/159915），专项扫描作为补充页置末。数据来自 `multileg_data.json`、`dynamic_ratio.json`、`strangle_portfolio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日）。
+
+**卖宽跨组合引擎**（`src/optionlab/backtest/multileg_portfolio_engine.py`）：复用单腿引擎的选腿、保证金、成本与绩效函数，改为共享 cash + 双重担保约束；逐日按结算价更新多腿市值（空腿为可买回义务，从权益扣除）；期末平仓实现未实现盈亏，保证 `Σpnl = 期末权益 − 初始资金`（已固化为单测）。组合回测结果：+157.10% / 回撤 −35.48% / 卡玛 0.71 / 308 笔移仓。
 
 ## 卖宽跨专项扫描
 
