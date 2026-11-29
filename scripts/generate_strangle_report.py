@@ -181,27 +181,17 @@ def build_strangle_overview() -> str:
         f"<span class='ks'>{s}</span></div>" for label, v, s in kpis
     )
 
-    # 标的概览卡片（含 sparkline）
+    # 标的概览卡片（代码 + 方案 + 三项指标）
     cards = []
     for s in symbols:
         _key, v = primaries[s]
         perf = v["perf"]
-        eq = v["equity"]
-        # 简易 sparkline：等距采样 30 点
-        step = max(1, len(eq) // 30)
-        pts = eq[::step][:30]
-        lo, hi = min(pts), max(pts)
-        rng = hi - lo or 1
-        coords = " ".join(f"{i*10},{30-(p-lo)/rng*26:.1f}" for i, p in enumerate(pts))
         best_dyn = max(dyn.get(s, [{"calmar": 0, "ret": 0, "group": "—"}]),
                        key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
         cards.append(f"""
 <div class="card">
   <a class="card-head" href="report_strangle_{s}.html">{s}<span class="go">详情 →</span></a>
   <div class="label">{v['label']} · 动态最优 {best_dyn['group']}</div>
-  <svg class="spark" viewBox="0 0 300 32" preserveAspectRatio="none">
-    <polyline points="{coords}" fill="none" stroke="#b8272d" stroke-width="1.5"/>
-  </svg>
   <div class="metrics">
     <div><span>收益</span><b>{_pct(perf['total_return'])}</b></div>
     <div><span>回撤</span><b>{_pct(perf['max_drawdown'])}</b></div>
@@ -279,7 +269,6 @@ h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .card-head:hover {{ color:var(--accent); }}
 .go {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 .label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin:6px 0 10px; }}
-.spark {{ width:100%; height:32px; display:block; }}
 .metrics {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid var(--rule); padding-top:10px; }}
 .metrics div {{ display:flex; flex-direction:column; gap:5px; }}
 .metrics span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}

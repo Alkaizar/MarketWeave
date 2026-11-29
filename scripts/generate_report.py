@@ -877,25 +877,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 """
 
 
-def _sparkline(values: list[float], width: int = 260, height: int = 56) -> str:
-    """内联 SVG 迷你曲线（不依赖 JS，汇总页保持轻量）。"""
-    if not values:
-        return ""
-    lo, hi = min(values), max(values)
-    span = hi - lo or 1.0
-    step = width / max(1, len(values) - 1)
-    pts = " ".join(
-        f"{i * step:.1f},{height - 4 - (v - lo) / span * (height - 8):.1f}"
-        for i, v in enumerate(values)
-    )
-    color = "#c0392b" if values[-1] >= values[0] else "#16855a"
-    return (
-        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
-        f'preserveAspectRatio="none"><polyline fill="none" stroke="{color}" '
-        f'stroke-width="1.6" points="{pts}"/></svg>'
-    )
-
-
 def build_overview_html(kind: str) -> str:
     """生成 Economist 数据新闻风格的封面汇总页（研报语言：暖纸面/衬线/砖红/hairline）。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
@@ -914,18 +895,15 @@ def build_overview_html(kind: str) -> str:
     # 全站统一报头导航（与详情页/多策略页共用 build_nav）
     nav_html = build_nav("shortput_overview")
 
-    # 标的名片（保留排名与 sparkline，但按 Economist 的细线卡片重排）
+    # 标的名片（排名 + 方案 + 三项指标，按 Economist 的细线卡片重排）
     cards = []
     for sym in symbols:
         p = primaries[sym]["perf"]
-        eq = data["symbols"][sym]["equity"]
-        pairs = eq["values"]
         rank = rank_by_ret.index(sym) + 1
         cards.append(f"""
         <a class="card" href="report_{sym}.html">
           <div class="card-head"><span class="rank">#{rank}</span><span class="code">{sym}</span><span class="go">→</span></div>
           <div class="label">{primaries[sym]['label']}</div>
-          <div class="spark">{_sparkline(pairs)}</div>
           <div class="metrics">
             <div><span>累计收益</span><b class="up">{_fmt_pct(p['total_return'])}</b></div>
             <div><span>最大回撤</span><b>{_fmt_pct(p['max_drawdown'])}</b></div>
@@ -1020,7 +998,6 @@ h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .go { margin-left:auto; color:var(--muted); font-family:Arial,sans-serif; }
 .card:hover .go { color:var(--accent); }
 .label { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-bottom:8px; }
-.spark { margin:4px 0 10px; }
 .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid var(--rule); padding-top:10px; }
 .metrics div { display:flex; flex-direction:column; gap:5px; }
 .metrics span { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
