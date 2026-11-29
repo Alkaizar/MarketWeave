@@ -249,7 +249,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: dyn_300_boost
+    primary: dyn_300_boost2
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -257,6 +257,7 @@ symbols:
     - count_linear_30
     - fixed_20_80
     - dyn_300_boost
+    - dyn_300_boost2
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -344,7 +345,7 @@ symbols:
             ratio: 0
       - key: dyn_300_boost
         label: '[510300] 动态保证金率 24%→0%（主方案）'
-        note: 参数扫描调优组，收益+26.18%/卡玛4.35；dynamic_floor 族内综合分 1.000，为 510300 主方案
+        note: 参数扫描调优组（旧primary）；精细调参综合分0.2848，低于新方案0.3800；作为对照保留
         params:
           strategy.dynamic_floor.bands:
           - upper: 3.0
@@ -357,6 +358,26 @@ symbols:
             ratio: 0.036
           - upper: 5.0
             ratio: 0.012
+          - upper: 999
+            ratio: 0.0
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+        role: sensitivity
+      - key: dyn_300_boost2
+        label: 动态保证金率 沪深300调优组2（底档36%）
+        note: 精细调参最优稳定点1.6/0.2(固定原型dyn_300_boost)：底档24%→38.4%、衰减变缓；综合分0.4100、年化+9.72%、回撤-28.45%、卡玛0.342(邻域CV0.0018极稳)
+        params:
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.384
+          - upper: 3.5
+            ratio: 0.384
+          - upper: 4.0
+            ratio: 0.2688
+          - upper: 4.5
+            ratio: 0.15456
+          - upper: 5.0
+            ratio: 0.08243
           - upper: 999
             ratio: 0.0
           strategy.dynamic_floor.enabled: true

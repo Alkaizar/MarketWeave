@@ -81,17 +81,42 @@ def select_primary(symbol: str, data: dict, registry: dict) -> tuple[str, dict]:
     variants = sym_data["variants"]
     reg = registry["symbols"][symbol]
 
-    # 1. 族内平原度
+    # 调参局部 CV（直接证据）：tuning_{symbol}.json 里推荐点的十字邻域 CV。
+    # 注册表方案间 CV 是代理指标——注册表混有异质设计对照（底档20%/24%/等差…），
+    # 新方案大幅改进会把 CV 拉高，误判族"不平"。有调参证据时优先用直接证据。
+    tuning_path = DATA_PATH.parent / f"tuning_{symbol}.json"
+    tuning_evidence: dict = {}
+    if tuning_path.exists():
+        try:
+            tuning = json.loads(tuning_path.read_text(encoding="utf-8"))
+            if tuning.get("meta", {}).get("symbol") == symbol:
+                rec = tuning.get("recommended")
+                if rec and tuning.get("meta", {}).get("family"):
+                    tuning_evidence[tuning["meta"]["family"]] = {
+                        "cv": rec["neighbor_cv"],
+                        "scale": rec["scale"],
+                        "offset": rec["offset"],
+                    }
+        except (json.JSONDecodeError, KeyError, TypeError):
+            pass
+
+    # 1. 族内平原度：有调参直接证据用局部 CV，否则退回方案间 CV
     family_cv: dict[str, float] = {}
     family_members: dict[str, list[str]] = {}
+    family_cv_source: dict[str, str] = {}
     for fam in reg["families"]:
         keys = [v["key"] for v in fam["variants"] if v["key"] in variants]
         family_members[fam["key"]] = keys
+        if fam["key"] in tuning_evidence:
+            family_cv[fam["key"]] = tuning_evidence[fam["key"]]["cv"]
+            family_cv_source[fam["key"]] = "调参局部CV"
+            continue
         if len(keys) < 2:
             continue  # 单方案族不构成参数平原
         rets = [_ret(variants[k]["perf"]) for k in keys]
         calm = [variants[k]["perf"]["calmar_ratio"] for k in keys]
         family_cv[fam["key"]] = (_cv(rets) + _cv(calm)) / 2
+        family_cv_source[fam["key"]] = "方案间CV(代理)"
 
     if not family_cv:
         raise ValueError(f"{symbol} 无可评估的多方案族")
@@ -106,6 +131,7 @@ def select_primary(symbol: str, data: dict, registry: dict) -> tuple[str, dict]:
 
     return primary, {
         "family_cv": family_cv,
+        "family_cv_source": family_cv_source,
         "stable_family": stable_family,
         "family_members": family_members,
         "scores": scores,
@@ -125,7 +151,8 @@ def main() -> int:
         selections[symbol] = primary
         print(f"\n=== {symbol} ===")
         for fam, cv in sorted(detail["family_cv"].items(), key=lambda kv: kv[1]):
-            print(f"  族 {fam:16s} 平原度CV {cv:.3f}")
+            src = detail.get("family_cv_source", {}).get(fam, "方案间CV(代理)")
+            print(f"  族 {fam:16s} 平原度CV {cv:.3f} [{src}]")
         print(
             f"  最稳定族: {detail['stable_family']} "
             f"→ 成员 {detail['family_members'][detail['stable_family']]}"

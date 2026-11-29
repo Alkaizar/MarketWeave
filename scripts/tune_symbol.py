@@ -33,7 +33,13 @@ from optionlab.backtest.config import load_backtest_config  # noqa: E402
 from scan_local_perturbation import perturb  # noqa: E402
 
 REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "tuning.json"
+OUTPUT_DIR = PROJECT_ROOT / "outputs" / "backtest"
+OUTPUT = OUTPUT_DIR / "tuning.json"  # 兼容：最近一次扫描
+
+
+def output_for(symbol: str) -> Path:
+    """按标的存调参证据，避免多次扫描互相覆盖。"""
+    return OUTPUT_DIR / f"tuning_{symbol}.json"
 
 RET_REFERENCE = 0.05  # 与 select_primary.py 一致
 
@@ -49,16 +55,22 @@ def score(annualized: float, calmar: float) -> float:
 
 
 def tune(
-    symbol: str, scales: list[float], offsets: list[float], family: str = "dynamic_floor"
+    symbol: str, scales: list[float], offsets: list[float], family: str = "dynamic_floor",
+    prototype: str | None = None,
 ) -> dict:
     registry = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
     sym_cfg = registry["symbols"][symbol]
     fam = next(f for f in sym_cfg["families"] if f["key"] == family)
-    primary = sym_cfg["primary"]
-    proto_key = (
-        primary if any(v["key"] == primary for v in fam["variants"])
-        else fam["variants"][0]["key"]
-    )
+    if prototype is not None:
+        if not any(v["key"] == prototype for v in fam["variants"]):
+            raise ValueError(f"{prototype} 不在 {symbol} 的 {family} 族中")
+        proto_key = prototype
+    else:
+        primary = sym_cfg["primary"]
+        proto_key = (
+            primary if any(v["key"] == primary for v in fam["variants"])
+            else fam["variants"][0]["key"]
+        )
     proto = next(v for v in fam["variants"] if v["key"] == proto_key)
 
     params = proto.get("params", {})
@@ -137,14 +149,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="单标的精细调参")
     parser.add_argument("--symbol", required=True)
     parser.add_argument("--family", default="dynamic_floor")
+    parser.add_argument("--prototype", default=None, help="原型方案key；默认用当前primary")
     parser.add_argument("--scales", nargs="+", type=float,
                         default=[0.80, 0.85, 0.90, 0.95, 1.00, 1.05, 1.10])
     parser.add_argument("--offsets", nargs="+", type=float,
                         default=[-0.05, -0.025, 0.0, 0.025, 0.05])
     args = parser.parse_args()
 
-    result = tune(args.symbol, args.scales, args.offsets, args.family)
-    OUTPUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = tune(args.symbol, args.scales, args.offsets, args.family, args.prototype)
+    payload = json.dumps(result, ensure_ascii=False, indent=2)
+    output_for(args.symbol).write_text(payload, encoding="utf-8")
+    OUTPUT.write_text(payload, encoding="utf-8")
 
     c, b, r = result["center"], result["raw_best"], result["recommended"]
     print(f"\n=== {args.symbol} 精细调参 ({result['meta']['prototype']} 原型) ===")
