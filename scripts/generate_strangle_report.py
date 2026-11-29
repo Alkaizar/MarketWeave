@@ -8,6 +8,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_scan.json"
+DYNAMIC_DATA = PROJECT_ROOT / "outputs" / "backtest" / "dynamic_ratio.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_strangle.html"
 
 GROUPS = {
@@ -28,8 +29,29 @@ def build_html() -> str:
     from generate_report import build_nav
     nav = build_nav("卖宽跨", symbols)
 
+    dynamic = json.loads(DYNAMIC_DATA.read_text(encoding="utf-8"))["symbols"]
+
     sections = []
     for sym in symbols:
+        d_rows = []
+        for r in dynamic[sym]:
+            mark = " ★" if r is max(dynamic[sym], key=lambda x: x["calmar"]) else ""
+            cls = "up" if r["ret"] >= 0 else "down"
+            d_rows.append(
+                f"<tr><td>{r['group']}</td><td>{r['ratio']}</td>"
+                f"<td class='num {cls}'>{_pct(r['ret'])}{mark}</td>"
+                f"<td class='num'>{_pct(r['dd'])}</td>"
+                f"<td class='num'>{r['calmar']:.2f}</td></tr>"
+            )
+        dynamic_html = f"""
+<div class="sub">
+  <h3>E · 动态比例：低位多卖沽，高位接近 1:1（担保口径已修正）</h3>
+  <table><thead><tr><th>方案</th><th>价格分界</th><th class="num">收益</th>
+    <th class="num">回撤</th><th class="num">卡玛</th></tr></thead>
+    <tbody>{''.join(d_rows)}</tbody></table>
+  <p class="hint">"反向1→3"是高位多卖沽的反证组，三标的均表现最差附近。</p>
+</div>"""
+
         groups_html = []
         for key, title in GROUPS.items():
             pts = data["symbols"][sym][key]
@@ -58,6 +80,7 @@ def build_html() -> str:
 <section class="section">
   <h2>{sym} · 专项扫描</h2>
   <p class="hint">中位价作为"高价/低价"分界；★ 为该组卡玛最优</p>
+  {dynamic_html}
   {''.join(groups_html)}
 </section>""")
 
@@ -108,6 +131,8 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
     <strong>关键结论</strong>：① 510300/510500 的卖宽跨有正卡玛，159915 全组卡玛 ≤ 0.07——创业板波动大，双卖不适用。
     ② 加卖沽张数（3:1）能把收益放大数倍，但卡玛同步下滑，这是杠杆而非改进。
     ③ "高价时卖更实的购"（tight 调整）在 510300/510500 都提升卡玛，是稳健改进。
+    ④ 动态比例（低位多卖沽、高位接近 1:1）在三标的都优于静态 1:1；反向方案最差。
+    注：C 组静态比例已修正"担保未按权重计入"的 bug，与早期结果不可直接比较。
   </div>
   {''.join(sections)}
   <div class="src">数据来源 outputs/backtest/strangle_scan.json · 生成于 {date.today().isoformat()} · 口径见 docs/engineering_notes.md</div>

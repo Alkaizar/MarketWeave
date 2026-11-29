@@ -88,3 +88,27 @@ def test_fractional_weight_and_price_adjust() -> None:
     assert len(result.trades) > 0
     delta = result.equity_curve["equity"].iloc[-1] - 1_000_000.0
     assert delta == pytest.approx(result.trades["pnl"].sum(), abs=1.0)
+
+
+def test_weight_counts_toward_collateral_budget() -> None:
+    """腿权重必须计入担保预算，避免多张腿变成意外杠杆。"""
+    cfg = _cfg("510300")
+    legs_1 = [LegSpec("P", "OTM1", "short", 1.0), LegSpec("C", "OTM1", "short", 1.0)]
+    legs_2 = [LegSpec("P", "OTM1", "short", 2.0), LegSpec("C", "OTM1", "short", 1.0)]
+    r1 = run_multileg_backtest(cfg, MultiLegConfig(name="r1", legs=legs_1), start="20220919")
+    r2 = run_multileg_backtest(cfg, MultiLegConfig(name="r2", legs=legs_2), start="20220919")
+    # 权重加倍后，P 腿张数应上升但不会收益翻倍（担保预算约束生效）
+    assert abs(r2.performance.total_return) < abs(r1.performance.total_return) * 1.8
+
+
+def test_weight_schedule_by_price() -> None:
+    """按价格分档调权重可工作，且 pnl 恒等式仍成立。"""
+    cfg = _cfg("510300")
+    p_leg = LegSpec("P", "OTM1", "short", 1.0)
+    p_leg.weight_schedule = [(3.5, 3.0), (4.5, 2.0), (999.0, 1.0)]
+    strat = MultiLegConfig(
+        name="dr", legs=[p_leg, LegSpec("C", "OTM1", "short", 1.0)]
+    )
+    result = run_multileg_backtest(cfg, strat, start="20220919")
+    delta = result.equity_curve["equity"].iloc[-1] - 1_000_000.0
+    assert delta == pytest.approx(result.trades["pnl"].sum(), abs=1.0)

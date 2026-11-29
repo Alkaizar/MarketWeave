@@ -41,6 +41,9 @@ class LegSpec:
     direction: str  # "short" 或 "long"
     weight: float = 1.0  # 该腿张数相对基准的倍数（支持浮点比例，如 1.5）
     price_adjust: tuple[float, str] | None = None  # (价格阈值, 高价时档位)
+    weight_schedule: list[tuple[float, float]] | None = None
+    # 按标的价格分档取权重：[(价格上界, 权重), ...]，按 spot 落在哪个区间取。
+    # 例如 [(2.5, 3.0), (3.5, 2.0), (999, 1.0)] 表示低价卖沽 3 张、高价 1 张。
 
 
 @dataclass
@@ -276,6 +279,13 @@ def run_multileg_backtest(
         total_short_collateral = 0.0
         total_long_premium = 0.0
         for spec in strategy.legs:
+            # 按标的价格取动态权重：spot 落在哪个区间就用对应权重
+            weight = spec.weight
+            if spec.weight_schedule:
+                for upper, w in spec.weight_schedule:
+                    if spot <= upper:
+                        weight = w
+                        break
             frame = frame_p if spec.call_put == "P" else frame_c
             moneyness = spec.moneyness
             if spec.price_adjust is not None:
@@ -294,10 +304,11 @@ def run_multileg_backtest(
                 if spec.direction == "short" else 0.0
             )
             if spec.direction == "long":
-                total_long_premium += premium
-            total_short_collateral += coll
+                total_long_premium += premium * weight
+            # 担保预算必须按腿权重加权，否则多张腿会意外变成超预算杠杆
+            total_short_collateral += coll * weight
             selected.append(
-                PositionLeg(contract, spec.direction, spec.weight, premium, coll, settle, settle)
+                PositionLeg(contract, spec.direction, weight, premium, coll, settle, settle)
             )
         if not selected:
             return
