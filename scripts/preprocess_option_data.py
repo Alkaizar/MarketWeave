@@ -35,6 +35,15 @@ from optionlab.io.loaders import load_option_contracts, load_option_daily, load_
 DERIVED_DIR = PROJECT_ROOT / "derived"
 MANIFEST_PATH = DERIVED_DIR / "preprocess_manifest.json"
 CONTRACT_COLS = ["ts_code", "name", "call_put", "exercise_price", "opt_multiplier", "maturity_date"]
+# 缓存只留回测实际读取的列：
+#   vol/oi   — 流动性过滤 + select_atm 等距排序 + Contract.volume/open_interest
+#   pre_settle/spot_pre_close — 上交所保证金公式（缺一则退化为名义市值，口径错）
+#   call_put — Contract 构造 & 保证金公式分支
+# 删除的 7 列（exchange/pre_close/open/high/low/close/amount）全程不被读取。
+KEEP_COLS = [
+    "ts_code", "trade_date", "settle", "vol", "oi", "name", "exercise_price",
+    "opt_multiplier", "maturity_date", "spot_pre_close", "call_put", "pre_settle",
+]
 
 
 def prepared_path(symbol: str) -> Path:
@@ -82,9 +91,13 @@ def build_prepared(symbol: str) -> tuple[pd.DataFrame, dict]:
     merged["spot_pre_close"] = merged["trade_date"].map(pre_close)
     merged = merged.reset_index(drop=True)
 
+    # 精简到回测实际读取的列
+    merged = merged[KEEP_COLS]
+
     meta = {
         "rows": len(merged),
         "source_rows": len(daily),
+        "columns": KEEP_COLS,
         "min_settle": bt_cfg.filters.min_settle,
         "min_volume": bt_cfg.filters.min_volume,
         "min_open_interest": bt_cfg.filters.min_open_interest,
@@ -97,7 +110,10 @@ def cache_valid(symbol: str, manifest: dict) -> bool:
     if not path.exists() or symbol not in manifest.get("symbols", {}):
         return False
     entry = manifest["symbols"][symbol]
-    return entry.get("fingerprint") == source_fingerprint(symbol)
+    return (
+        entry.get("fingerprint") == source_fingerprint(symbol)
+        and entry.get("columns") == KEEP_COLS
+    )
 
 
 def main() -> int:
