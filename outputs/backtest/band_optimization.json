@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "generated_at": "2026-11-30",
+    "method": "多轮坐标下降：每轮逐档在1~max%全域扫描（非递减约束），迭代至收敛",
+    "objective": "√[年化/(年化+5%) × 卡玛/(卡玛+1)]（与 select_primary.py 同公式）",
+    "caveat": "样本内优化；坐标下降收敛于局部最优，非全局证明。改 primary 需走 select_primary 流程。"
+  },
+  "symbols": {
+    "510300": {
+      "primary": "dyn_300_boost2",
+      "bands_upper": [
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0,
+        999
+      ],
+      "start_pcts": [
+        36,
+        36,
+        27,
+        15,
+        9
+      ],
+      "start_score": 0.417367,
+      "optimal_pcts": [
+        36,
+        36,
+        24,
+        15,
+        9
+      ],
+      "optimal_score": 0.42507,
+      "optimal_perf": {
+        "annualized_return": 0.098265,
+        "max_drawdown": -0.262155,
+        "calmar_ratio": 0.3748
+      },
+      "improved": true,
+      "converged": true,
+      "rounds": 2,
+      "trace": [
+        {
+          "round": 0,
+          "pcts": [
+            36,
+            36,
+            27,
+            15,
+            9
+          ],
+          "score": 0.417367
+        },
+        {
+          "round": 1,
+          "pcts": [
+            36,
+            36,
+            24,
+            15,
+            9
+          ],
+          "score": 0.42507
+        },
+        {
+          "round": 2,
+          "pcts": [
+            36,
+            36,
+            24,
+            15,
+            9
+          ],
+          "score": 0.42507
+        }
+      ]
+    },
+    "510500": {
+      "primary": "dyn_500_tuned",
+      "bands_upper": [
+        5.0,
+        6.0,
+        7.0,
+        8.0,
+        999
+      ],
+      "start_pcts": [
+        16,
+        14,
+        7,
+        3
+      ],
+      "start_score": 0.288339,
+      "optimal_pcts": [
+        50,
+        46,
+        25,
+        8
+      ],
+      "optimal_score": 0.378948,
+      "optimal_perf": {
+        "annualized_return": 0.117501,
+        "max_drawdown": -0.456441,
+        "calmar_ratio": 0.2574
+      },
+      "improved": true,
+      "converged": true,
+      "rounds": 2,
+      "trace": [
+        {
+          "round": 0,
+          "pcts": [
+            16,
+            14,
+            7,
+            3
+          ],
+          "score": 0.288339
+        },
+        {
+          "round": 1,
+          "pcts": [
+            50,
+            46,
+            25,
+            8
+          ],
+          "score": 0.378948
+        },
+        {
+          "round": 2,
+          "pcts": [
+            50,
+            46,
+            25,
+            8
+          ],
+          "score": 0.378948
+        }
+      ]
+    },
+    "159915": {
+      "primary": "dyn_pyramid_24_04",
+      "bands_upper": [
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        999.0
+      ],
+      "start_pcts": [
+        24,
+        24,
+        24,
+        10,
+        4,
+        2,
+        1
+      ],
+      "start_score": 0.227059,
+      "optimal_pcts": [
+        24,
+        24,
+        23,
+        10,
+        10,
+        1,
+        1
+      ],
+      "optimal_score": 0.272939,
+      "optimal_perf": {
+        "annualized_return": 0.066858,
+        "max_drawdown": -0.446637,
+        "calmar_ratio": 0.1497
+      },
+      "improved": true,
+      "converged": true,
+      "rounds": 2,
+      "trace": [
+        {
+          "round": 0,
+          "pcts": [
+            24,
+            24,
+            24,
+            10,
+            4,
+            2,
+            1
+          ],
+          "score": 0.227059
+        },
+        {
+          "round": 1,
+          "pcts": [
+            24,
+            24,
+            23,
+            10,
+            10,
+            1,
+            1
+          ],
+          "score": 0.272939
+        },
+        {
+          "round": 2,
+          "pcts": [
+            24,
+            24,
+            23,
+            10,
+            10,
+            1,
+            1
+          ],
+          "score": 0.272939
+        }
+      ]
+    }
+  }
+}

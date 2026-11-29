@@ -251,7 +251,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: dyn_300_boost2
+    primary: dyn_300_refined
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -260,6 +260,7 @@ symbols:
     - fixed_20_80
     - dyn_300_boost
     - dyn_300_boost2
+    - dyn_300_refined
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -376,6 +377,26 @@ symbols:
             ratio: 0.36
           - upper: 4.0
             ratio: 0.27
+          - upper: 4.5
+            ratio: 0.15
+          - upper: 5.0
+            ratio: 0.09
+          - upper: 999
+            ratio: 0.0
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: band
+        role: sensitivity
+      - key: dyn_300_refined
+        label: 动态保证金率 36%→0%（全域优化分档）
+        note: 多轮坐标下降(optimize_bands.py)全域最优：[36, 36, 24, 15, 9]%，档3由27%降至24%；分0.4251、年化+9.83%、回撤-26.22%、卡玛0.375；邻域CV=0.032为平原，严格优于boost2的0.4174；旧网格[26,27,28]漏掉真最优
+        params:
+          strategy.dynamic_floor.bands:
+          - upper: 3.0
+            ratio: 0.36
+          - upper: 3.5
+            ratio: 0.36
+          - upper: 4.0
+            ratio: 0.24
           - upper: 4.5
             ratio: 0.15
           - upper: 5.0
