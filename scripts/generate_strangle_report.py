@@ -199,22 +199,21 @@ def build_strangle_overview() -> str:
         f"<span class='ks'>{s}</span></div>" for label, v, s in kpis
     )
 
-    # 标的概览卡片：与 KPI/核心发现统一口径——动态比例最优方案
-    cards = []
-    for s in symbols:
+    # 标的概览表：与卖沽总览共用表头与样式；口径为动态比例最优方案
+    symbol_rows = ""
+    for rank, s in enumerate(symbols, 1):
         r = dyn_bests.get(s)
         if not r:
             continue
-        cards.append(f"""
-<div class="card">
-  <a class="card-head" href="report_strangle_{s}.html">{s}<span class="go">详情 →</span></a>
-  <div class="label">动态比例最优 · {r['group']}</div>
-  <div class="metrics">
-    <div><span>收益</span><b>{_pct(r['ret'])}</b></div>
-    <div><span>回撤</span><b>{_pct(r['dd'])}</b></div>
-    <div><span>卡玛</span><b>{r['calmar']:.2f}</b></div>
-  </div>
-</div>""")
+        symbol_rows += (
+            f"<tr><td class='rank'>#{rank}</td>"
+            f"<td class='code'>{s}</td>"
+            f"<td class='plan'>动态比例 · {r['group']}</td>"
+            f"<td class='num up'>{_pct(r['ret'])}</td>"
+            f"<td class='num'>{_pct(r['dd'])}</td>"
+            f"<td class='num'>{r['calmar']:.2f}</td>"
+            f"<td class='go'><a href='report_strangle_{s}.html'>详情 →</a></td></tr>"
+        )
 
     # 稳健性矩阵：四组扫描最优在各标的的表现
     matrix_rows = []
@@ -233,7 +232,7 @@ def build_strangle_overview() -> str:
     matrix_rows.append(f"<tr class='total'><td>E · 动态比例</td>{''.join(d_cells)}</tr>")
     matrix_html = f"""
 <section class="section mobile-hide" id="matrix">
-  <h2>参数稳健性矩阵</h2>
+  <h2>稳健性矩阵</h2>
   <p class="hint">各组扫描最优卡玛——检验"哪类参数改进在三标的上普适"</p>
   <table><thead><tr><th>扫描组</th>{''.join(f'<th class="num">{s}</th>' for s in symbols)}</tr></thead>
   <tbody>{''.join(matrix_rows)}</tbody></table>
@@ -297,17 +296,16 @@ h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .section h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
   margin:0 0 6px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
 .section .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }}
-.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }}
-.card {{ border:1px solid var(--rule); padding:16px; }}
-.card-head {{ font-size:20px; font-weight:700; color:var(--ink); text-decoration:none;
-  display:flex; justify-content:space-between; align-items:baseline; }}
-.card-head:hover {{ color:var(--accent); }}
-.go {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
-.label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin:6px 0 10px; }}
-.metrics {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid var(--rule); padding-top:10px; }}
-.metrics div {{ display:flex; flex-direction:column; gap:5px; }}
-.metrics span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
-.metrics b {{ font-size:15px; }}
+.symbol-table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }}
+.symbol-table th {{ border-bottom:1px solid var(--ink); padding:9px 10px; text-align:left; font-weight:600; font-size:11px; }}
+.symbol-table td {{ border-bottom:1px solid var(--rule); padding:11px 10px; }}
+.symbol-table tr:hover td {{ background:rgba(184,39,45,.04); }}
+.symbol-table .rank {{ font-size:10px; font-weight:700; color:var(--accent); }}
+.symbol-table .code {{ font-family:Georgia,"Songti SC",serif; font-size:16px; font-weight:700; }}
+.symbol-table .plan {{ font-size:11px; color:var(--muted); }}
+.symbol-table .go {{ text-align:right; font-size:11px; }}
+.symbol-table .go a {{ color:var(--accent); text-decoration:none; white-space:nowrap; }}
+.symbol-table .go a:hover {{ text-decoration:underline; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }}
 th {{ border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }}
 td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
@@ -343,8 +341,11 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <section class="section" id="overview">
     <h2>标的概览</h2>
-    <p class="hint">卡片为动态比例最优方案（与上方 KPI / 核心发现同口径）；点击卡片进入详情页查看完整方案对照</p>
-    <div class="cards">{''.join(cards)}</div>
+    <p class="hint">各标的动态比例最优方案（与上方 KPI / 核心发现同口径），点击行尾进入详情页查看完整方案对照</p>
+    <table class="symbol-table">
+      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th></th></tr></thead>
+      <tbody>{symbol_rows}</tbody>
+    </table>
   </section>
 
   {matrix_html}

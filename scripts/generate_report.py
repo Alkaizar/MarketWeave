@@ -907,26 +907,22 @@ def build_overview_html(kind: str) -> str:
     for key in common_keys:
         rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
         spread = max(spread, max(rs) - min(rs))
-    rank_by_ret = sorted(symbols, key=lambda s: primaries[s]["perf"]["total_return"], reverse=True)
-
     # 全站统一报头导航（与详情页/多策略页共用 build_nav）
     nav_html = build_nav("shortput_overview")
 
-    # 标的名片（排名 + 方案 + 三项指标，按 Economist 的细线卡片重排）
-    cards = []
-    for sym in symbols:
+    # 标的概览表：每标的一行，与宽跨总览共用表头与样式
+    symbol_rows = ""
+    for rank, sym in enumerate(symbols, 1):
         p = primaries[sym]["perf"]
-        rank = rank_by_ret.index(sym) + 1
-        cards.append(f"""
-        <a class="card" href="report_{sym}.html">
-          <div class="card-head"><span class="rank">#{rank}</span><span class="code">{sym}</span><span class="go">→</span></div>
-          <div class="label">{primaries[sym]['label']}</div>
-          <div class="metrics">
-            <div><span>累计收益</span><b class="up">{_fmt_pct(p['total_return'])}</b></div>
-            <div><span>最大回撤</span><b>{_fmt_pct(p['max_drawdown'])}</b></div>
-            <div><span>卡玛</span><b>{_fmt_ratio(p.get('calmar_ratio'))}</b></div>
-          </div>
-        </a>""")
+        symbol_rows += (
+            f"<tr><td class='rank'>#{rank}</td>"
+            f"<td class='code'>{sym}</td>"
+            f"<td class='plan'>{primaries[sym]['label']}</td>"
+            f"<td class='num up'>{_fmt_pct(p['total_return'])}</td>"
+            f"<td class='num'>{_fmt_pct(p['max_drawdown'])}</td>"
+            f"<td class='num'>{_fmt_ratio(p.get('calmar_ratio'))}</td>"
+            f"<td class='go'><a href='report_{sym}.html'>详情 →</a></td></tr>"
+        )
 
     # 策略族稳健性矩阵
     common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
@@ -1004,21 +1000,16 @@ h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .section h2 { font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
   border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }
 .section .hint { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:0 0 18px; }
-.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:0; border-top:1px solid var(--rule); }
-.card { display:block; padding:18px 20px 16px 0; border-bottom:1px solid var(--rule);
-  border-right:1px solid var(--rule); text-decoration:none; color:inherit; transition:background .15s; }
-.card:last-child { border-right:none; }
-.card:hover { background:rgba(184,39,45,.04); }
-.card-head { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
-.rank { font-family:Arial,sans-serif; font-size:10px; font-weight:700; color:var(--accent); }
-.code { font-size:20px; font-weight:700; }
-.go { margin-left:auto; color:var(--muted); font-family:Arial,sans-serif; }
-.card:hover .go { color:var(--accent); }
-.label { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-bottom:8px; }
-.metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; border-top:1px solid var(--rule); padding-top:10px; }
-.metrics div { display:flex; flex-direction:column; gap:5px; }
-.metrics span { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
-.metrics b { font-size:15px; }
+.symbol-table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
+.symbol-table th { border-bottom:1px solid var(--ink); padding:9px 10px; text-align:left; font-weight:600; font-size:11px; }
+.symbol-table td { border-bottom:1px solid var(--rule); padding:11px 10px; }
+.symbol-table tr:hover td { background:rgba(184,39,45,.04); }
+.symbol-table .rank { font-size:10px; font-weight:700; color:var(--accent); }
+.symbol-table .code { font-family:Georgia,"Songti SC",serif; font-size:16px; font-weight:700; }
+.symbol-table .plan { font-size:11px; color:var(--muted); }
+.symbol-table .go { text-align:right; font-size:11px; }
+.symbol-table .go a { color:var(--accent); text-decoration:none; white-space:nowrap; }
+.symbol-table .go a:hover { text-decoration:underline; }
 table { width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:13px; }
 th { border-bottom:1px solid var(--ink); padding:9px 8px; text-align:left; font-weight:600; }
 td { border-bottom:1px solid var(--rule); padding:10px 8px; }
@@ -1045,8 +1036,8 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   .kpis .k:nth-child(2) { border-right:none; }
   .kpis .k:nth-child(-n+2) { border-bottom:1px solid var(--rule); }
   .kv { font-size:27px; }
-  .cards { grid-template-columns:1fr; }
-  .card { border-right:none !important; }
+  .symbol-table { font-size:11px; }
+  .symbol-table th, .symbol-table td { padding:8px 5px; }
   .mobile-hide { display:none !important; }
   .toc { line-height:2.2; }
   .finding { font-size:12px; }
@@ -1080,12 +1071,15 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   <section class="section" id="overview">
     <h2>标的概览</h2>
-    <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
-    <div class="cards">{''.join(cards)}</div>
+    <p class="hint">各标的独立回测的主方案对比，点击行尾进入完整详情页</p>
+    <table class="symbol-table">
+      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th></th></tr></thead>
+      <tbody>{symbol_rows}</tbody>
+    </table>
   </section>
 
   <section class="section mobile-hide" id="matrix">
-    <h2>策略族稳健性矩阵</h2>
+    <h2>稳健性矩阵</h2>
     <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p>
     <table>
       <thead><tr><th>参数组</th>{matrix_head}</tr></thead>
