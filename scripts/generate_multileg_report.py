@@ -90,13 +90,16 @@ def build_html() -> str:
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
 body { margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif; background:var(--paper); color:var(--ink); }
-.mast { max-width:1180px; margin:0 auto; padding:18px 32px 14px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+.mast { max-width:1180px; margin:0 auto; padding:18px 32px 12px; border-bottom:3px double var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
 .mast .brand { font-size:20px; font-weight:700; }
 .mast .brand em { color:var(--accent); font-style:normal; }
-.mast .nav { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }
-.mast .nav a { color:var(--ink); text-decoration:none; }
-.mast .nav a:hover { color:var(--accent); }
-.mast .nav strong { color:var(--accent); }
+.mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:.5px; }
+.tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97); backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); }
+.tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; gap:0; }
+.tab { display:inline-block; min-width:104px; padding:11px 16px; text-align:center; font-family:Arial,sans-serif; font-size:12px; font-weight:600; color:var(--muted); text-decoration:none; border-right:1px solid var(--rule); border-bottom:3px solid transparent; margin-bottom:-1px; }
+.tab:first-child { border-left:1px solid var(--rule); }
+.tab:hover { color:var(--accent); background:rgba(184,39,45,.04); }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--paper); }
 .wrap { max-width:1180px; margin:0 auto; padding:48px 32px 60px; }
 .kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
 h1 { font-size:44px; line-height:1.16; margin:0 0 20px; font-weight:700; }
