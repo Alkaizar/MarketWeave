@@ -106,12 +106,12 @@ def build_html() -> str:
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC",serif; }}
+body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
 {NAV_CSS}
 .wrap {{ max-width:1180px; margin:0 auto; padding:52px 32px 76px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:16px; }}
-h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
+h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
 .kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-bottom:1px solid var(--rule); }}

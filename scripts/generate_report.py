@@ -643,18 +643,11 @@ def build_html(symbol: str) -> str:
     bh_perf = benchmarks["buy_hold"]["perf"]
     dd_ratio = abs(perf_main["max_drawdown"] / bh_perf["max_drawdown"])
     ret_ratio = perf_main["total_return"] / bh_perf["total_return"]
-    # 回撤对比的自然表述：避免"0.1倍（即1/10）"这类重复拗口的说法
-    if dd_ratio < 1:
-        dd_fraction = max(1, round(1 / dd_ratio))
-        dd_sentence = (
-            f"本方案最大回撤仅约为其 <strong>1/{dd_fraction}</strong>"
-            f"（{_fmt_pct(perf_main['max_drawdown'])} vs {_fmt_pct(bh_perf['max_drawdown'])}）"
-        )
-    else:
-        dd_sentence = (
-            f"本方案最大回撤约为其 <strong>{dd_ratio:.1f} 倍</strong>"
-            f"（{_fmt_pct(perf_main['max_drawdown'])} vs {_fmt_pct(bh_perf['max_drawdown'])}）"
-        )
+    # 回撤对比统一用比值表述（比例），不用"1/2"这类分数，避免"仅"字的主观判断
+    dd_sentence = (
+        f"本方案最大回撤约为其 <strong>{dd_ratio:.2f} 倍</strong>"
+        f"（{_fmt_pct(perf_main['max_drawdown'])} vs {_fmt_pct(bh_perf['max_drawdown'])}）"
+    )
     # 主方案在报告参数组内的排名描述（避免跨标的硬编码"次高/全场最高"）
     reported = [v["perf"] for v in variants.values()]
     ret_rank = 1 + sum(1 for p in reported if p["total_return"] > perf_main["total_return"])
@@ -663,7 +656,7 @@ def build_html(symbol: str) -> str:
     calmar_note = "（全场最高）" if calmar_rank == 1 else f"（排名第{calmar_rank}）"
     max_count = max(int(t.get("contracts_count") or 0) for t in primary["trades"])
     min_count = min(int(t.get("contracts_count") or 0) for t in primary["trades"])
-    page_title = f"{symbol} ETF 卖沽移仓回测报告"
+    page_title = f'<span class="num">{symbol}</span> ETF 卖沽移仓回测报告'
     idea_text = (
         "本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，"
         "临近到期买回旧仓、卖出下月新仓，循环赚取时间价值。"
@@ -732,11 +725,14 @@ try {{
 <style>
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing: border-box; }}
-body {{ margin:0; padding:0; font-family:Georgia,"Songti SC","Times New Roman",serif;
+body {{ margin:0; padding:0; font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;
   background:var(--paper); color:var(--ink); }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
-h1 {{ font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
+h1 {{ font-family:Georgia,"Songti SC","Times New Roman",serif;
+  font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
+/* 标题里的标的数字用无衬线，与正文/表格数字统一 */
+h1 .num {{ font-family:Arial,sans-serif; }}
 h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
   font-weight:600; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
 h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; letter-spacing:.5px; }}
@@ -1034,11 +1030,11 @@ def build_overview_html(kind: str) -> str:
     css = NAV_CSS + """
 :root { --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--paper); color:var(--ink); font-family:Georgia,"Songti SC","Times New Roman",serif; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }
 .wrap { max-width:1180px; margin:0 auto; padding:48px 32px 72px; }
 .kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:18px; }
-h1 { font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
+h1 { font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
 .deck { font-size:18px; line-height:1.75; max-width:730px; color:#333; margin:0 0 18px; }
 .meta { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:.5px; margin-bottom:36px; }
 .kpis { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
