@@ -110,13 +110,15 @@ def main() -> None:
         perf = s["variants"][primary]["perf"]
 
         spot = float(etf["close"].iloc[-1])
+        spot_prev = float(etf["close"].iloc[-2]) if len(etf) >= 2 else spot
+        change_pct = (spot / spot_prev - 1.0) if spot_prev > 0 else None
         equity = float(s["equity"]["curves"][primary][-1])
         floor_ratio = resolve_floor(spot, floor_cfg)
 
         atm = pick_atm_put(snap, contracts, spot, asof)
         if atm is None:
             out["symbols"][sym] = {
-                "spot": spot, "primary": primary,
+                "spot": spot, "change_pct": change_pct, "primary": primary,
                 "primary_label": next(v for v in registry["symbols"][sym]["families"][0]["variants"]
                                       if v["key"] == primary)["label"],
                 "performance": perf, "status": "无可用认沽合约，无法给出建议张数",
@@ -124,8 +126,7 @@ def main() -> None:
             }
             continue
 
-        # 标的前收盘价：ETF 日 K 的倒数第二根
-        spot_prev = float(etf["close"].iloc[-2]) if len(etf) >= 2 else spot
+        # 标的前收盘价 spot_prev 已在上方从 ETF 日 K 倒数第二根取得
         contract = Contract(
             ts_code=atm["ts_code"],
             exercise_price=float(atm["exercise_price"]),
@@ -149,6 +150,7 @@ def main() -> None:
 
         out["symbols"][sym] = {
             "spot": spot,
+            "change_pct": change_pct,
             "primary": primary,
             "primary_label": next(v for v in registry["symbols"][sym]["families"][0]["variants"]
                                   if v["key"] == primary)["label"],

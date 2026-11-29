@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-29T16:00:21+00:00",
+    "generated_at": "2026-11-30T00:16:42+08:00",
     "snapshot_date": "20261127",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
     "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
@@ -9,6 +9,7 @@
   "symbols": {
     "510300": {
       "spot": 4.162,
+      "change_pct": 0.051275574640060606,
       "primary": "dyn_300_boost2",
       "primary_label": "动态保证金率 36%→0%（整数分档）",
       "performance": {
@@ -36,6 +37,7 @@
     },
     "510500": {
       "spot": 6.404,
+      "change_pct": 0.0876358695652173,
       "primary": "dyn_500_tuned",
       "primary_label": "动态保证金率 16%→0%（整数分档）",
       "performance": {
@@ -63,6 +65,7 @@
     },
     "159915": {
       "spot": 2.471,
+      "change_pct": 0.11456923770861516,
       "primary": "dyn_pyramid_24_04",
       "primary_label": "动态保证金率 24%→0%（衰减0.4）",
       "performance": {

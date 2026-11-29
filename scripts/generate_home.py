@@ -77,22 +77,32 @@ def build_html() -> str:
     snap_date = advice["meta"]["snapshot_date"] if advice else ""
     snap_display = (f"{snap_date[:4]}-{snap_date[4:6]}-{snap_date[6:8]}"
                     if len(snap_date) == 8 else snap_date)
-    if advice and advice.get("symbols"):
-        valid = [a for a in advice["symbols"].values() if a.get("status") == "ok"]
-        total_count = sum(a["recommended_min_count"] for a in valid)
-        kpi = [
-            ("数据基准日", snap_display, "公开源快照"),
-            ("覆盖标的", str(len(valid)), "三标的独立测算"),
-            ("建议张数合计", str(total_count), "按当前点位测算"),
-            ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]), f"{best_sym} · 主方案"),
+    def kpi_row(valid: list[dict]) -> list[tuple[str, str, str]]:
+        if not valid:
+            return [
+                ("预计权利金", "—", "无行情数据"),
+                ("保证金占用", "—", "无行情数据"),
+                ("平均仓位比例", "—", "无行情数据"),
+                ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]),
+                 f"{best_sym} · 主方案"),
+            ]
+        premium = sum(a["premium_total"] for a in valid)
+        equity = sum(a["equity"] for a in valid)
+        margin = sum(a["recommended_min_count"] * a["collateral_per_contract"] for a in valid)
+        avg_ratio = sum(a["floor_ratio"] for a in valid) / len(valid)
+        return [
+            ("预计权利金", f"¥{premium:,.0f}", "按建议张数测算"),
+            ("保证金占用", f"{margin / equity:.1%}", f"{margin / 10000:,.1f}万 / 权益{equity / 10000:,.0f}万"),
+            ("平均仓位比例", f"{avg_ratio:.1%}", f"{len(valid)} 标的均值"),
+            ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]),
+             f"{best_sym} · 主方案"),
         ]
-    else:
-        kpi = [
-            ("数据基准日", "—", "无 advice.json"),
-            ("覆盖标的", str(len(order)), "回测标的"),
-            ("建议张数合计", "—", "无行情数据"),
-            ("最优历史卡玛", _ratio(put_perfs[best_sym]["calmar_ratio"]), f"{best_sym} · 主方案"),
-        ]
+
+    valid_advice = (
+        [a for a in advice["symbols"].values() if a.get("status") == "ok"]
+        if advice and advice.get("symbols") else []
+    )
+    kpi = kpi_row(valid_advice)
     kpi_html = "".join(
         f"<div class='kpi'><div class='klabel'>{label}</div>"
         f"<div class='kvalue{' kvalue-long' if len(value) > 10 else ''}'>{value}</div>"
@@ -100,9 +110,29 @@ def build_html() -> str:
         for label, value, sub in kpi
     )
 
-    # ===== 核心：三标的开仓建议卡 =====
+    # ===== 行情行 + 三标的开仓建议卡 =====
+    quote_html = ""
     advice_html = ""
     if advice and advice.get("symbols"):
+        # 涨红跌绿（A 股惯例）
+        quotes = []
+        for sym in order:
+            a = advice["symbols"].get(sym)
+            if not a or a.get("status") != "ok" or a.get("change_pct") is None:
+                continue
+            chg = a["change_pct"]
+            cls = "up" if chg >= 0 else "down"
+            sign = "+" if chg >= 0 else ""
+            quotes.append(
+                f"<div class='quote-cell'><span class='quote-sym'>{sym}</span>"
+                f"<span class='quote-num'>{a['spot']:.3f}</span>"
+                f"<span class='quote-chg {cls}'>{sign}{chg:.2%}</span></div>"
+            )
+        if quotes:
+            quote_html = (
+                "<div class='quote-strip'><div class='quote-label'>当日行情</div>"
+                "<div class='quote-cells'>" + "".join(quotes) + "</div></div>"
+            )
         cards = []
         plan_rows = []
         for sym in order:
@@ -211,6 +241,24 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
   letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }}
 .verdict p {{ font-size:15px; line-height:1.85; margin:0; max-width:900px; }}
 .verdict strong {{ font-weight:700; }}
+.asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.quote-strip {{ display:flex; align-items:stretch; border:1px solid var(--rule); margin:4px 0 30px; }}
+.quote-label {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700; letter-spacing:2px;
+  text-transform:uppercase; color:var(--muted); padding:14px 18px; border-right:1px solid var(--rule);
+  display:flex; align-items:center; white-space:nowrap; }}
+.quote-cells {{ display:grid; grid-template-columns:repeat(3,1fr); flex:1; }}
+.quote-cell {{ display:flex; align-items:baseline; gap:10px; padding:14px 18px;
+  border-right:1px solid var(--rule); }}
+.quote-cell:last-child {{ border-right:none; }}
+.quote-sym {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--muted); }}
+.quote-num {{ font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }}
+.quote-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }}
+.quote-chg.up {{ color:var(--accent); }} .quote-chg.down {{ color:#16705a; }}
+@media (max-width:640px) {{ .quote-strip {{ display:block; }}
+  .quote-label {{ border-right:none; border-bottom:1px solid var(--rule); }}
+  .quote-cells {{ grid-template-columns:1fr; }}
+  .quote-cell {{ border-right:none; border-bottom:1px solid var(--rule); }}
+  .quote-cell:last-child {{ border-bottom:none; }} }}
 .advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:40px 0 14px; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
@@ -308,9 +356,10 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">ETF Options · Market-Driven Position Planning · {date.today().isoformat()}</div>
   <h1>ETF 期权卖沽：开仓方案与仓位测算</h1>
-  <div class="lede">以最新行情为输入，给出三标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。</div>
+  <div class="lede">以最新行情为输入，给出三标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。<br><span class="asof">行情基准日 {snap_display} · 公开源快照</span></div>
 
   <div class="rule"></div>
+{quote_html}
   <div class="kpis">{kpi_html}</div>
 
 {advice_html}
