@@ -49,3 +49,6 @@ Thumbs.db
 # ---- 工作记录与外部技能包 ----
 .workbuddy/
 /tushare-data.zip
+
+# ---- WorkBuddy 应用发布目录（静态副本，不入库）----
+site/
