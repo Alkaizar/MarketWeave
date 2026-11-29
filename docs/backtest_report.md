@@ -2,8 +2,9 @@
 
 本文是**卖沽回测的权威流程文档**。创业板（159915）已按此流程完成，其他标的照此办理。
 数据取数见 `docs/data_maintenance.md`，口径与命名见 `docs/assumptions.md`。
+卖宽跨流程见本文后半部分；两类策略统一的页面结构与扩展流程见 `docs/report_structure.md`。
 
-## 架构
+## 卖沽架构
 
 ```
 config/strategy_registry.yaml   ← 方案注册（symbols.标的.策略族/参数组 + 调参记录）
@@ -14,29 +15,51 @@ scripts/build_portfolio_data.py ← 组合引擎：N标的共享资金池 + 双�
         ↓
 outputs/backtest/report_data.json  ← 统一 schema（meta + symbols + experiments + portfolio）
         ↓
-scripts/generate_report.py      ← 渲染 4 详情页 + 1 汇总页（浅底研报风）
+scripts/generate_report.py      ← 渲染 6 页（总览/组合/三标的/专项扫描）
         ↓
-outputs/backtest/report_{159915,510300,510500,portfolio}.html + report.html（汇总）
+scripts/generate_shortput_scan.py ← 参数平原专项扫描页
+        ↓
+outputs/backtest/report_shortput*.html + report_{symbol}.html
 ```
 
-数据与展示分离：加参数组只改注册表，不改渲染代码；加标的在 `symbols` 下加一段配置。所有页面顶部有导航，点击切换。
+数据与展示分离：加参数组只改注册表，不改渲染代码；加标的在 `symbols` 下加一段配置。
+
+## 卖宽跨架构
+
+```
+scripts/scan_strangle.py         ← 跨度×比例×价格调整四组正交扫描
+scripts/scan_dynamic_ratio.py    ← 动态比例（低位多卖沽/高位收窄）验证
+scripts/build_strangle_portfolio.py ← 多腿共享池组合回测
+        ↓
+outputs/backtest/{strangle_scan,dynamic_ratio,strangle_portfolio}.json
+        ↓
+scripts/generate_strangle_report.py ← 渲染 6 页（总览/组合/三标的/专项扫描）
+        ↓
+outputs/backtest/report_strangle*.html
+```
+
+多腿引擎 `src/optionlab/backtest/multileg_engine.py` 负责选腿、保证金与现金流；组合版 `multileg_portfolio_engine.py` 在其上实现共享池与双重约束。两类策略共用 `config/report_categories.yaml` 的导航配置。
 
 ## 生成命令
 
 ```bash
-# 跑三标的回测 + 6 组实验，生成数据（默认读注册表全部标的）
-python scripts/build_report_data.py
-# 只跑单个标的（用于验证档位改动）
-python scripts/build_report_data.py --symbols 159915
+# === 卖沽 ===
+python scripts/build_report_data.py              # 三标的回测 + 实验（可 --symbols 指定单标的）
+python scripts/build_portfolio_data.py           # 组合数据（须在 build_report_data 之后）
+python scripts/generate_report.py                # 总览 + 组合 + 三标的详情
+python scripts/generate_shortput_scan.py         # 专项扫描（参数平原复核）
 
-# 生成组合数据（须在 build_report_data.py 之后，共同区间 2022-09 起）
-python scripts/build_portfolio_data.py
+# === 卖宽跨 ===
+python scripts/scan_strangle.py                  # 跨度×比例×价格调整四组扫描
+python scripts/scan_dynamic_ratio.py             # 动态比例验证（须在 scan_strangle 之后）
+python scripts/build_strangle_portfolio.py       # 共享池组合回测
+python scripts/generate_strangle_report.py       # 总览 + 组合 + 三标的详情 + 专项扫描
 
-# 渲染：4 详情页 + 组合页 + 汇总页 report.html
-python scripts/generate_report.py
+# === 研究首页 ===
+python scripts/generate_home.py                  # report.html（须在上述数据生成后运行）
 ```
 
-`build_report_data.py` 会多跑一遍实验（约 1–2 分钟，三标的共 15 组回测）。生成后脚本抽取内联 JS 到 `_check_*.js`，`node --check` 校验后删除。汇总页/组合页无 JS。
+脚本按依赖顺序执行。`build_report_data.py` 会多跑一遍实验（约 1–2 分钟）。生成后脚本抽取内联 JS 到 `_check_*.js`，`node --check` 校验后删除。
 
 ## 方案注册表
 
@@ -101,7 +124,7 @@ python scripts/generate_report.py
 
 - **统一视觉**：六页（三个标的 / 组合 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
 - **跨策略总览页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，展示两类策略——卖沽（三标的+组合）与卖宽跨（动态比例最优），各含核心指标与入口。横向研究页 `report_multileg.html` **暂时停用**——早期简单回测口径可能有问题，数据待复核；脚本与数据保留，复核后再恢复。
-- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。结构为「总览入口 + 两个策略大类」：卖沽、卖宽跨各 5 页（总览 + 三标的详情 + 额外页），均自动生成 hover 下拉。PC 端 hover 展开，触屏设备点击展开。页面 key 全表唯一（卖沽标的用 `shortput_510300`、卖宽跨用 `strangle_510300` 区分），order 控制大类排序。
+- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。结构为「首页入口 + 两个策略大类」：卖沽、卖宽跨各 6 页（总览 / 组合 / 三标的详情 / 专项扫描），均自动生成 hover 下拉。PC 端 hover 展开，触屏设备点击展开。页面 key 全表唯一（卖沽标的用 `shortput_510300`、卖宽跨用 `strangle_510300` 区分），order 控制大类排序。
 - 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + 四栏 KPI + 标的名片（含 sparkline）+ 组合亮点 + 稳健性矩阵 + 关键发现 + 目录锚点。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 参数敏感 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
@@ -209,7 +232,7 @@ python scripts/generate_report.py
 - `report_strangle_{symbol}.html` —— 三标的详情页：绩效卡、参数对照表、ECharts 权益曲线、逐笔移仓明细（最近 40 笔）
 - `report_strangle_scan.html` —— 专项扫描：跨度 × 比例 × 按价格动态调整的四组正交扫描（额外的分析页，不对应卖沽结构）
 
-前 5 页与卖沽结构一一对应（总览/组合/510300/510500/159915），专项扫描作为补充页置末。数据来自 `multileg_data.json`、`dynamic_ratio.json`、`strangle_portfolio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日）。
+6 页与卖沽结构一一对应（总览/组合/510300/510500/159915/专项扫描）。数据来自 `multileg_data.json`、`dynamic_ratio.json`、`strangle_portfolio.json`。日期序列从 `report_data.json` 截取 2022-09-19 之后的共同区间（1015 个交易日）。
 
 **卖宽跨组合引擎**（`src/optionlab/backtest/multileg_portfolio_engine.py`）：复用单腿引擎的选腿、保证金、成本与绩效函数，改为共享 cash + 双重担保约束；逐日按结算价更新多腿市值（空腿为可买回义务，从权益扣除）；期末平仓实现未实现盈亏，保证 `Σpnl = 期末权益 − 初始资金`（已固化为单测）。组合回测结果：+157.10% / 回撤 −35.48% / 卡玛 0.71 / 308 笔移仓。
 

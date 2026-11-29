@@ -101,4 +101,18 @@
 | 持仓量 | Open Interest | OI |
 | 买卖价差 | Bid-Ask Spread | — |
 
+## 多腿与回测方法 · Multi-Leg and Backtest Methods
+
+| 中文 | 英文 | 说明 |
+| --- | --- | --- |
+| 腿 / 多条腿 | Leg / Multi-Leg | 一个期权仓位由一条或多条腿组成 |
+| 腿权重 | Leg Weight | 该腿张数相对基准的倍数，如 P:C = 2:1 |
+| 宽跨跨度 | Strangle Width | 虚值认沽与认购各自距标的价的百分比 |
+| 共享资金池 | Shared Cash Pool | 多标的共用一个现金账户，按约束竞争分配担保 |
+| 参数平原 | Parameter Plateau | 最优参数周围邻域表现稳定，非孤立的尖峰 |
+| 孤峰 | Spike / Isolated Peak | 仅单点最优、邻域表现骤降，多为过拟合 |
+| 局部扰动检验 | Local Perturbation Check | 在原型参数周围扰动，检验是否落在平原上 |
+| 卡玛比率 | Calmar Ratio | 年化收益 ÷ 最大回撤绝对值 |
+| 空腿市值 | Short Leg Market Value | 按结算价买回空头义务的成本，从权益扣除 |
+
 来源：长桥证券、中银证券、Cboe 及通用行业术语表，2026-11-28 查阅。
