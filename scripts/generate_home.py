@@ -52,13 +52,28 @@ def build_html() -> str:
         rows = dynamic["symbols"].get(s, [])
         if rows:
             st_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
-    best_st = max(st_bests.items(), key=lambda x: x[1]["calmar"]) if st_bests else None
+    # 卖宽跨平均收益（各标的动态比例卡玛最优方案的收益）
+    avg_st_ret = (
+        sum(r["ret"] for r in st_bests.values()) / len(st_bests) if st_bests else 0.0
+    )
+    # 卖宽跨最高收益（用于与卖沽对比"收益换风险"）
+    top_st_key = max(st_bests, key=lambda s: st_bests[s]["ret"]) if st_bests else None
+    top_st = st_bests[top_st_key] if top_st_key else None
+    # 两策略平均回撤——核心结论的量化依据
+    avg_put_dd = sum(
+        put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"]["max_drawdown"]
+        for s in order
+    ) / len(order)
+    avg_st_dd = (
+        sum(r["dd"] for r in st_bests.values()) / len(st_bests) if st_bests else 0.0
+    )
+    # 两策略各占两项 KPI，避免偏重单一策略
     kpi = [
-        ("覆盖标的", str(len(order)), "独立参数带"),
         ("卖沽最优卡玛", _ratio(best_put[1]), f"{best_put[0]} · 主方案"),
-        ("卖宽跨最优卡玛", _ratio(best_st[1]["calmar"]) if best_st else "—",
-         f"{best_st[0]} · 动态比例" if best_st else ""),
         ("卖沽平均收益", _pct(avg_put_ret), "三标的独立回测"),
+        ("卖宽跨最高收益", _pct(top_st["ret"]) if top_st else "—",
+         f"{top_st['group']} · {_ratio(top_st['calmar'])} 卡玛" if top_st else ""),
+        ("卖宽跨平均收益", _pct(avg_st_ret), "动态比例最优"),
     ]
     kpi_html = "".join(
         f"<div class='kpi'><div class='klabel'>{label}</div>"
@@ -85,7 +100,7 @@ def build_html() -> str:
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。",
+            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原复核，三标的独立回测互证。低回撤、高卡玛，风险收益更稳健。",
             "hero": _ratio(best_put[1]), "hero_label": f"最优卡玛 · {best_put[0]}",
             "sub": f"平均收益 {avg_put_ret:+.1%}",
             "href": "report_shortput.html", "cta": "进入卖沽研究",
@@ -93,10 +108,10 @@ def build_html() -> str:
         },
         {
             "no": "02", "name": "卖宽跨", "en": "Short Strangle · Dynamic Ratio",
-            "desc": "双向卖出虚值期权，低位多卖沽、高位收窄；跨度与比例经正交扫描验证。",
-            "hero": _ratio(best_st[1]["calmar"]) if best_st else "—",
-            "hero_label": f"最优卡玛 · {best_st[0] if best_st else ''}",
-            "sub": f"覆盖 {len(st_bests)} 个标的",
+            "desc": "双向卖出虚值期权，低位多卖沽、高位收窄；跨度与比例经正交扫描验证。收益显著更高，但回撤与尾部风险同步放大。",
+            "hero": _pct(top_st["ret"]) if top_st else "—",
+            "hero_label": f"最高收益 · {top_st_key}" if top_st else "",
+            "sub": f"卡玛仅 {_ratio(top_st['calmar'])}" if top_st else "",
             "href": "report_strangle.html", "cta": "进入卖宽跨研究",
             "table_head": "标的 / 方案 / 收益 / 卡玛", "rows": st_rows,
         },
@@ -134,7 +149,18 @@ h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter
 .kvalue {{ font-size:clamp(18px,4.5vw,32px); font-weight:700; line-height:1.05; color:var(--accent); letter-spacing:-.5px;
   overflow-wrap:anywhere; word-break:break-word; }}
 .ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
-.entries {{ border-top:1px solid var(--ink); }}
+.verdict {{ margin-top:40px; padding:22px 26px; border-left:4px solid var(--accent);
+  background:rgba(184,39,45,.04); }}
+.verdict-kicker {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700;
+  letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }}
+.verdict p {{ font-size:15px; line-height:1.85; margin:0; max-width:900px; }}
+.verdict strong {{ font-weight:700; }}
+.entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
+  margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
+.entries-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  text-transform:uppercase; margin:0; font-weight:700; }}
+.entries-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.entries {{ border-top:none; }}
 .entry-row {{ display:grid; grid-template-columns:minmax(0,1fr) 160px 130px; gap:20px;
   align-items:center; padding:22px 0; border-bottom:1px solid var(--rule); }}
 .entry-main {{ display:grid; grid-template-columns:44px minmax(0,1fr); gap:14px; }}
@@ -174,7 +200,9 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 @media (max-width:860px) {{ .entry-row {{ grid-template-columns:minmax(0,1fr) 120px; }}
   .entry-cta {{ grid-column:1 / -1; }} }}
 @media (max-width:640px) {{ .entry-row {{ grid-template-columns:1fr; gap:12px; }}
-  .entry-stat {{ text-align:left; }} }}
+  .entry-stat {{ text-align:left; }}
+  .entries-head {{ display:block; }} .entries-head span {{ display:block; margin-top:6px; }}
+  .verdict {{ padding:16px 18px; }} .verdict p {{ font-size:13px; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
   h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }}
   .kvalue-long {{ font-size:15px; letter-spacing:-1px; }}
@@ -194,6 +222,12 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   <div class="rule"></div>
   <div class="kpis">{kpi_html}</div>
 
+  <div class="verdict">
+    <div class="verdict-kicker">核心结论 · The Verdict</div>
+    <p>两类策略是<strong>收益与风险的两种取舍</strong>，不是同一维度的高低之分：卖沽平均收益 {_pct(avg_put_ret)}、平均回撤仅 {_pct(avg_put_dd)}，卡玛最高 {_ratio(best_put[1])}；卖宽跨平均收益 {_pct(avg_st_ret)} 高出 {avg_st_ret - avg_put_ret:.0%}，但平均回撤深达 {_pct(avg_st_dd)}，卡玛不足 1。<strong>追求稳健选卖沽，承受深回撤换高收益选卖宽跨。</strong></p>
+  </div>
+
+  <div class="entries-head"><h2>两类策略 · 研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
   <div class="entries">
 {section_html}
   </div>

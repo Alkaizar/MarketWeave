@@ -162,40 +162,44 @@ def build_strangle_overview() -> str:
     scan = json.loads(DATA.read_text(encoding="utf-8"))["symbols"]
 
     symbols = [s for s in ("510300", "510500", "159915") if s in ml["symbols"]]
-    primaries = {}
+
+    # 各标的动态比例最优（卡玛最高）——宽跨的核心方案
+    dyn_bests = {}
     for s in symbols:
-        variants = ml["symbols"][s]["short_strangle"]["variants"]
-        primaries[s] = max(variants.items(), key=lambda kv: kv[1]["perf"].get("calmar_ratio") or -9)
+        rows = dyn.get(s, [])
+        if rows:
+            dyn_bests[s] = max(rows, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+    avg_ret = sum(r["ret"] for r in dyn_bests.values()) / len(dyn_bests) if dyn_bests else 0.0
+    avg_dd = sum(r["dd"] for r in dyn_bests.values()) / len(dyn_bests) if dyn_bests else 0.0
+    best_sym = max(dyn_bests, key=lambda s: dyn_bests[s]["ret"]) if dyn_bests else symbols[0]
+    best_calmar_sym = max(dyn_bests, key=lambda s: dyn_bests[s]["calmar"]) if dyn_bests else symbols[0]
 
-    avg_ret = sum(v[1]["perf"]["total_return"] for v in primaries.values()) / len(primaries)
-    best_sym = max(primaries, key=lambda s: primaries[s][1]["perf"]["calmar_ratio"])
-
-    # KPI
+    # KPI：突出宽跨"高收益 / 深回撤"的风险收益特征
     kpis = [
-        ("覆盖标的", str(len(symbols)), "独立参数带"),
-        ("主方案平均收益", f"{avg_ret:+.1%}", "卡玛最高组"),
-        ("收益最优标的", best_sym, f"{primaries[best_sym][1]['perf']['total_return']:+.1%}"),
+        ("动态最优平均收益", f"{avg_ret:+.1%}", "三标的动态比例最优"),
+        ("最优卡玛", f"{dyn_bests[best_calmar_sym]['calmar']:.2f}", f"{best_calmar_sym} · 动态比例"),
+        ("平均最大回撤", f"{avg_dd:+.1%}", "深回撤是宽跨的代价"),
+        ("收益最高标的", best_sym, f"{dyn_bests[best_sym]['ret']:+.1%}"),
     ]
     kpi_html = "".join(
         f"<div class='k'><span class='kl'>{label}</span><span class='kv {'up' if '+' in v else ''}'>{v}</span>"
         f"<span class='ks'>{s}</span></div>" for label, v, s in kpis
     )
 
-    # 标的概览卡片（代码 + 方案 + 三项指标）
+    # 标的概览卡片：与 KPI/核心发现统一口径——动态比例最优方案
     cards = []
     for s in symbols:
-        _key, v = primaries[s]
-        perf = v["perf"]
-        best_dyn = max(dyn.get(s, [{"calmar": 0, "ret": 0, "group": "—"}]),
-                       key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+        r = dyn_bests.get(s)
+        if not r:
+            continue
         cards.append(f"""
 <div class="card">
   <a class="card-head" href="report_strangle_{s}.html">{s}<span class="go">详情 →</span></a>
-  <div class="label">{v['label']} · 动态最优 {best_dyn['group']}</div>
+  <div class="label">动态比例最优 · {r['group']}</div>
   <div class="metrics">
-    <div><span>收益</span><b>{_pct(perf['total_return'])}</b></div>
-    <div><span>回撤</span><b>{_pct(perf['max_drawdown'])}</b></div>
-    <div><span>卡玛</span><b>{perf['calmar_ratio']:.2f}</b></div>
+    <div><span>收益</span><b>{_pct(r['ret'])}</b></div>
+    <div><span>回撤</span><b>{_pct(r['dd'])}</b></div>
+    <div><span>卡玛</span><b>{r['calmar']:.2f}</b></div>
   </div>
 </div>""")
 
@@ -222,20 +226,38 @@ def build_strangle_overview() -> str:
   <tbody>{''.join(matrix_rows)}</tbody></table>
 </section>"""
 
-    # 关键发现
-    findings = [
-        ("01", "动态比例在三标的均优于静态 1:1——低位多卖沽、高位收窄，同时提升收益与卡玛。"),
-        ("02", "反向方案（高位多卖沽）在三标的上均为最差附近，构成方向性反证——结论非数据巧合。"),
-        ("03", "加卖沽张数提升收益，但卡玛改善有限；担保预算约束下不再是虚假杠杆。"),
-        ("04", "159915 全组卡玛偏低——创业板波动大，双卖适用性弱，参数无法弥补标的特性。"),
-    ]
+    # 核心发现：全部由数据计算，不写死结论
+    findings: list[tuple[str, str]] = []
+    # 1) 动态比例最优 vs 静态最优的卡玛对比（逐标的）
+    better = []
+    for s in symbols:
+        statics = [r for r in dyn.get(s, []) if r["group"] == "静态"]
+        if s in dyn_bests and statics:
+            st_best = max(statics, key=lambda r: r["calmar"] if r["calmar"] is not None else -9)
+            dyn_c, st_c = dyn_bests[s]["calmar"], st_best["calmar"]
+            better.append((s, dyn_c, st_c))
+    if better:
+        wins = sum(1 for _, d, st in better if d > st)
+        detail = "、".join(f"{s} {d:.2f} vs {st:.2f}" for s, d, st in better)
+        findings.append(("01", f"动态比例在 <strong>{wins}/{len(better)} 标的</strong>上卡玛优于静态最优（{detail}）——低位多卖沽、高位收窄的方向性调整有效。"))
+    # 2) 收益与回撤的取舍
+    findings.append(("02", f"动态比例最优平均收益 <strong>{avg_ret:+.1%}</strong>，但平均最大回撤深达 <strong>{avg_dd:+.1%}</strong>——高收益以深回撤为代价，卡玛普遍不足 1。"))
+    # 3) 反向方案对比（若数据存在）
+    reverse_rows = [(s, r) for s in symbols for r in dyn.get(s, []) if r["group"] == "反向1→3"]
+    if reverse_rows:
+        worst = max(reverse_rows, key=lambda x: x[1]["ret"] if x[1]["ret"] is not None else -9)
+        findings.append(("03", f"反向方案（高位多卖沽）在 {worst[0]} 收益 {worst[1]['ret']:+.1%}、卡玛 {worst[1]['calmar']:.2f}，方向与动态相反——可作为策略方向性的反证。"))
+    # 4) 标的间差异
+    worst_sym = min(dyn_bests, key=lambda s: dyn_bests[s]["calmar"]) if dyn_bests else symbols[0]
+    findings.append(("04", f"{worst_sym} 全组卡玛偏低（动态最优仅 {dyn_bests[worst_sym]['calmar']:.2f}）——该标的波动特性下双卖适用性弱，参数调整难以弥补。"))
+
     findings_html = "".join(
         f"<div class='finding'><span class='fnum'>{n}</span><span>{t}</span></div>" for n, t in findings
     )
     findings_section = f"""
 <section class="section" id="findings">
-  <h2>关键发现</h2>
-  <p class="hint">从扫描与回测数据中自动提炼的核心结论</p>
+  <h2>核心发现</h2>
+  <p class="hint">从扫描与回测数据中自动计算——先看结论，再看标的细节与稳健性证据</p>
   {findings_html}
 </section>"""
 
@@ -249,7 +271,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Georgia
 h1 {{ font-size:42px; line-height:1.16; margin:0 0 16px; font-weight:700; }}
 .deck {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; margin-bottom:12px; }}
 .meta {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:36px; }}
-.kpis {{ display:grid; grid-template-columns:repeat(3,1fr); border-top:2px solid var(--ink);
+.kpis {{ display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
   border-bottom:1px solid var(--rule); margin-bottom:44px; }}
 .k {{ padding:18px 18px 20px 0; border-right:1px solid var(--rule); display:flex; flex-direction:column; }}
 .k:last-child {{ border-right:none; }}
@@ -299,21 +321,22 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">Short Strangle · Research Summary</div>
   <h1>ETF 期权卖宽跨 · 多标的回测</h1>
-  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整。</div>
-  <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 双重担保约束 · 生成于 {date.today().isoformat()}</div>
+  <div class="deck">同时卖出虚值认沽与认购，赚取时间价值。三标的按各自价格带独立选档，专项扫描跨度、P:C 比例与按价格动态调整——追求更高收益，但须承受远深于卖沽的回撤。</div>
+  <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {date.today().isoformat()}</div>
 
   <div class="kpis">{kpi_html}</div>
 
+  {findings_section}
+
   <section class="section" id="overview">
     <h2>标的概览</h2>
-    <p class="hint">点击卡片进入完整详情页（回测结论 / 风险收益 / 参数敏感 / 逐日明细）</p>
+    <p class="hint">卡片为动态比例最优方案（与上方 KPI / 核心发现同口径）；点击卡片进入详情页查看完整方案对照</p>
     <div class="cards">{''.join(cards)}</div>
   </section>
 
   {matrix_html}
-  {findings_section}
 
-  <div class="toc"><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+  <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a>
     <a href="report_strangle_scan.html">参数专项扫描 →</a></div>
   <div class="src">数据基础：卖宽跨回测与动态比例扫描 · 口径：引擎级回测，详见工程说明 · 生成于 {date.today().isoformat()}</div>
 </div></body></html>

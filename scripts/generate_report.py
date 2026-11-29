@@ -890,6 +890,14 @@ def build_overview_html(kind: str) -> str:
     rets = [primaries[s]["perf"]["total_return"] for s in symbols]
     avg_ret = sum(rets) / len(rets)
     best_sym = max(symbols, key=lambda s: primaries[s]["perf"]["total_return"])
+    best_calmar_sym = max(symbols, key=lambda s: primaries[s]["perf"].get("calmar_ratio") or -9)
+    best_calmar = primaries[best_calmar_sym]["perf"]["calmar_ratio"]
+    # 同一参数组跨标的的最大收益差——"档位不可套用"的量化证据
+    common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
+    spread = 0.0
+    for key in common_keys:
+        rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
+        spread = max(spread, max(rs) - min(rs))
     rank_by_ret = sorted(symbols, key=lambda s: primaries[s]["perf"]["total_return"], reverse=True)
 
     # 全站统一报头导航（与详情页/多策略页共用 build_nav）
@@ -1049,10 +1057,16 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
-    <div class="k"><span class="kl">覆盖标的</span><span class="kv">{len(symbols)}</span><span class="ks">独立档位</span></div>
-    <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_fmt_pct(avg_ret)}</span><span class="ks">参数平原法选参</span></div>
+    <div class="k"><span class="kl">最优卡玛</span><span class="kv">{_fmt_ratio(best_calmar)}</span><span class="ks">{best_calmar_sym} · 平原族综合分最高</span></div>
+    <div class="k"><span class="kl">主方案平均收益</span><span class="kv up">{_fmt_pct(avg_ret)}</span><span class="ks">三标的独立回测</span></div>
     <div class="k"><span class="kl">收益最优标的</span><span class="kv">{best_sym}</span><span class="ks">{_fmt_pct(primaries[best_sym]['perf']['total_return'])}</span></div>
   </div>
+
+  <section class="section" id="findings">
+    <h2>核心发现</h2>
+    <p class="hint">从回测数据中自动提炼的结论——先看结论，再看标的细节与参数证据</p>
+    {findings_html}
+  </section>
 
   <section class="section" id="overview">
     <h2>标的概览</h2>
@@ -1069,13 +1083,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     </table>
   </section>
 
-  <section class="section" id="findings">
-    <h2>关键发现</h2>
-    <p class="hint">从回测数据中自动提炼的核心结论</p>
-    {findings_html}
-  </section>
-
-  <div class="toc"><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a><a href="#findings">关键发现</a>
+  <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a>
     <a href="report_shortput_scan.html">参数专项扫描 →</a></div>
   <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
