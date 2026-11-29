@@ -55,3 +55,6 @@ site/
 
 # Gitee 探测临时文件
 .gitee_*_tmp.json
+
+# 公开源日度快照（原始数据不入库，验证结果随运行临时生成）
+data/_public_snapshot/
