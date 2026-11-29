@@ -4,7 +4,7 @@
 
 名字取 Market（市场）与 Weave（编织）——把分散的行情、合约、策略与结论织成一条完整链路。
 
-原始数据来自 Tushare Pro 官方 REST API，令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
+**[在线报告 · GitHub Pages](https://zetaursae.github.io/MarketWeave/)** —— 无需 clone 或准备数据，直接查看最新回测结果。
 
 ## 目录结构
 
@@ -44,7 +44,7 @@ pip install -e ".[dev]"
 
 ## 数据获取
 
-原始数据不随仓库分发（体积与授权限制），但只需一个 Tushare Pro 令牌即可从零重建全部数据，流程已脚本化：
+原始数据来自 Tushare Pro 官方 REST API，不随仓库分发（体积与授权限制），但只需一个令牌即可从零重建全部数据，流程已脚本化：
 
 ```bash
 export TUSHARE_TOKEN="你的令牌"          # 从 tushare.pro 注册获取
@@ -52,7 +52,7 @@ python scripts/fetch_all_etf_options.py --end 20261127
 python scripts/audit_data.py --symbols 510300 510500 159915
 ```
 
-`--end` 按需改为目标日期；标的清单在 `config/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。令牌只从环境变量读取，不写入任何文件、日志或提交信息。
+`--end` 按需改为目标日期；标的清单在 `config/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
 
 ## 快速开始
 
