@@ -139,16 +139,19 @@ h1 {{ font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter
 .kvalue {{ font-size:32px; font-weight:700; line-height:1; color:var(--accent); letter-spacing:-.5px; }}
 .ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
 .cards {{ display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--ink); }}
-.card {{ padding:28px 28px 26px 0; border-right:1px solid var(--rule); }}
+.card {{ padding:22px 22px 22px 0; border-right:1px solid var(--rule); }}
 .card:last-child {{ border-right:none; }}
-.card:not(:first-child) {{ padding-left:28px; }}
-.card-no {{ font-family:Arial,sans-serif; font-size:10px; font-weight:700; color:var(--accent);
-  letter-spacing:2px; margin-bottom:8px; }}
-.card h2 {{ font-size:26px; margin:0 0 6px; font-weight:700; }}
-.card .en {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:1px;
-  text-transform:uppercase; margin-bottom:18px; }}
-.card .desc {{ font-family:Arial,sans-serif; font-size:12px; line-height:1.75; color:#444;
-  min-height:62px; margin-bottom:18px; }}
+.card:not(:first-child) {{ padding-left:22px; }}
+.card-no {{ font-family:Arial,sans-serif; font-size:9px; font-weight:700; color:var(--accent);
+  letter-spacing:2px; margin-bottom:6px; }}
+.card h2 {{ font-size:22px; margin:0 0 2px; font-weight:700; }}
+.card .en {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:1px;
+  text-transform:uppercase; margin-bottom:12px; }}
+.card .desc {{ font-family:Arial,sans-serif; font-size:11px; line-height:1.6; color:#555;
+  min-height:52px; margin-bottom:12px; }}
+.hero {{ display:flex; align-items:baseline; gap:8px; margin-bottom:12px; }}
+.hero-num {{ font-size:30px; font-weight:700; color:var(--accent); line-height:1; }}
+.hero-label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
 th {{ border-bottom:1px solid var(--ink); padding:7px 4px; text-align:left; font-weight:600; font-size:11px; }}
 td {{ border-bottom:1px solid var(--rule); padding:8px 4px; }}
@@ -161,9 +164,10 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 .note {{ border-left:4px solid var(--accent); background:rgba(184,39,45,.04);
   padding:16px 20px; margin-top:40px; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
 .src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:28px; }}
-@media (max-width:900px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }}
-  .cards {{ grid-template-columns:1fr; }} .card {{ border-right:none; border-bottom:1px solid var(--rule);
-  padding:24px 0; }} .card:not(:first-child) {{ padding-left:0; }} }}
+@media (max-width:1000px) {{ .kpis {{ grid-template-columns:repeat(2,1fr); }} }}
+@media (max-width:700px) {{ .cards {{ grid-template-columns:1fr; }}
+  .card {{ border-right:none; border-bottom:1px solid var(--rule); padding:22px 0; }}
+  .card:not(:first-child) {{ padding-left:0; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
   h1 {{ font-size:30px; }} .kvalue {{ font-size:25px; }} }}
 """
@@ -186,7 +190,8 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
       <div class="card-no">01 / STRATEGY</div>
       <h2>卖沽</h2>
       <div class="en">Short Put · Cash-Secured</div>
-      <div class="desc">现金担保卖出平值认沽，临近到期滚动移仓。按标的价格带独立设计档位，参数平原法选参，组合在共享资金池下检验资金竞争。</div>
+      <div class="desc">现金担保卖出认沽，按价格带独立选参；参数平原复核，共享资金池检验资金竞争。</div>
+      <div class="hero"><span class="hero-num">{_ratio(best_put[1])}</span><span class="hero-label">最优卡玛 · {best_put[0]}</span></div>
       <table><thead><tr><th>标的</th><th class="num">收益</th><th class="num">卡玛</th></tr></thead>
       <tbody>{put_rows}</tbody></table>
       <a class="entry" href="report_shortput.html">进入卖沽研究 →</a>
@@ -196,7 +201,8 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
       <div class="card-no">02 / STRATEGY</div>
       <h2>卖宽跨</h2>
       <div class="en">Short Strangle · Dynamic Ratio</div>
-      <div class="desc">同时卖出虚值认沽与认购。专项扫描跨度、P:C 比例与按价格动态调整——低位多卖沽、高位收窄，在三个标的上均优于静态比例。</div>
+      <div class="desc">双向卖出虚值期权，低位多卖沽、高位收窄；跨度与比例经正交扫描验证。</div>
+      <div class="hero"><span class="hero-num">{_ratio(best_st[1]['calmar']) if best_st else '—'}</span><span class="hero-label">最优卡玛 · {best_st[0] if best_st else ''}</span></div>
       <table><thead><tr><th>标的</th><th>方案</th><th class="num">收益</th><th class="num">卡玛</th></tr></thead>
       <tbody>{st_rows}</tbody></table>
       <a class="entry" href="report_strangle.html">进入卖宽跨研究 →</a>
@@ -206,7 +212,8 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
       <div class="card-no">03 / CROSS-CUTTING</div>
       <h2>横向研究</h2>
       <div class="en">Six Strategy Families</div>
-      <div class="desc">同一回测逻辑下横向比较六类期权策略。各策略族取三标的最优参数，按平均卡玛排序。</div>
+      <div class="desc">六类期权策略同一逻辑横向对照，各取最优参数，按平均卡玛排序。</div>
+      <div class="hero"><span class="hero-num">{_ratio(fam_rows[0][0]) if fam_rows else '—'}</span><span class="hero-label">最高平均卡玛 · {fam_rows[0][1] if fam_rows else ''}</span></div>
       <table><thead><tr><th>策略族</th><th class="num">平均收益</th><th class="num">平均卡玛</th></tr></thead>
       <tbody>{fam_html}</tbody></table>
       <a class="entry" href="report_multileg.html">进入横向对比 →</a>
