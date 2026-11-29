@@ -216,7 +216,7 @@ NAV_CSS = """
 .tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
   backdrop-filter:blur(8px); border-bottom:2px solid var(--ink); }
 .tabbar-inner { max-width:1180px; margin:0 auto; padding:0 32px; display:flex; align-items:stretch; gap:0;
-  overflow:visible; }
+  flex-wrap:wrap; overflow:visible; }
 .nav-home { font-family:Arial,sans-serif; font-size:13px; font-weight:700; color:var(--muted);
   text-decoration:none; padding:11px 20px 11px 0; margin-right:12px; border-bottom:3px solid transparent;
   margin-bottom:-2px; white-space:nowrap; }
@@ -248,6 +248,7 @@ NAV_CSS = """
 @media (max-width:900px) { .tabbar-inner { padding:0 20px; } .nav-home { padding-right:14px; margin-right:6px; }
   .nav-top { padding:10px 12px; font-size:12px; } }
 @media (max-width:640px) { .tabbar-inner { padding:0 12px; }
+  .tabbar { backdrop-filter:none; } /* backdrop-filter 会裁剪 sticky 容器内的绝对定位下拉 */
   .nav-home { padding:10px 10px 10px 0; font-size:12px; }
   .nav-top { padding:10px 9px; font-size:12px; }
   .nav-dropdown { min-width:130px; } }
@@ -744,15 +745,10 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 @media (max-width:900px) {{
   h1 {{ font-size:28px; }}
   .container {{ padding:28px 20px; }}
-  .tabbar-inner {{ padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }}
-  .tabbar-inner::-webkit-scrollbar {{ display:none; }}
-  .tab {{ min-width:88px; padding:10px 12px; font-size:11px; }}
 }}
 /* 手机：只保留核心内容，宽表与次要章节隐藏 */
 @media (max-width:640px) {{
   body {{ font-size:14px; }}
-  .tabbar-inner {{ padding:0 12px; }}
-  .tab {{ min-width:76px; padding:10px 12px; font-size:11px; }}
   .container {{ padding:22px 16px 40px; }}
   h1 {{ font-size:24px; }}
   h2 {{ font-size:12px; margin:24px 0 10px; }}
@@ -1096,11 +1092,8 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 @media (max-width:900px) {
   .kpis,.combo { grid-template-columns:repeat(2,1fr); }
   h1 { font-size:36px; }
-  .tabbar-inner { padding:0 20px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-  .tabbar-inner::-webkit-scrollbar { display:none; }
 }
 @media (max-width:640px) {
-  .tabbar-inner { padding:0 12px; }
   .wrap { padding:28px 16px 48px; }
   h1 { font-size:26px; }
   .deck { font-size:15px; }
