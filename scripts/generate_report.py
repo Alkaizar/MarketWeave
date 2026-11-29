@@ -200,14 +200,20 @@ def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[
     return (cells, unit)
 
 
+# 导航标签顺序：总览 → 组合 → 标的（宽基优先：沪深300→中证500→创业板）→ 多策略
+PREFERRED_SYMBOL_ORDER = ("510300", "510500", "159915")
+
+
 def build_nav(active: str, symbols: list[str]) -> str:
     """生成全站统一导航：纯品牌报头 + 左对齐 sticky 大标签条。"""
-    items = [(s, f"report_{s}.html") for s in symbols]
-    items += [
-        ("组合", "report_portfolio.html"),
-        ("多策略", "report_multileg.html"),
+    ordered_symbols = [s for s in PREFERRED_SYMBOL_ORDER if s in symbols]
+    ordered_symbols += [s for s in symbols if s not in PREFERRED_SYMBOL_ORDER]
+    items = [
         ("总览", "report.html"),
+        ("组合", "report_portfolio.html"),
     ]
+    items += [(s, f"report_{s}.html") for s in ordered_symbols]
+    items += [("多策略", "report_multileg.html")]
     tabs = "".join(
         f'<a class="tab{" active" if label == active else ""}" href="{href}">{label}</a>'
         for label, href in items
