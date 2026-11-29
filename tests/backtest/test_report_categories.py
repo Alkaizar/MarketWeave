@@ -35,23 +35,30 @@ def test_categories_sorted_by_order() -> None:
     "active,expected_active_html",
     [
         ("home", 'class="nav-home active"'),
-        ("shortput_overview", 'class="nav-sub active"'),
-        ("shortput_510300", 'class="nav-sub active"'),
+        ("shortput_overview", 'class="nav-top active"'),
+        ("shortput_510300", 'class="nav-top active"'),
     ],
 )
 def test_nav_active_highlight(active: str, expected_active_html: str) -> None:
-    """导航正确高亮当前页（home / 下拉子项 / 单页大类）。"""
+    """导航正确高亮当前页（home / 平铺子项 / 多类时的下拉子项）。"""
     html = build_nav(active)
     assert expected_active_html in html
     assert html.count(" active") >= 1
 
 
-def test_multi_page_has_dropdown_single_page_not() -> None:
-    """多页大类带下拉，单页大类直接跳转（数量随配置动态变化）。"""
+def test_single_category_flat_multi_category_dropdown() -> None:
+    """单一策略大类时平铺全部页面、无下拉；多类时恢复每类下拉。"""
+    cats = load_categories()
     html = build_nav("home")
-    n_multi = sum(1 for c in load_categories() if len(c["pages"]) >= 2)
-    assert html.count('class="nav-item has-sub') == n_multi
-    assert html.count('class="nav-dropdown"') == n_multi
+    if len(cats) == 1:
+        assert 'class="nav-item has-sub' not in html
+        assert 'class="nav-dropdown"' not in html
+        for page in cats[0]["pages"]:
+            assert f'href="{page["file"]}"' in html
+    else:
+        n_multi = sum(1 for c in cats if len(c["pages"]) >= 2)
+        assert html.count('class="nav-item has-sub') == n_multi
+        assert html.count('class="nav-dropdown"') == n_multi
 
 
 def test_nav_all_pages_present() -> None:
@@ -63,7 +70,9 @@ def test_nav_all_pages_present() -> None:
     )
     assert f'href="{cfg["home"]["file"]}"' in html
     for cat in cfg["categories"]:
-        assert cat["label"] in html
+        # 单一大类时平铺页面、不显示大类名；多类时显示大类名（下拉标题）
+        if len(cfg["categories"]) >= 2:
+            assert cat["label"] in html
         for page in cat["pages"]:
             assert f'href="{page["file"]}"' in html
 

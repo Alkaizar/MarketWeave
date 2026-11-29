@@ -52,3 +52,6 @@ Thumbs.db
 
 # ---- WorkBuddy 应用发布目录（静态副本，不入库）----
 site/
+
+# Gitee 探测临时文件
+.gitee_*_tmp.json

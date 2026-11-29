@@ -119,7 +119,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .kpi:last-child {{ border-right:none; }}
 .kpi:not(:first-child) {{ padding-left:18px; }}
 .klabel {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:12px; }}
-.kvalue {{ font-size:clamp(18px,4.5vw,32px); font-weight:700; line-height:1.05; color:var(--accent); letter-spacing:-.5px;
+.kvalue {{ font-size:clamp(18px,3.5vw,26px); font-weight:700; line-height:1.1; color:var(--accent); letter-spacing:-.5px;
   overflow-wrap:anywhere; word-break:break-word; }}
 .ksub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }}
 .verdict {{ margin-top:40px; padding:22px 26px; border-left:4px solid var(--accent);

@@ -319,9 +319,20 @@ def build_nav(active: str, symbols: list[str] | None = None) -> str:
         f'href="{home["file"]}">{home["label"]}</a>'
     )
 
-    # 策略大类：单页直接跳转，多页带下拉
+    # 策略大类：只有一个大类时平铺全部页面，省去"点大类→再点子项"两步；
+    # 恢复多策略大类后自动回到下拉模式，配置项无需改动。
     cats_html = []
+    flat = len(categories) == 1
     for cat in categories:
+        if flat:
+            for p in cat["pages"]:
+                is_active = p["key"] == active or p["label"] == active
+                cats_html.append(
+                    f'<div class="nav-item{" current" if is_active else ""}">'
+                    f'<a class="nav-top{" active" if is_active else ""}" '
+                    f'href="{p["file"]}">{p["label"]}</a></div>'
+                )
+            continue
         multi = len(cat["pages"]) >= 2
         is_current = cat["key"] == active_cat
         if multi:
@@ -744,6 +755,7 @@ h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; 
 .card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
 .card:last-child {{ border-right:none; }}
 .card:not(:first-child) {{ padding-left:16px; }}
+.card {{ text-align:center; }}
 .card .label {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:8px; }}
 .card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
 .card .value.up {{ color:var(--accent); }}
@@ -1043,7 +1055,7 @@ h1 { font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:48px; li
 .kpis .k:last-child { border-right:none; padding-right:0; }
 .kpis .k:not(:first-child) { padding-left:18px; }
 .kl { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:10px; }
-.kv { font-size:34px; font-weight:700; line-height:1; }
+.kv { font-size:26px; font-weight:700; line-height:1.1; }
 .ks { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:8px; }
 .up,.pos { color:var(--accent); } .neg { color:#16705a; }
 .section { margin-top:40px; scroll-margin-top:20px; }
@@ -1056,7 +1068,7 @@ h1 { font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:48px; li
 .symbol-table td { border-bottom:1px solid var(--rule); padding:11px 10px; }
 .symbol-table tr:hover td { background:rgba(184,39,45,.04); }
 .symbol-table .rank { font-size:10px; font-weight:700; color:var(--accent); }
-.symbol-table .code { font-family:Georgia,"Songti SC",serif; font-size:16px; font-weight:700; }
+.symbol-table .code { font-family:Arial,sans-serif; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
 .symbol-table .plan { font-size:11px; color:var(--muted); }
 .symbol-table .go { text-align:right; font-size:11px; }
 .symbol-table .go a { color:var(--accent); text-decoration:none; white-space:nowrap; }
