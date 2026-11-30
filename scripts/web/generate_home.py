@@ -181,7 +181,7 @@ def build_html() -> str:
                     f"<div class='dec-warn'>{a.get('status', '数据缺失')}</div></div>"
                 )
                 cards.append(
-                    f"<div class='adv-card'><div class='adv-sym'>{sym}</div>"
+                    f"<div class='adv-row-card'><div class='adv-sym'>{sym}</div>"
                     f"<div class='adv-warn'>{a.get('status', '数据缺失')}</div></div>"
                 )
                 continue
@@ -212,18 +212,22 @@ def build_html() -> str:
                 f"</div></div></div>"
             )
 
-            # 下方：文字上移（方案/合约/权利金），区间表下移
+            # 下方：每标的一行——左侧方案与合约明细，右侧区间表（移动端隐藏）
             cards.append(
-                f"<div class='adv-card'>"
+                "<div class='adv-row-card'>"
+                "<div class='adv-info'>"
                 f"<div class='adv-sym'>{sym} <span>{primary}</span></div>"
                 f"<div class='adv-plan'>{a['primary_label']}</div>"
                 f"<div class='adv-action'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · "
                 f"现价 {atm['current_price']:.4f} · 到期 {atm['maturity']}</div>"
                 f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
                 f"<span>账户权益 {a['equity']:,.0f}</span></div>"
-                f"<div class='adv-bands'><div class='adv-thead'>方案区间 → 仓位比例</div>"
-                f"<table>{band_table(bands, a['spot'])}</table></div>"
-                f"</div>"
+                "</div>"
+                "<div class='adv-bands'>"
+                "<div class='adv-thead'>方案区间 → 仓位比例</div>"
+                f"<table>{band_table(bands, a['spot'])}</table>"
+                "</div>"
+                "</div>"
             )
             plan_rows.append(
                 f"<tr><td><b>{sym}</b></td><td>{primary}</td>"
@@ -265,7 +269,7 @@ def build_html() -> str:
         advice_html = (
             "<div class='advice-head'><h2>标的方案 · 区间与合约明细</h2>"
             f"<span>数据基准日 {snap_display} · 按当前点位与策略参数测算，非投资建议</span></div>"
-            "<div class='advice-grid'>" + "".join(cards) + "</div>"
+            "<div class='advice-list'>" + "".join(cards) + "</div>"
             "<div class='plan-head'><h2>方案对照 · 区间与建议张数</h2></div>"
             "<table class='plan-table'><thead><tr><th>标的</th><th>推荐方案</th><th>方案说明</th>"
             "<th class='num'>当前比例</th><th class='num'>建议张数</th><th class='num'>拟合分</th>"
@@ -335,7 +339,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
-.decision-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:6px 0 8px; }}
+.decision-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:6px 0 8px; }}
 .dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
 .dec-head {{ padding-bottom:10px; border-bottom:1px solid var(--rule); }}
 .dec-title {{ display:flex; align-items:baseline; gap:8px; }}
@@ -346,29 +350,33 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700;
   font-variant-numeric:tabular-nums; }}
 .dec-chg.up {{ color:var(--accent); }} .dec-chg.down {{ color:#16705a; }}
-.dec-main {{ display:grid; grid-template-columns:112px 1fr; gap:12px; margin-top:12px; align-items:center; }}
-.dec-count {{ border-right:1px solid var(--rule); }}
-.dec-count span, .dec-metrics span {{ display:block; font-family:Arial,sans-serif;
+.dec-main {{ margin-top:10px; }}
+.dec-count {{ display:flex; align-items:baseline; gap:5px; padding-bottom:8px;
+  border-bottom:1px solid var(--rule); }}
+.dec-count span, .dec-metrics span {{ font-family:Arial,sans-serif;
   font-size:9px; color:var(--muted); letter-spacing:.5px; }}
-.dec-count b {{ font-size:30px; line-height:1.1; color:var(--accent); font-weight:700; }}
-.dec-count em {{ font-family:Arial,sans-serif; font-size:12px; color:var(--muted); font-style:normal; margin-left:4px; }}
-.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:9px 8px; }}
-.dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
+.dec-count b {{ font-size:26px; line-height:1; color:var(--accent); font-weight:700; }}
+.dec-count em {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); font-style:normal; }}
+.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:8px 6px; margin-top:8px; }}
+.dec-metrics b {{ display:block; font-size:13px; font-weight:700; margin-top:1px;
   font-variant-numeric:tabular-nums; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
 .dec-cell.quote-only {{ border-style:dashed; background:rgba(255,255,255,.18); }}
 .dec-pending {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--muted);
   letter-spacing:1px; }}
 @media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
-@media (max-width:640px) {{ .dec-main {{ grid-template-columns:100px 1fr; }} }}
 .asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:40px 0 14px; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
 .advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
-.advice-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-bottom:8px; }}
-.adv-card {{ border:1px solid var(--rule); padding:16px 18px; background:rgba(255,255,255,.35); }}
+.advice-list {{ margin-bottom:8px; }}
+.adv-row-card {{ display:flex; align-items:stretch; border:1px solid var(--rule);
+  background:rgba(255,255,255,.35); margin-bottom:8px; }}
+.adv-row-card:last-child {{ margin-bottom:0; }}
+.adv-info {{ width:44%; flex:none; padding:14px 16px; border-right:1px solid var(--rule); min-width:0; }}
+.adv-bands {{ flex:1; padding:14px 16px; min-width:0; }}
 .adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
 .adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
 .adv-plan, .adv-pos {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:10px; line-height:1.6; }}
@@ -382,9 +390,8 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .adv-action b {{ display:inline-block; max-width:13em; overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap; vertical-align:bottom; }}
 .adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
-.adv-bands {{ margin-top:12px; }}
 .adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
-  color:var(--muted); margin-bottom:3px; }}
+  color:var(--muted); margin-bottom:5px; }}
 .adv-bands table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10px; }}
 .adv-bands th, .adv-bands td {{ padding:3px 6px 3px 0; border-bottom:1px solid var(--rule); }}
 .adv-bands tr.hit td {{ background:rgba(184,39,45,.10); color:var(--accent); font-weight:700; }}
@@ -395,7 +402,8 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .plan-table {{ font-family:Arial,sans-serif; font-size:12px; margin-bottom:8px; }}
 .plan-table th {{ font-size:10px; }}
 .plan-table td {{ padding:9px 4px; }}
-@media (max-width:640px) {{ .advice-grid {{ grid-template-columns:1fr; }} }}
+@media (max-width:640px) {{ .adv-bands {{ display:none; }}
+  .adv-info {{ width:100%; border-right:none; }} }}
 @media (max-width:900px) {{ .plan-table {{ font-size:11px; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
