@@ -41,10 +41,13 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 DATA = PROJECT_ROOT / "data"
 OUT_BASE = DATA / "_public_snapshot"
-from universe import exchange, public_code, registry_symbols  # noqa: E402
+from universe import exchange, public_code, quote_only_symbols, registry_symbols  # noqa: E402
 
-SYMBOLS = {s: public_code(s) for s in registry_symbols()}
-EX_SYMBOLS = {s: exchange(s) for s in registry_symbols()}
+# 回测标的抓 ETF + 期权；quote_only 标的（如 588000）只抓 ETF 行情
+FULL_SYMBOLS = list(registry_symbols())
+QUOTE_SYMBOLS = [s for s in quote_only_symbols() if s not in FULL_SYMBOLS]
+SYMBOLS = {s: public_code(s) for s in FULL_SYMBOLS + QUOTE_SYMBOLS}
+EX_SYMBOLS = {s: exchange(s) for s in FULL_SYMBOLS}
 UA = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                   "Chrome/120.0.0.0 Safari/537.36",
@@ -198,6 +201,22 @@ def main() -> None:
             local_etf = pd.read_csv(boot_etf)
         v_etf = validate(df_etf, local_etf, ["close", "vol"])
 
+        reports["symbols"][sym] = {
+            "target_date": target,
+            "etf_bars": len(df_etf),
+            "validation_etf": v_etf,
+            "quote_only": sym in QUOTE_SYMBOLS,
+        }
+        eclose = v_etf.get("close", {}).get("max_abs_diff")
+        print(f"{sym}: ETF {len(df_etf)}根K线")
+        print(f"  ETF比对: {v_etf.get('status')} close差={eclose}")
+
+        if sym in QUOTE_SYMBOLS:
+            # 只取行情的标的：不抓期权、不回填 settle，仅落 ETF 日K
+            payload[sym] = {"etf": df_etf}
+            print("  quote_only：跳过期权抓取")
+            continue
+
         codes = []
         for ym in months_around(target):
             codes += fetch_option_list(sym, ym)
@@ -209,14 +228,11 @@ def main() -> None:
         local_opt = pd.read_csv(boot_opt if boot_opt.exists() else cache_opt)
         v_opt = validate(opt, local_opt, ["close", "vol", "amount", "pre_settle", "oi"])
 
-        reports["symbols"][sym] = {
-            "target_date": target,
-            "etf_bars": len(df_etf),
+        reports["symbols"][sym].update({
             "option_rows": len(opt),
             "option_contracts": len(codes),
-            "validation_etf": v_etf,
             "validation_option": v_opt,
-        }
+        })
         # 快照的 pre_settle = 前一交易日结算价，可反推补齐 T-1 的 settle。
         # 用 ETF 日K 的真实前一交易日，不能用 trade_date-1（会落到周末）。
         dates = sorted(int(d) for d in df_etf["trade_date"])
@@ -230,13 +246,11 @@ def main() -> None:
             "_quote_date": opt["trade_date"],
         })
         payload[sym] = {"etf": df_etf, "option": opt, "settle_prev": settle_prev}
-        eclose = v_etf.get("close", {}).get("max_abs_diff")
         oclose = v_opt.get("close", {}).get("max_abs_diff")
         ovol = v_opt.get("vol", {}).get("max_abs_diff")
         ooi = v_opt.get("oi", {}).get("max_abs_diff")
-        print(f"{sym}: ETF {len(df_etf)}根K线, 期权 {len(opt)}合约快照")
-        print(f"  ETF比对: {v_etf.get('status')} close差={eclose}")
-        print(f"  期权比对: {v_opt.get('status')} close差={oclose} vol差={ovol} oi差={ooi}")
+        print(f"  期权 {len(opt)}合约快照")
+        print(f"  期权比对: close差={oclose} vol差={ovol} oi差={ooi}")
 
     if args.verify_only:
         print("\n--verify-only：未落盘")
@@ -247,8 +261,9 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for sym, frames in payload.items():
         frames["etf"].to_csv(out_dir / f"{sym}_etf_daily.csv", index=False)
-        frames["option"].to_csv(out_dir / f"{sym}_option_daily.csv", index=False)
-        frames["settle_prev"].to_csv(out_dir / f"{sym}_settle_prev.csv", index=False)
+        if sym not in QUOTE_SYMBOLS:
+            frames["option"].to_csv(out_dir / f"{sym}_option_daily.csv", index=False)
+            frames["settle_prev"].to_csv(out_dir / f"{sym}_settle_prev.csv", index=False)
     (out_dir / "validation.json").write_text(
         json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n已写入 {out_dir}")

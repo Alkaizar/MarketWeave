@@ -31,9 +31,11 @@ SNAP_BASE = PROJECT_ROOT / "data" / "_public_snapshot"
 FEED_BASE = PROJECT_ROOT / "data" / "github_feed"
 BOOT_BASE = PROJECT_ROOT / "data_bootstrap"
 
-from universe import registry_symbols  # noqa: E402
+from universe import quote_only_symbols, registry_symbols  # noqa: E402
 
-SYMBOLS = registry_symbols()
+FULL_SYMBOLS = list(registry_symbols())
+QUOTE_SYMBOLS = [s for s in quote_only_symbols() if s not in FULL_SYMBOLS]
+SYMBOLS = FULL_SYMBOLS + QUOTE_SYMBOLS
 COLS = ["ts_code", "trade_date", "exchange", "pre_settle", "pre_close",
         "open", "high", "low", "close", "settle", "vol", "amount", "oi"]
 
@@ -79,43 +81,58 @@ def main() -> None:
         snap_dir = dirs[0]
 
     for sym in SYMBOLS:
-        init_from_bootstrap(sym)
+        quote_only = sym in QUOTE_SYMBOLS
+        if not quote_only:
+            init_from_bootstrap(sym)
         opt_path = FEED_BASE / sym / "option_daily.csv"
         etf_path = FEED_BASE / sym / "etf_daily.csv"
 
-        pub_opt = pd.read_csv(snap_dir / f"{sym}_option_daily.csv")
         pub_etf = pd.read_csv(snap_dir / f"{sym}_etf_daily.csv")
-        pub_opt = pub_opt[[c for c in COLS if c in pub_opt.columns]].copy()
-
-        # 只取快照当日增量（期权快照本身就是当日，ETF 取最后一天）
-        target = int(pub_opt["trade_date"].max())
-        inc_opt = pub_opt[pub_opt["trade_date"] == target].copy()
+        if quote_only:
+            # 只取行情的标的：快照无期权文件，target 从 ETF 日K 取
+            target = int(pub_etf["trade_date"].astype(int).max())
+            inc_opt = pd.DataFrame(columns=COLS)
+        else:
+            pub_opt = pd.read_csv(snap_dir / f"{sym}_option_daily.csv")
+            pub_opt = pub_opt[[c for c in COLS if c in pub_opt.columns]].copy()
+            # 只取快照当日增量（期权快照本身就是当日，ETF 取最后一天）
+            target = int(pub_opt["trade_date"].max())
+            inc_opt = pub_opt[pub_opt["trade_date"] == target].copy()
         inc_etf = pub_etf[pub_etf["trade_date"].astype(int) == target].copy()
 
-        # settle 回填：快照的 pre_settle = 前一交易日 settle
-        prev = pd.read_csv(snap_dir / f"{sym}_settle_prev.csv")
-        prev_day = int(prev["settle_date"].iloc[0])
-        if opt_path.exists() and prev_day:
-            existing = pd.read_csv(opt_path)
-            mask = (existing["trade_date"] == prev_day) & existing["settle"].isna()
-            if mask.any():
-                fill = prev.set_index("ts_code")["pre_settle"]
-                idx = existing.loc[mask, "ts_code"].map(fill)
-                existing.loc[mask, "settle"] = idx.values
-                existing = existing.drop_duplicates(subset=["ts_code", "trade_date"], keep="last")
-                existing.to_csv(opt_path, index=False)
-                print(f"{sym}: 回填 {int(mask.sum())} 条 T-1({prev_day}) settle")
+        if not quote_only:
+            # settle 回填：快照的 pre_settle = 前一交易日 settle
+            prev = pd.read_csv(snap_dir / f"{sym}_settle_prev.csv")
+            prev_day = int(prev["settle_date"].iloc[0])
+            if opt_path.exists() and prev_day:
+                existing = pd.read_csv(opt_path)
+                mask = (existing["trade_date"] == prev_day) & existing["settle"].isna()
+                if mask.any():
+                    fill = prev.set_index("ts_code")["pre_settle"]
+                    idx = existing.loc[mask, "ts_code"].map(fill)
+                    existing.loc[mask, "settle"] = idx.values
+                    existing = existing.drop_duplicates(
+                        subset=["ts_code", "trade_date"], keep="last"
+                    )
+                    existing.to_csv(opt_path, index=False)
+                    print(f"{sym}: 回填 {int(mask.sum())} 条 T-1({prev_day}) settle")
 
-        existing_opt = pd.read_csv(opt_path) if opt_path.exists() else pd.DataFrame(columns=COLS)
-        merged_opt = append_dedup(existing_opt, inc_opt, ["ts_code", "trade_date"])
-        merged_opt[[c for c in COLS if c in merged_opt.columns]].to_csv(opt_path, index=False)
+            existing_opt = (
+                pd.read_csv(opt_path) if opt_path.exists() else pd.DataFrame(columns=COLS)
+            )
+            merged_opt = append_dedup(existing_opt, inc_opt, ["ts_code", "trade_date"])
+            merged_opt[[c for c in COLS if c in merged_opt.columns]].to_csv(opt_path, index=False)
 
+        (FEED_BASE / sym).mkdir(parents=True, exist_ok=True)
         existing_etf = pd.read_csv(etf_path) if etf_path.exists() else pd.DataFrame()
         merged_etf = append_dedup(existing_etf, inc_etf, ["ts_code", "trade_date"])
         merged_etf.to_csv(etf_path, index=False)
 
-        print(f"{sym}: 入库 {target} 增量 {len(inc_opt)} 期权行 + {len(inc_etf)} ETF行；"
-              f"累计 {len(merged_opt)} 期权行")
+        if quote_only:
+            print(f"{sym}: 入库 {target} 增量 {len(inc_etf)} ETF行（quote_only，无期权）")
+        else:
+            print(f"{sym}: 入库 {target} 增量 {len(inc_opt)} 期权行 + {len(inc_etf)} ETF行；"
+                  f"累计 {len(merged_opt)} 期权行")
 
 
 if __name__ == "__main__":

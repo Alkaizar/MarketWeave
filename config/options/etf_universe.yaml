@@ -15,6 +15,7 @@
 #   opt_code   期权标的代码，用于 opt_basic 按标的拉取
 #   opt_start  该标的期权实际挂牌起始日（YYYYMMDD）
 #   etf_start  ETF 日线起始日；早于 opt_start 时补到 ETF 上市日
+#   quote_only 可选，true 表示定时任务只抓 ETF 行情、不抓期权合约（尚无回测方案时）
 #
 # 注意：Tushare 的 opt_basic 按 exchange 拉有行数上限，会漏掉早期合约；
 #       取数脚本按 opt_code 逐个拉取，因此 opt_code 必填。
@@ -43,11 +44,13 @@ universe:
     etf_start: "20191223"
 
   - symbol: "588000"
+    name: "科创50ETF"
     etf_code: "588000.SH"
     exchange: "SSE"
     opt_code: "OP588000.SH"
     opt_start: "20230605"
     etf_start: "20230605"
+    quote_only: true   # 定时任务只取 ETF 行情，不取期权（尚无回测方案）
 
   - symbol: "588080"
     etf_code: "588080.SH"

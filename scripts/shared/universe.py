@@ -150,6 +150,14 @@ def public_code(symbol: str) -> str:
     return ("sh" if ex == "SH" else "sz") + num
 
 
+def quote_only_symbols() -> list[str]:
+    """只有行情、没有回测方案的标的（配置 quote_only: true）。
+
+    定时任务对它们只抓 ETF 日K、不抓期权合约；不进入 advice 建议链。
+    """
+    return [e["symbol"] for e in load_universe() if e.get("quote_only", False)]
+
+
 def registry_symbols() -> list[str]:
     """有定稿回测方案的标的（注册表真相源）。
 

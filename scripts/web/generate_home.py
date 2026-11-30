@@ -26,6 +26,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 from select_primary import absolute_score  # noqa: E402  选主口径的唯一真相源：g(r)×h(dd)
 from universe import name as _symbol_name  # noqa: E402
+from universe import quote_only_symbols as _quote_only_symbols  # noqa: E402
 from universe import symbols as _universe_symbols  # noqa: E402
 
 BT = PROJECT_ROOT / "outputs" / "backtest"
@@ -38,34 +39,33 @@ SYMBOL_NAMES = {s: _symbol_name(s) for s in _universe_symbols()}
 
 # 仅展示行情、尚无回测结果的标的（排在最后）。
 # 回测/建议数据齐备后，把它从此处移除即可——脚本会自动按正常卡片渲染。
-QUOTE_ONLY_SYMBOLS = ("588000",)
+def _local_quote(symbol: str) -> tuple[float, float, str, str] | None:
+    """读标的行情（现价、涨跌幅%、日期、来源）。
 
-# universe 未配置中文名的展示兜底（仅展示用，不改共享真相源）
-DISPLAY_NAME_FALLBACK = {"588000": "科创50ETF"}
-
-
-def _local_quote(symbol: str) -> tuple[float, float, str] | None:
-    """从本地日线读标的最新行情（现价、涨跌幅%、日期）。
-
-    仅用于 QUOTE_ONLY_SYMBOLS：这些标的没有回测结果与公开源快照，
-    行情来自 Tushare 本地日线，口径与其余标的的公开源快照不同，必须标注日期来源。
+    仅用于 quote_only 标的：优先读定时任务更新的 github_feed 快照，
+    回退本地 Tushare 日线；来源与日期在卡内标注，口径不混淆。
     """
     import csv
 
-    path = PROJECT_ROOT / "data" / symbol / "etf_daily.csv"
-    if not path.is_file():
-        return None
-    with path.open(encoding="utf-8-sig", newline="") as fh:
-        rows = list(csv.DictReader(fh))
-    if not rows:
-        return None
-    last = rows[-1]
-    try:
-        close = float(last["close"])
-        pct = float(last["pct_chg"])
-    except (KeyError, ValueError, TypeError):
-        return None
-    return close, pct, last.get("date") or last.get("trade_date", "")
+    candidates = [
+        (PROJECT_ROOT / "data" / "github_feed" / symbol / "etf_daily.csv", "公开源快照"),
+        (PROJECT_ROOT / "data" / symbol / "etf_daily.csv", "本地日线 · Tushare"),
+    ]
+    for path, source in candidates:
+        if not path.is_file():
+            continue
+        with path.open(encoding="utf-8-sig", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        if not rows:
+            continue
+        last = rows[-1]
+        try:
+            close = float(last["close"])
+            pct = float(last["pct_chg"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        return close, pct, last.get("date") or last.get("trade_date", ""), source
+    return None
 
 
 def _pct(v: float | None) -> str:
@@ -233,18 +233,20 @@ def build_html() -> str:
                 f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
             )
         # 仅行情位：无回测/建议数据，排最后，其余指标明确标"待回测"
-        for sym in QUOTE_ONLY_SYMBOLS:
+        for sym in _quote_only_symbols():
+            if sym in symbols:  # 已有回测数据的标的按正常卡片渲染
+                continue
             q = _local_quote(sym)
             if not q:
                 continue
-            close, pct, qdate = q
+            close, pct, qdate, qsource = q
             chg_cls = "up" if pct >= 0 else "down"
             chg_txt = f"{'+' if pct >= 0 else ''}{pct:.2f}%"
             decision_cells.append(
                 "<div class='dec-cell quote-only'>"
                 "<div class='dec-head'>"
                 f"<div class='dec-title'><span class='dec-sym'>{sym}</span>"
-                f"<span class='dec-name'>{DISPLAY_NAME_FALLBACK.get(sym, SYMBOL_NAMES.get(sym, ''))}</span></div>"
+                f"<span class='dec-name'>{SYMBOL_NAMES.get(sym, '')}</span></div>"
                 f"<div class='dec-quote'><span class='dec-spot'>{close:.3f}</span>"
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
                 "</div>"
@@ -254,7 +256,7 @@ def build_html() -> str:
                 "<div><span>建议张数</span><b>—</b></div>"
                 "<div><span>拟合分</span><b>—</b></div>"
                 "</div></div>"
-                f"<div class='dec-warn'>行情来源：本地日线 {qdate} · Tushare 官方数据</div>"
+                f"<div class='dec-warn'>行情来源：{qsource} {qdate}</div>"
                 "</div>"
             )
         decision_html = (
