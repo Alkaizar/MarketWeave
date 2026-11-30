@@ -36,6 +36,37 @@ REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 
 SYMBOL_NAMES = {s: _symbol_name(s) for s in _universe_symbols()}
 
+# 仅展示行情、尚无回测结果的标的（排在最后）。
+# 回测/建议数据齐备后，把它从此处移除即可——脚本会自动按正常卡片渲染。
+QUOTE_ONLY_SYMBOLS = ("588000",)
+
+# universe 未配置中文名的展示兜底（仅展示用，不改共享真相源）
+DISPLAY_NAME_FALLBACK = {"588000": "科创50ETF"}
+
+
+def _local_quote(symbol: str) -> tuple[float, float, str] | None:
+    """从本地日线读标的最新行情（现价、涨跌幅%、日期）。
+
+    仅用于 QUOTE_ONLY_SYMBOLS：这些标的没有回测结果与公开源快照，
+    行情来自 Tushare 本地日线，口径与其余标的的公开源快照不同，必须标注日期来源。
+    """
+    import csv
+
+    path = PROJECT_ROOT / "data" / symbol / "etf_daily.csv"
+    if not path.is_file():
+        return None
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    if not rows:
+        return None
+    last = rows[-1]
+    try:
+        close = float(last["close"])
+        pct = float(last["pct_chg"])
+    except (KeyError, ValueError, TypeError):
+        return None
+    return close, pct, last.get("date") or last.get("trade_date", "")
+
 
 def _pct(v: float | None) -> str:
     return "—" if v is None else f"{v * 100:.1f}%"
@@ -201,6 +232,31 @@ def build_html() -> str:
                 f"<td class='num'>{a['recommended_min_count']}</td>"
                 f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
             )
+        # 仅行情位：无回测/建议数据，排最后，其余指标明确标"待回测"
+        for sym in QUOTE_ONLY_SYMBOLS:
+            q = _local_quote(sym)
+            if not q:
+                continue
+            close, pct, qdate = q
+            chg_cls = "up" if pct >= 0 else "down"
+            chg_txt = f"{'+' if pct >= 0 else ''}{pct:.2f}%"
+            decision_cells.append(
+                "<div class='dec-cell quote-only'>"
+                "<div class='dec-head'>"
+                f"<div class='dec-title'><span class='dec-sym'>{sym}</span>"
+                f"<span class='dec-name'>{DISPLAY_NAME_FALLBACK.get(sym, SYMBOL_NAMES.get(sym, ''))}</span></div>"
+                f"<div class='dec-quote'><span class='dec-spot'>{close:.3f}</span>"
+                f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
+                "</div>"
+                "<div class='dec-main'>"
+                "<div class='dec-pending'>待回测</div>"
+                "<div class='dec-metrics'>"
+                "<div><span>建议张数</span><b>—</b></div>"
+                "<div><span>拟合分</span><b>—</b></div>"
+                "</div></div>"
+                f"<div class='dec-warn'>行情来源：本地日线 {qdate} · Tushare 官方数据</div>"
+                "</div>"
+            )
         decision_html = (
             "<div class='decision-grid'>" + "".join(decision_cells) + "</div>"
         )
@@ -298,6 +354,9 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
   font-variant-numeric:tabular-nums; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
+.dec-cell.quote-only {{ border-style:dashed; background:rgba(255,255,255,.18); }}
+.dec-pending {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--muted);
+  letter-spacing:1px; }}
 @media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
 @media (max-width:640px) {{ .dec-main {{ grid-template-columns:100px 1fr; }} }}
 .asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
