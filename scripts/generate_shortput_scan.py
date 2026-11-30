@@ -1,7 +1,9 @@
-"""生成卖沽稳健性复核页 report_shortput_scan.html。
+"""生成卖沽「拟合」页 report_fit.html。
 
-展示局部扰动参数平原复核：以预设方案原型做 scale × decay_offset 扰动，
-验证方案是否落在参数高原上（而非孤峰）。与卖宽跨稳健性复核页视觉一致。
+主题：仓位函数怎么定、为什么选它（模型设定 / Model Specification）。
+页面结构：① 拟合函数库（8 函数定义与选择理由）② 当前拟合结果（三标的参数）
+③ 拟合验证（参数平原、DSR、方向对照）——前两节回答"是什么/为什么"，
+第三节回答"选得稳不稳"。
 """
 
 from __future__ import annotations
@@ -19,8 +21,24 @@ from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
 LEDGER = BT / "trial_ledger.json"
-OUTPUT = BT / "report_shortput_scan.html"
+OUTPUT = BT / "report_fit.html"
 SYMBOL_ORDER = ("510300", "510500", "159915")
+
+# 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
+# 公式与 docs/tuning_system.md 6.4 一致。
+FUNCTION_LIBRARY = [
+    ("常数", "c", "c", "恒定仓位，最简基线"),
+    ("反比例", "floor(K/x × 100)/100", "K", "历史兼容，已不再用"),
+    ("有理", "c/(1+λx)", "c, λ", "双曲线衰减，介于线性与幂律之间"),
+    ("指数", "c·exp(−λx)", "c, λ", "等比衰减，无分段无截断"),
+    ("幂律", "c/(1+x)^α", "c, α", "长尾衰减，x=0 时为 c 天然有界"),
+    ("Logistic", "c/(1+exp(λ(x−x₀)))", "c, λ, x₀", "对称 S 型，前缓后陡"),
+    ("Gompertz", "c·exp(−b·exp(λ(x−x₀)))", "c, b, λ, x₀", "非对称 S 型，下降快尾部慢"),
+    ("Probit", "c·(1−Φ(λ(x−x₀)))", "c, λ, x₀", "薄尾对称 S 型"),
+]
+
+# 当前拟合结果：从注册表 primary 参数读取，避免硬编码。
+# 被否候选及理由见 docs/tuning_system.md 6.4。
 
 
 def _pct(v: float | None) -> str:
@@ -28,9 +46,8 @@ def _pct(v: float | None) -> str:
 
 
 def build_html() -> str:
-    nav = build_nav("shortput_scan")
+    nav = build_nav("fit")
     data = json.loads(DATA.read_text(encoding="utf-8"))
-    meta = data["meta"]
 
     # 平原判定（与 plateau.py 同口径：邻域稳健 < 0.65 且平原宽 < 0.20 视为孤峰）
     sections = []
@@ -77,11 +94,6 @@ def build_html() -> str:
     <th>判定</th></tr></thead><tbody>{''.join(rows)}</tbody></table>
 </div>""")
 
-    spikes = [s for s in all_stats if s[2] == "孤峰"]
-    spike_text = (
-        "、".join(f"{s[0]} {s[1]}" for s in spikes) if spikes else "无"
-    )
-
     # 多重检验校正（DSR）：从 trial_ledger 读取，按实际数值标注，不硬编码结论
     dsr_rows = []
     ledger_path = LEDGER
@@ -114,6 +126,82 @@ def build_html() -> str:
             "<th class='num'>DSR（判定）</th></tr></thead><tbody>"
             + "".join(dsr_rows) + "</tbody></table></div>"
         )
+
+    # ── 节 1：拟合函数库（定义 + 选择理由）──────────────────────────
+    lib_rows = []
+    for name, formula, params, shape in FUNCTION_LIBRARY:
+        lib_rows.append(
+            f"<tr><td>{name}</td><td class='code'>{formula}</td>"
+            f"<td>{params}</td><td>{shape}</td></tr>"
+        )
+    library_html = (
+        "<div class='section'><h2>拟合函数库 · 定义</h2>"
+        "<p class='hint'>自变量 x = 现价 / 参考价（参考价取全样本中位数，"
+        "存 `formula_ref_source: median_full_sample`）；因变量是保证金占用率。"
+        "全部函数单调递减、无 if/clip 分段。x 越大（价越高）仓位越低——"
+        "「价高仓低」的方向已由方向性对照（末节）验证。</p>"
+        "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
+        "<th>形状 / 用途</th></tr></thead><tbody>"
+        + "".join(lib_rows) + "</tbody></table>"
+        "<p class='hint' style='margin-top:14px'><b>被否候选</b>："
+        "Hill / Weibull / C-loglog / Richards（都是已有函数的参数推广，"
+        "形状没跳出已有族却多一个自由度）；线性（依赖样本价格范围的人为约束，"
+        "破坏「无外加约束」）。<b>评分函数</b>也与本节同构："
+        "score = [r/(r+5%)] × exp(−(回撤/0.55)^2.5)，收益与回撤各进一次。"
+        "详见 docs/tuning_system.md。</p></div>"
+    )
+
+    # ── 节 2：当前拟合结果（三标的选了什么、为什么）────────────────
+    import yaml
+
+    report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
+    registry = yaml.safe_load(
+        (PROJECT_ROOT / "config" / "strategy_registry.yaml").read_text(encoding="utf-8")
+    )
+    fit_rows = []
+    for sym in SYMBOL_ORDER:
+        s = report["symbols"][sym]
+        pk = s["primary"]
+        variant = next(
+            v for f in registry["symbols"][sym]["families"] for v in f["variants"]
+            if v["key"] == pk
+        )
+        p = variant["params"]
+        ftype = p["strategy.dynamic_floor.formula_type"]
+        fdef = next((x for x in FUNCTION_LIBRARY if x[0].lower() == ftype), None)
+        params = ", ".join(
+            f"{k.replace('formula_', '')}={v}"
+            for k, v in p.items()
+            if k.startswith("formula_") and k != "formula_ref_source" and k != "formula_ref"
+        )
+        perf = s["variants"][pk]["perf"]
+        ft = json.loads((BT / f"function_tuning_{sym}.json").read_text(encoding="utf-8"))
+        ft_res = ft["results"][ftype]
+        fit_rows.append(
+            f"<tr><td>{sym}</td><td>{ftype}</td>"
+            f"<td class='code'>{fdef[1] if fdef else '—'}</td>"
+            f"<td>{params}</td>"
+            f"<td class='num'>{_pct(perf['annualized_return'])}</td>"
+            f"<td class='num'>{_pct(perf['max_drawdown'])}</td>"
+            f"<td class='num'><b>{ft_res['score']:.4f}</b></td>"
+            f"<td>{ft_res['neighbor_cv']:.3f}</td></tr>"
+        )
+    result_html = (
+        "<div class='section'><h2>当前拟合结果 · 三标的</h2>"
+        "<p class='hint'>三个标的选出三种不同函数——印证参数不可跨标的套用。"
+        "分数为定稿评分 score = g(r)×h(dd)，各标的仅在自己的函数族内比较；"
+        "邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75% 判为平原，"
+        "三标的当前方案均通过。</p>"
+        "<table><thead><tr><th>标的</th><th>函数</th><th>公式</th><th>参数</th>"
+        "<th class='num'>年化</th><th class='num'>回撤</th>"
+        "<th class='num'>分数</th><th class='num'>邻域 CV</th></tr></thead><tbody>"
+        + "".join(fit_rows) + "</tbody></table>"
+        "<p class='hint' style='margin-top:14px'><b>取舍说明</b>："
+        "510300 的离散档位方案分数更高（0.567 vs 0.536），但按"
+        "「规范化优先于样本内最高分」的决定，仍选平原性最好的 logistic；"
+        "510500 与 159915 的函数方案则同时改善分数与回撤。"
+        "离散方案全部降为对照保留。</p></div>"
+    )
 
     # 函数化平原证据（2026-11-30 当前方案）：从 function_tuning_{symbol}.json
     # 读取各函数族的最优参数邻域 CV，展示当前 primary 是否落在平原上。
@@ -215,25 +303,29 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖沽 · 参数平原与稳健性复核</title><style>{css}</style></head><body>
+<title>卖沽 · 拟合（Model Specification）</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
-  <div class="kicker">Short Put Parameter Plateau · Robustness Check</div>
-  <h1>卖沽 · 参数平原与稳健性复核</h1>
-  <div class="lede">两套平原证据：① 当前函数化方案——各函数在最优参数 ±1 步长扰动，邻域 CV 与最差邻居分见首节；② 离散档位历史复核——以预设方案为原型，扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
-  <div class="takeaway"><strong>复核结论</strong>：<strong>当前函数化主方案的平原性见下方首节</strong>（三标的当前方案均为平原）。下方结论仅针对<strong>离散档位历史复核</strong>：共检验 {len(all_stats)} 个离散方案原型，判定为孤峰的有 <strong>{spike_text}</strong>。{'各原型邻域稳健性均达平原标准，未发现孤峰；这不等于方案显著——DSR 汇总见后节。' if not spikes else '孤峰方案不应据此否定整个策略族，需结合 DSR 与样本外检验判断。'}判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+  <div class="kicker">Short Put Model Specification · Function Fitting</div>
+  <h1>卖沽 · 拟合</h1>
+  <div class="lede">仓位函数怎么定、为什么这么定。先列函数库定义与当前拟合结果，再给验证证据——参数平原、多重检验校正（DSR）、方向性对照。</div>
+  <div class="takeaway"><strong>一句话</strong>：三标的各选一种函数（510300 logistic / 510500 probit / 159915 gompertz），均为平原、回撤约束内；离散档位方案降为对照。下方「拟合验证」节的 DSR 与离散历史复核仅供追溯，不影响当前方案的选择。</div>
+{library_html}
+{result_html}
+  <div class="section"><h2>拟合验证 · 参数平原与稳健性</h2>
+  <p class='hint'>本节回答"选得稳不稳"。当前函数方案的平原检验见下表；DSR 与方向对照依次为多重检验校正与先验验证。</p></div>
 {func_html}
 {dir_html}
 {dsr_html}
   {''.join(sections)}
-  <div class="src">数据基础：函数化调参邻域检验（function_tuning_*.json）+ 离散档位局部扰动（每族 25 点）+ 多重检验校正（trial_ledger.json）· 口径：参数平原稳健性检验与 DSR · 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：函数化调参（function_tuning_*.json）+ 策略注册表 + 离散档位局部扰动（每族 25 点）+ 多重检验校正（trial_ledger.json）· 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
 
 
 def main() -> None:
     OUTPUT.write_text(build_html(), encoding="utf-8")
-    print(f"卖沽稳健性复核已生成: {OUTPUT}")
+    print(f"卖沽拟合页已生成: {OUTPUT}")
 
 
 if __name__ == "__main__":

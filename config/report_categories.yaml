@@ -27,7 +27,7 @@ categories:
       - {key: shortput_510300, label: "510300", file: report_510300.html}
       - {key: shortput_510500, label: "510500", file: report_510500.html}
       - {key: shortput_159915, label: "159915", file: report_159915.html}
-      - {key: shortput_scan, label: 稳健性复核, file: report_shortput_scan.html}
+      - {key: fit, label: 拟合, file: report_fit.html}
 
   # 卖宽跨（strangle）暂时隐藏：回测口径尚未逐项复核，避免未经验证的结论被引用。
   # 恢复方法：取消下方注释；同时恢复 scripts/generate_home.py 的宽跨卡片/KPI/结论，

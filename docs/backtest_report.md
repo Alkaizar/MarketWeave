@@ -19,11 +19,11 @@ scripts/tune_function.py         ← 函数化调参（当前）：8 函数族 �
 scripts/optimize_bands.py        ← 历史：多轮坐标下降优化离散档位（避免网格边界假终点）
         ↓（写入 band_optimization.json，离散时期方法沿革）
 scripts/scan_direction_controls.py ← 历史：方向性对照（pyramid/procycle/constant/u_shape）
-        ↓（写入 direction_controls.json，供稳健性复核页展示）
+        ↓（写入 direction_controls.json，供拟合页「拟合验证」节展示）
         ↓
 scripts/generate_report.py      ← 渲染 5 页（总览/三标的/稳健性复核）
         ↓
-scripts/generate_shortput_scan.py ← 参数平原稳健性复核页
+scripts/generate_shortput_scan.py ← 拟合页 report_fit.html（函数定义/选择/验证）
         ↓
 outputs/backtest/report_shortput*.html + report_{symbol}.html
 ```
@@ -51,7 +51,7 @@ outputs/backtest/report_strangle*.html
 # === 卖沽 ===
 python scripts/build_report_data.py              # 三标的回测 + 实验（可 --symbols 指定单标的）
 python scripts/generate_report.py                # 总览 + 三标的详情
-python scripts/generate_shortput_scan.py         # 稳健性复核（参数平原复核）
+python scripts/generate_shortput_scan.py         # 拟合页（函数定义/选择/验证）
 
 # === 卖宽跨（暂隐：口径待复核，以下命令仅维护用，不生成页面） ===
 python scripts/scan_strangle.py                  # 跨度×比例×价格调整四组扫描
@@ -128,7 +128,7 @@ python scripts/generate_home.py                  # report.html（须在上述数
 - **统一视觉**：各页（三个标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
 - **首页**：`report.html` 是全站默认页，由 `scripts/generate_home.py` 生成，现为**卖沽专属总览**——三标的 KPI（最优卡玛/平均收益/平均回撤/最高收益）与卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留三标的独立回测。
-- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/稳健性复核）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
+- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
 - 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/收益/回撤/卡玛/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（旧口径：几何平均综合分，与 `select_primary.py` 同公式——该脚本公式尚未同步为 2026-11-30 定稿新公式）的四项画像——标的/收益率/卡玛/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的 KPI 为三标的横向画像（最优卡玛/平均收益/平均回撤/最高收益）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 参数敏感 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
@@ -230,7 +230,7 @@ python scripts/generate_home.py                  # report.html（须在上述数
 
 **全域档位优化（2026-11-30，`scripts/optimize_bands.py`）**：原整数扫描的网格中心设在旧方案附近，漏掉网格外的最优点——510300 档3 真最优 24% 不在旧网格 [26,27,28] 内。用**多轮坐标下降**重扫：每轮逐档在 1~60% 全域扫描（价高仓低约束），迭代至收敛。结果：510300 [36,36,27,15,9]→**[36,36,24,15,9]**，分 0.4174→0.4251、回撤 −28.53%→−26.22%、卡玛 0.353→0.375，邻域 CV=0.032 为平原，当时设为新 primary（`dyn_300_refined`）——该方案现已被函数化方案取代，降为 sensitivity 对照。510500 虽扫出 [50,46,25,8] 分 0.3789，但邻域 CV=0.205、档3+2 暴跌至 0.106——**孤峰，按平原法淘汰，维持原方案**。159915 为小数档位，本脚本整数化后起点失真，结果不采纳。证据见 `outputs/backtest/band_optimization.json`。
 
-**方向性对照（2026-11-30，`scripts/scan_direction_controls.py`）**：现有三族都隐含「价高仓低」这一先验——在该先验划定的空间里选最优，无法证明先验本身成立。实验保持各标的**主方案的价格分档边界**，只改变仓位比例随价格的方向：`pyramid`（价高仓低，基准）/ `procycle`（价高仓高）/ `constant`（全价位同一比例）/ `u_shape`（两端高中间低）。同一数据、同一预处理、同一目标函数（绝对综合分几何平均）。证据见 `outputs/backtest/direction_controls.json`，稳健性复核页「方向性对照」节展示。
+**方向性对照（2026-11-30，`scripts/scan_direction_controls.py`）**：现有三族都隐含「价高仓低」这一先验——在该先验划定的空间里选最优，无法证明先验本身成立。实验保持各标的**主方案的价格分档边界**，只改变仓位比例随价格的方向：`pyramid`（价高仓低，基准）/ `procycle`（价高仓高）/ `constant`（全价位同一比例）/ `u_shape`（两端高中间低）。同一数据、同一预处理、同一目标函数（绝对综合分几何平均）。证据见 `outputs/backtest/direction_controls.json`，拟合页「方向性对照」节展示。
 
 结果：三标的均为 `pyramid` 胜出——510300 综合分 0.425（全域优化后）vs 次优 u_shape 0.319；510500 0.288 vs constant 0.250；159915 0.262，而反向/常数/U 型综合分均为 0（年化收益为负）。**结论：「价高仓低」在本样本中由数据支持，而非仅是不经检验的先验**。这不改变主方案选择，但补上了原先缺失的反向对照。
 
