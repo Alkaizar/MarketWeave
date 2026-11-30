@@ -1,21 +1,25 @@
 """按参数平原法过滤孤峰 + 绝对综合分选择各标的的主方案（primary）。
 
-方法（2026-11-29 定稿，见 docs/backtest_report.md「主方案选择方法」）：
+方法（2026-11-30 定稿，见 docs/backtest_report.md「主方案选择方法」）：
 1. 族内平原度：用年化收益与卡玛的变异系数（CV）衡量参数邻域稳定性，
    CV 越小越平。单方案族不构成平原；负均值 CV 视为无穷大。
 2. 选最稳定族：年化收益 CV 与卡玛 CV 的均值最小者——过滤孤峰族，防过拟合。
-3. 族内绝对综合分（无归一化，两个 Hill 函数 + 几何平均，2026-11-29 用户定稿）：
-   g(r) = max(0, r) / (max(0, r) + 0.05)   年化收益分，5% 为合格线
-   f(c) = c / (c + 1)                      卡玛分，c=1（收益覆盖回撤）得 0.5
-   score = √[ g(r) × f(c) ]                几何平均，短板自动获更高权重
-   几何平均让卡玛低时自动偏向卡玛（边际权重可达收益的 4~5 倍），
-   卡玛 >1 后收益变短板、自动偏向收益——连续无需分段。
-   两个函数都映射到 [0,1]，无需按族内最高归一化——分数是绝对的、
-   可跨标的/跨时间比较。任一项为负则总分 0。
+3. 族内绝对综合分（无归一化，2026-11-30 定稿）：
+   g(r)  = max(0, r) / (max(0, r) + 0.05)    收益分，5% 为合格线
+   h(dd) = exp(−(dd / 0.55)^2.5)             回撤分，Weibull 型
+   score = g(r) × h(dd)                      乘法，无根号
+   收益与回撤各进一次，消除旧卡玛公式"收益拿两票"的耦合；
+   乘法让短板自动获高权重，两个函数都映射到 [0,1]，分数绝对可跨标的比较。
 
-为何弃用旧的族内归一化综合分：归一化是相对排名，样本变化导致老方案分数全变，
-且全为烂方案时最优者仍得 1.0 分（虚假高分）。Hill 函数给出绝对分，
-参考点（5% 年化 / 卡玛 1）有明确含义。
+为何弃用旧卡玛公式 √[g(r)×f(c)]：c = r/|dd| 使收益出现两次（收益拿两票、
+回撤一票），"回撤可以买"——实测回撤 −70% 方案仍拿 0.365 分 > 离散 0.288。
+新公式与 scripts/tune_function.py 的 new_score() 严格一致。
+
+为何弃用族内归一化：归一化是相对排名，样本变化导致老方案分数全变，
+且全为烂方案时最优者仍得 1.0 分（虚假高分）。
+
+注意：--apply 会覆盖注册表 primary；当前三标的已函数化（见注册表），
+重新选主前须确认平原度判据对连续参数方案仍适用。
 
 用法：python scripts/select_primary.py [--apply]  （--apply 才写注册表）
 """
@@ -34,6 +38,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
 RET_REFERENCE = 0.05  # 合格年化收益：g(5%) = 0.5
+DD_SCALE = 0.55       # 回撤特征尺度（Weibull）
+DD_SHAPE = 2.5        # 回撤惩罚加速指数
 
 
 def _ret(perf: dict) -> float:
@@ -49,21 +55,24 @@ def return_score(r: float) -> float:
     return pos / (pos + RET_REFERENCE) if pos + RET_REFERENCE else 0.0
 
 
-def calmar_score(c: float) -> float:
-    """卡玛 Hill 分：c/(c+1)，c=1 得 0.5，1 以上边际递减。"""
-    pos = max(0.0, c)
-    return pos / (pos + 1.0)
+def drawdown_score(dd: float) -> float:
+    """回撤 Weibull 分：exp(−(dd/0.55)^2.5)。
+
+    0~10% 回撤几乎不扣分（降 1.4%），40% 后加速重罚；
+    与 tune_function.py 的 h(dd) 严格一致。
+    """
+    return math.exp(-((abs(dd) / DD_SCALE) ** DD_SHAPE))
 
 
 def absolute_score(perf: dict) -> float:
-    """绝对综合分：收益分与卡玛分的几何平均 √[g(r)×f(c)]。
+    """绝对综合分（2026-11-30 定稿）：g(r) × h(dd)。
 
-    几何平均让短板获得更高边际权重：卡玛低时自动偏向卡玛，
-    卡玛高（>1）时收益变成短板、自动偏向收益——连续无需分段。
+    收益与回撤各进一次，消除旧卡玛公式"收益拿两票"的耦合；
+    乘法让任一项趋 0 时总分趋 0，无根号（单调变换无语义价值）。
     """
     g = return_score(_ret(perf))
-    f = calmar_score(perf.get("calmar_ratio") or 0.0)
-    return math.sqrt(g * f) if g > 0 and f > 0 else 0.0
+    h = drawdown_score(perf.get("max_drawdown") or 0.0)
+    return g * h
 
 
 def _cv(values: list[float]) -> float:
@@ -157,7 +166,7 @@ def main() -> int:
             f"  最稳定族: {detail['stable_family']} "
             f"→ 成员 {detail['family_members'][detail['stable_family']]}"
         )
-        print("  绝对综合分: √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均）")
+        print("  绝对综合分: [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)")
         for key, sc in sorted(detail["scores"].items(), key=lambda kv: -kv[1]):
             perf = data["symbols"][symbol]["variants"][key]["perf"]
             print(
@@ -178,7 +187,7 @@ def main() -> int:
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
 # 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
-# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。
+# [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 
