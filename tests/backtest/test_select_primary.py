@@ -8,14 +8,17 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from select_primary import (
+_scr = Path(__file__).resolve().parents[2] / "scripts"
+for _d in (_scr, _scr / "options", _scr / "web", _scr / "shared"):
+    sys.path.insert(0, str(_d))
+from select_primary import (  # noqa: E402
     _cv,
     absolute_score,
     drawdown_score,
     return_score,
     select_primary,
 )
-from tune_function import new_score
+from tune_function import new_score  # noqa: E402
 
 
 def test_cv_stable_vs_spike() -> None:

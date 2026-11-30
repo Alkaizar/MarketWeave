@@ -47,12 +47,12 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 # HTML 模板行天然较长，不强制换行
-"scripts/generate_report.py" = ["E501"]
-"scripts/generate_multileg_report.py" = ["E501"]
-"scripts/generate_style_samples.py" = ["E501"]
-"scripts/generate_strangle_report.py" = ["E501"]
-"scripts/generate_home.py" = ["E501"]
-"scripts/generate_shortput_scan.py" = ["E501"]
+"scripts/web/generate_report.py" = ["E501"]
+"scripts/web/generate_multileg_report.py" = ["E501"]
+"scripts/web/generate_style_samples.py" = ["E501"]
+"scripts/web/generate_strangle_report.py" = ["E501"]
+"scripts/web/generate_home.py" = ["E501"]
+"scripts/web/generate_shortput_scan.py" = ["E501"]
 "scripts/shared/nav.py" = ["E501"]
 
 [tool.pytest.ini_options]

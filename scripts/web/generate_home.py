@@ -1,0 +1,445 @@
+"""生成首页 report.html（全站默认页）。
+
+内容主线：**基于行情的开仓建议**——按当前点位给出三标的的推荐方案与建议张数，
+并展示方案的具体档位规则。回测证据与策略入口下移作为依据。
+
+风格沿用研究首页：米色纸底、红色强调、Georgia 衬线标题、四栏 KPI、边框卡片、结论条。
+所有数字从 JSON 自动读取，不手写；advice.json 缺失时建议区不显示，不编造数据。
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+
+import yaml
+from generate_report import FAVICON, NAV_CSS, build_nav
+from select_primary import absolute_score  # 选主口径的唯一真相源：g(r)×h(dd)
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
+    if str(_d) not in sys.path:
+        sys.path.insert(0, str(_d))
+BT = PROJECT_ROOT / "outputs" / "backtest"
+OUTPUT = BT / "report.html"
+REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+
+# 展示名与标的顺序统一从 universe 读（参数化，新增标的无需改脚本）
+if str(Path(__file__).parent / "shared") not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent / "shared"))
+from universe import name as _symbol_name  # noqa: E402
+from universe import symbols as _universe_symbols  # noqa: E402
+
+SYMBOL_NAMES = {s: _symbol_name(s) for s in _universe_symbols()}
+
+
+def _pct(v: float | None) -> str:
+    return "—" if v is None else f"{v * 100:.1f}%"
+
+
+def _ratio(v: float | None) -> str:
+    return "—" if v is None else f"{v:.2f}"
+
+
+def _load(name: str) -> dict:
+    return json.loads((BT / name).read_text(encoding="utf-8"))
+
+
+def display_bands(variant: dict, spot: float) -> list[dict]:
+    """取方案展示用价格档位。
+
+    band 模式直接用注册表档位；formula 模式在标的价格范围采样函数值，
+    生成等价的展示区间表（当前比例与 advice 一致）。
+    """
+    params = variant["params"]
+    if "strategy.dynamic_floor.bands" in params:
+        return params["strategy.dynamic_floor.bands"]
+    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.contracts import resolve_floor
+
+    kwargs = {
+        "enabled": True,
+        "mode": "formula",
+        "formula_type": params["strategy.dynamic_floor.formula_type"],
+        "formula_ref": params["strategy.dynamic_floor.formula_ref"],
+    }
+    for key in ("formula_c", "formula_lambda", "formula_alpha", "formula_x0", "formula_b"):
+        fk = f"strategy.dynamic_floor.{key}"
+        if fk in params:
+            kwargs[key] = params[fk]
+    cfg = DynamicFloorParams(**kwargs)
+    ref = cfg.formula_ref
+    # 覆盖标的常见价格范围：0.5~1.8 倍参考价，8 档
+    points = [round(ref * x, 3) for x in (0.5, 0.7, 0.85, 1.0, 1.15, 1.3, 1.5, 1.8)]
+    return [{"upper": p, "ratio": round(resolve_floor(p - 1e-6, cfg), 4)} for p in points] + [
+        {"upper": 999.0, "ratio": 0.0}
+    ]
+
+
+def band_table(bands: list[dict], spot: float) -> str:
+    """渲染方案的价格区间→比例表，当前点位所在档高亮。"""
+    rows = []
+    prev = 0.0
+    current_marked = False
+    for b in bands:
+        upper, ratio = b["upper"], b["ratio"]
+        rng = f"≥ {prev:g}" if upper >= 999 else f"{prev:g} ~ {upper:g}"
+        hit = (not current_marked) and spot < upper
+        cls = ' class="hit"' if hit else ""
+        marker = '<td class="nowrap">← 当前</td>' if hit else '<td></td>'
+        if hit:
+            current_marked = True
+        rows.append(f"<tr{cls}><td>{rng}</td><td class='num'>{ratio * 100:.0f}%</td>"
+                    f"{marker}</tr>")
+        prev = upper
+    return "".join(rows)
+
+
+def build_html() -> str:
+    nav = build_nav("home")
+    put = _load("report_data.json")
+    # 稳健性结论按数据生成，避免调参后残留旧措辞
+    ledger = _load("trial_ledger.json") if (BT / "trial_ledger.json").exists() else None
+    wf = _load("walk_forward.json") if (BT / "walk_forward.json").exists() else None
+    registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+
+    advice_path = BT / "advice.json"
+    advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else None
+
+    symbols = list(put["symbols"])
+    # 顺序按 universe 配置，只显示有回测数据的标的
+    order = [s for s in _universe_symbols() if s in symbols]
+
+    # ===== 回测证据（下移作为依据）=====
+    put_perfs = {
+        s: put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"] for s in order
+    }
+    best_sym = max(order, key=lambda s: absolute_score(put_perfs[s]))
+    avg_ret = sum(p["total_return"] for p in put_perfs.values()) / len(order)
+    avg_dd = sum(p["max_drawdown"] for p in put_perfs.values()) / len(order)
+
+    # ===== 顶部三列：每标的行云 + 其自身决策指标 =====
+    snap_date = advice["meta"]["snapshot_date"] if advice else ""
+    snap_display = (f"{snap_date[:4]}-{snap_date[4:6]}-{snap_date[6:8]}"
+                    if len(snap_date) == 8 else snap_date)
+
+    # ===== 顶部三列：每标的行情 + 其自身决策指标 =====
+    # ===== 下方三卡：方案区间明细（文字上移、区间表下移，保证对齐） =====
+    decision_html = ""
+    advice_html = ""
+    if advice and advice.get("symbols"):
+        decision_cells = []
+        cards = []
+        plan_rows = []
+        for sym in order:
+            a = advice["symbols"].get(sym)
+            if not a:
+                continue
+            primary = a["primary"]
+            fam = registry["symbols"][sym]["families"][0]
+            variant = next(v for v in fam["variants"] if v["key"] == primary)
+            bands = display_bands(variant, a["spot"])
+
+            if a.get("status") != "ok":
+                decision_cells.append(
+                    f"<div class='dec-cell'><div class='dec-sym'>{sym}</div>"
+                    f"<div class='dec-warn'>{a.get('status', '数据缺失')}</div></div>"
+                )
+                cards.append(
+                    f"<div class='adv-card'><div class='adv-sym'>{sym}</div>"
+                    f"<div class='adv-warn'>{a.get('status', '数据缺失')}</div></div>"
+                )
+                continue
+
+            atm = a["atm"]
+            chg = a.get("change_pct")
+            chg_cls = "up" if (chg or 0) >= 0 else "down"
+            chg_txt = f"{'+' if (chg or 0) >= 0 else ''}{chg:.2%}" if chg is not None else "—"
+            margin = a["recommended_min_count"] * a["collateral_per_contract"]
+
+            # 顶部：该标的行情 + 其自身决策指标
+            decision_cells.append(
+                f"<div class='dec-cell'>"
+                f"<div class='dec-head'>"
+                f"<div class='dec-title'><span class='dec-sym'>{sym}</span>"
+                f"<span class='dec-name'>{SYMBOL_NAMES.get(sym, '')}</span></div>"
+                f"<div class='dec-quote'><span class='dec-spot'>{a['spot']:.3f}</span>"
+                f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
+                f"</div>"
+                f"<div class='dec-main'>"
+                f"<div class='dec-count'><span>建议张数</span>"
+                f"<b>{a['recommended_min_count']}</b><em>张</em></div>"
+                f"<div class='dec-metrics'>"
+                f"<div><span>预计权利金</span><b>¥{a['premium_total']:,.0f}</b></div>"
+                f"<div><span>保证金占用</span><b>¥{margin:,.0f}</b></div>"
+                f"<div><span>仓位比例</span><b>{a['floor_ratio']:.0%}</b></div>"
+                f"<div><span>拟合分</span><b>{absolute_score(put_perfs[sym]):.4f}</b></div>"
+                f"</div></div></div>"
+            )
+
+            # 下方：文字上移（方案/合约/权利金），区间表下移
+            cards.append(
+                f"<div class='adv-card'>"
+                f"<div class='adv-sym'>{sym} <span>{primary}</span></div>"
+                f"<div class='adv-plan'>{a['primary_label']}</div>"
+                f"<div class='adv-action'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · "
+                f"现价 {atm['current_price']:.4f} · 到期 {atm['maturity']}</div>"
+                f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
+                f"<span>账户权益 {a['equity']:,.0f}</span></div>"
+                f"<div class='adv-bands'><div class='adv-thead'>方案区间 → 仓位比例</div>"
+                f"<table>{band_table(bands, a['spot'])}</table></div>"
+                f"</div>"
+            )
+            plan_rows.append(
+                f"<tr><td><b>{sym}</b></td><td>{primary}</td>"
+                f"<td>{variant['label']}</td>"
+                f"<td class='num'>{a['floor_ratio']:.0%}</td>"
+                f"<td class='num'>{a['recommended_min_count']}</td>"
+                f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
+            )
+        decision_html = (
+            "<div class='decision-grid'>" + "".join(decision_cells) + "</div>"
+        )
+        advice_html = (
+            "<div class='advice-head'><h2>标的方案 · 区间与合约明细</h2>"
+            f"<span>数据基准日 {snap_display} · 按当前点位与策略参数测算，非投资建议</span></div>"
+            "<div class='advice-grid'>" + "".join(cards) + "</div>"
+            "<div class='plan-head'><h2>方案对照 · 区间与建议张数</h2></div>"
+            "<table class='plan-table'><thead><tr><th>标的</th><th>推荐方案</th><th>方案说明</th>"
+            "<th class='num'>当前比例</th><th class='num'>建议张数</th><th class='num'>拟合分</th>"
+            "</tr></thead><tbody>" + "".join(plan_rows) + "</tbody></table>"
+        )
+
+    # ===== 稳健性结论（数据驱动）=====
+    dsr_note = "各标的已做多重检验校正（DSR），结果见各报告页。"
+    if ledger and ledger.get("symbols"):
+        vals = {
+            s: rec["dsr"]["dsr_empirical"]
+            for s, rec in ledger["symbols"].items() if "dsr" in rec
+        }
+        if vals:
+            n_sig = sum(1 for v in vals.values() if v > 0.95)
+            n_none = sum(1 for v in vals.values() if v < 0.05)
+            dsr_note = (
+                f"{len(vals)} 标的已做多重检验校正（DSR）："
+                f"{n_sig} 个显著、{n_none} 个不显著。"
+            )
+    wf_note = ""
+    if wf and wf.get("symbols"):
+        n_pos = sum(1 for r in wf["symbols"].values() if r.get("both_positive"))
+        wf_note = f"分段检验：{n_pos}/{len(wf['symbols'])} 标的后段同为盈利，但参数由全样本调出、并非严格样本外。"
+
+    # ===== 回测证据（原策略卡片与结论）=====
+    put_rows = "".join(
+        f"<tr><td>{s}</td>"
+        f"<td class='num'>{_pct(put_perfs[s]['total_return'])}</td>"
+        f"<td class='num'>{absolute_score(put_perfs[s]):.4f}</td></tr>"
+        for s in order
+    )
+    sections = [
+        {
+            "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
+            "desc": "现金担保卖出认沽，三标的各自函数化拟合、独立回测互证。平原检验过滤孤峰，按拟合分选定主方案。",
+            "hero": f"{absolute_score(put_perfs[best_sym]):.4f}",
+            "hero_label": f"最优拟合分 · {best_sym}",
+            "sub": f"平均收益 {avg_ret:+.1%}",
+            "href": "report_shortput.html", "cta": "查看完整回测",
+            "table_head": "标的 / 收益 / 拟合分", "rows": put_rows,
+        },
+    ]
+    section_html = "".join(f"""
+<div class="entry-row">
+  <div class="entry-main">
+    <div class="entry-no">{x['no']}</div>
+    <div><h3>{x['name']}<span class="entry-en">{x['en']}</span></h3>
+      <p class="entry-desc">{x['desc']}</p>
+      <div class="entry-table"><div class="entry-thead">{x['table_head']}</div><table>{x['rows']}</table></div>
+    </div>
+  </div>
+  <div class="entry-stat"><div class="entry-hero">{x['hero']}</div>
+    <div class="entry-hero-label">{x['hero_label']}</div><div class="entry-sub">{x['sub']}</div></div>
+  <a class="entry-cta" href="{x['href']}">{x['cta']} →</a>
+</div>""" for x in sections)
+
+
+    css = f"""
+:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
+{NAV_CSS}
+.wrap {{ max-width:1180px; margin:0 auto; padding:52px 32px 76px; }}
+.kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
+  text-transform:uppercase; margin-bottom:16px; }}
+h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
+.lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
+.rule {{ height:2px; background:var(--ink); }}
+.decision-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:6px 0 8px; }}
+.dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
+.dec-head {{ padding-bottom:10px; border-bottom:1px solid var(--rule); }}
+.dec-title {{ display:flex; align-items:baseline; gap:8px; }}
+.dec-sym {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--ink); }}
+.dec-name {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.dec-quote {{ display:flex; align-items:baseline; gap:10px; margin-top:3px; }}
+.dec-spot {{ font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }}
+.dec-chg {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700;
+  font-variant-numeric:tabular-nums; }}
+.dec-chg.up {{ color:var(--accent); }} .dec-chg.down {{ color:#16705a; }}
+.dec-main {{ display:grid; grid-template-columns:112px 1fr; gap:12px; margin-top:12px; align-items:center; }}
+.dec-count {{ border-right:1px solid var(--rule); }}
+.dec-count span, .dec-metrics span {{ display:block; font-family:Arial,sans-serif;
+  font-size:9px; color:var(--muted); letter-spacing:.5px; }}
+.dec-count b {{ font-size:30px; line-height:1.1; color:var(--accent); font-weight:700; }}
+.dec-count em {{ font-family:Arial,sans-serif; font-size:12px; color:var(--muted); font-style:normal; margin-left:4px; }}
+.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:9px 8px; }}
+.dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
+  font-variant-numeric:tabular-nums; }}
+.dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
+@media (max-width:900px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
+@media (max-width:640px) {{ .dec-main {{ grid-template-columns:100px 1fr; }} }}
+.asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
+  margin:40px 0 14px; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
+.advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  text-transform:uppercase; margin:0; font-weight:700; }}
+.advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.advice-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:8px; }}
+.adv-card {{ border:1px solid var(--rule); padding:16px 18px; background:rgba(255,255,255,.35); }}
+.adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
+.adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
+.adv-plan, .adv-pos {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:10px; line-height:1.6; }}
+.adv-row {{ display:flex; justify-content:space-between; font-family:Arial,sans-serif;
+  font-size:10px; color:var(--muted); margin-top:10px; border-top:1px solid var(--rule); padding-top:8px; }}
+.adv-pnl {{ font-family:Arial,sans-serif; font-size:16px; font-weight:700; margin-top:10px; }}
+.adv-pnl.up {{ color:var(--accent); }} .adv-pnl.down {{ color:#16705a; }}
+.adv-pnl small {{ font-size:10px; font-weight:400; color:var(--muted); }}
+.adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:8px;
+  padding-top:8px; border-top:1px solid var(--rule); line-height:1.6; }}
+.adv-action b {{ display:inline-block; max-width:13em; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; vertical-align:bottom; }}
+.adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
+.adv-bands {{ margin-top:12px; }}
+.adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
+  color:var(--muted); margin-bottom:3px; }}
+.adv-bands table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10px; }}
+.adv-bands th, .adv-bands td {{ padding:3px 6px 3px 0; border-bottom:1px solid var(--rule); }}
+.adv-bands tr.hit td {{ background:rgba(184,39,45,.10); color:var(--accent); font-weight:700; }}
+.adv-bands .nowrap {{ white-space:nowrap; text-align:right; }}
+.plan-head {{ margin:34px 0 10px; border-bottom:1px solid var(--ink); padding-bottom:8px; }}
+.plan-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  text-transform:uppercase; margin:0; font-weight:700; }}
+.plan-table {{ font-family:Arial,sans-serif; font-size:12px; margin-bottom:8px; }}
+.plan-table th {{ font-size:10px; }}
+.plan-table td {{ padding:9px 4px; }}
+@media (max-width:900px) {{ .advice-grid {{ grid-template-columns:1fr; }}
+  .plan-table {{ font-size:11px; }} }}
+.entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
+  margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
+.entries-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
+  text-transform:uppercase; margin:0; font-weight:700; }}
+.entries-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
+.entries {{ border-top:none; }}
+.entry-row {{ display:grid; grid-template-columns:minmax(0,1fr) 160px 130px; gap:20px;
+  align-items:center; padding:22px 0; border-bottom:1px solid var(--rule); }}
+.entry-main {{ display:grid; grid-template-columns:44px minmax(0,1fr); gap:14px; }}
+.entry-no {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--accent);
+  letter-spacing:2px; padding-top:3px; }}
+.entry-main h3 {{ font-size:22px; margin:0 0 2px; font-weight:700; }}
+.entry-en {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); letter-spacing:1px;
+  text-transform:uppercase; margin-left:10px; font-weight:400; }}
+.entry-desc {{ font-family:Arial,sans-serif; font-size:11px; line-height:1.6; color:#555; margin:0 0 10px; }}
+.entry-table {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.entry-thead {{ font-size:9px; letter-spacing:1px; text-transform:uppercase;
+  color:var(--muted); margin-bottom:4px; }}
+.entry-table table {{ font-size:11px; width:100%; border-collapse:collapse; }}
+.entry-table th, .entry-table td {{ padding:4px 10px 4px 0; text-align:left; white-space:nowrap; }}
+.entry-table td.num {{ text-align:right; }}
+.entry-stat {{ text-align:right; }}
+.entry-hero {{ font-size:32px; font-weight:700; color:var(--accent); line-height:1; }}
+.entry-hero-label {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:6px; }}
+.entry-sub {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:4px; }}
+.entry-cta {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--accent);
+  text-decoration:none; border:1px solid var(--accent); padding:10px 12px; text-align:center;
+  white-space:nowrap; }}
+.entry-cta:hover {{ background:var(--accent); color:var(--paper); }}
+table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
+th {{ border-bottom:1px solid var(--ink); padding:7px 4px; text-align:left; font-weight:600; font-size:11px; }}
+td {{ border-bottom:1px solid var(--rule); padding:8px 4px; }}
+.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
+.entry {{ display:inline-flex; align-items:center; gap:8px; margin-top:20px;
+  font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--accent);
+  text-decoration:none; border-bottom:2px solid var(--accent); padding-bottom:3px; }}
+.entry:hover {{ background:rgba(184,39,45,.06); }}
+.note {{ border-left:4px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:16px 20px; margin-top:40px; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
+.src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:28px; }}
+@media (max-width:860px) {{ .entry-row {{ grid-template-columns:minmax(0,1fr) 120px; }}
+  .entry-cta {{ grid-column:1 / -1; }} }}
+@media (max-width:640px) {{ .entry-row {{ grid-template-columns:1fr; gap:12px; }}
+  .entry-stat {{ text-align:left; }}
+  .entries-head {{ display:block; }} .entries-head span {{ display:block; margin-top:6px; }}
+  .verdict {{ padding:16px 18px; }} .verdict p {{ font-size:13px; }} }}
+@media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
+  .wrap {{ padding-top:32px; padding-bottom:48px; }}
+  h1 {{ font-size:25px; line-height:1.35; letter-spacing:-.5px; word-break:break-all; }}
+  .kicker {{ font-size:9px; letter-spacing:1px; line-height:1.6; overflow-wrap:anywhere; }}
+  .lede {{ font-size:14px; line-height:1.7; margin-bottom:28px; }}
+  .decision-grid {{ gap:10px; }}
+  .dec-cell {{ padding:12px 14px 14px; }}
+  .dec-head {{ gap:8px; }}
+  .dec-spot {{ font-size:20px; }}
+  .dec-main {{ grid-template-columns:92px 1fr; gap:10px; }}
+  .dec-count b {{ font-size:26px; }}
+  .dec-metrics {{ gap:8px 6px; }}
+  .dec-metrics b {{ font-size:13px; }}
+  .advice-head {{ display:block; }}
+  .advice-head span {{ display:block; margin-top:6px; line-height:1.5; }}
+  .plan-table {{ font-size:10px; }}
+  .plan-table th, .plan-table td {{ padding:7px 2px; }}
+  .verdict {{ margin-top:28px; }} }}
+"""
+
+
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ETF 期权卖沽：基于行情的开仓建议</title><style>{css}</style></head><body>
+{nav}
+<div class="wrap">
+  <div class="kicker">ETF Options · Market-Driven Position Planning · {date.today().isoformat()}</div>
+  <h1>ETF 期权卖沽：开仓方案与仓位测算</h1>
+  <div class="lede">以最新行情为输入，给出三标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。<br><span class="asof">行情基准日 {snap_display} · 公开源快照</span></div>
+
+  <div class="rule"></div>
+{decision_html}
+
+{advice_html}
+
+  <div class="verdict">
+    <div class="verdict-kicker">依据 · The Evidence</div>
+    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，拟合分最高 {absolute_score(put_perfs[best_sym]):.4f}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"三标的卡玛均低于 1（收益未覆盖历史最大回撤），仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
+  </div>
+
+  <div class="entries-head"><h2>回测证据 · 卖沽研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
+  <div class="entries">
+{section_html}
+  </div>
+
+  <div class="note"><strong>方法边界</strong>：建议张数按当前点位对应的仓位区间与账户权益测算，是策略规定的新开仓参考，不是回测中的真实持仓——真实持仓是历史移仓累积的结果，张数可能更多。卖沽承担单边下行风险，最大回撤来自标的持续下跌。{dsr_note}{wf_note}本页仅作样本内探索，<b>不构成投资建议</b>。方法边界见各页末章。</div>
+  <div class="src">行情来源：公开源日度快照（新浪 ETF 日 K + 期权链）· 方案来源：全样本回测定稿主方案 · 口径与更新机制见 docs/public_data_update.md · 生成于 {date.today().isoformat()}</div>
+</div>
+</body></html>
+"""
+
+
+def main() -> None:
+    OUTPUT.write_text(build_html(), encoding="utf-8")
+    print(f"首页已生成: {OUTPUT}")
+
+
+if __name__ == "__main__":
+    main()

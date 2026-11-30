@@ -4,15 +4,22 @@ from __future__ import annotations
 
 import itertools
 import math
+import sys
+from pathlib import Path
 
 import pytest
-from scipy.stats import norm
-from scripts.deflated_sharpe import (
+
+_scr = Path(__file__).resolve().parents[1] / "scripts"
+for _d in (_scr, _scr / "options", _scr / "web", _scr / "shared"):
+    sys.path.insert(0, str(_d))
+
+from deflated_sharpe import (  # noqa: E402
     EULER_GAMMA,
     deflated_sharpe_ratio,
     expected_max_sharpe,
     sharpe_from_returns,
 )
+from scipy.stats import norm  # noqa: E402
 
 
 def test_expected_max_sharpe_matches_definition() -> None:

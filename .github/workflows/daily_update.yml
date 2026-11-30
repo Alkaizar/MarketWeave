@@ -35,15 +35,15 @@ jobs:
 
       - name: Fetch public snapshot
         # 拉当日 ETF 日K + 期权链快照；接口偶发抖动由脚本内重试处理
-        run: python scripts/fetch_public_daily.py
+        run: python scripts/options/fetch_public_daily.py
 
       - name: Merge incremental data into repo feed
         # 当日增量追加到独立数据源（幂等），T+1 回填前一日 settle
-        run: python scripts/merge_public_daily.py
+        run: python scripts/options/merge_public_daily.py
 
       - name: Generate portfolio advice
         # 从已定稿方案参数 + 最新快照测算新开仓建议张数
-        run: python scripts/generate_advice.py
+        run: python scripts/options/generate_advice.py
 
       - name: Validate advice
         # 闸门：无任何标的成功估值则中止，不提交半成品

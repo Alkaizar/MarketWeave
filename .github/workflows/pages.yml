@@ -40,9 +40,9 @@ jobs:
         # 卖宽跨暂时隐藏（口径待复核）：不生成宽跨页面，其余脚本保留。
         # 恢复时取消 config/report_categories.yaml 的 strangle 注释并加回下一行。
         run: |
-          python scripts/generate_report.py
-          python scripts/generate_shortput_scan.py
-          python scripts/generate_home.py
+          python scripts/web/generate_report.py
+          python scripts/web/generate_shortput_scan.py
+          python scripts/web/generate_home.py
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

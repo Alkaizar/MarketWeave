@@ -9,7 +9,10 @@ import pytest
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-from generate_report import build_nav, load_categories
+_scr = Path(__file__).resolve().parents[2] / "scripts"
+for _d in (_scr, _scr / "options", _scr / "web", _scr / "shared"):
+    sys.path.insert(0, str(_d))
+from generate_report import build_nav, load_categories  # noqa: E402
 
 
 def test_categories_structure() -> None:
