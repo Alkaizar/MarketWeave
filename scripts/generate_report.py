@@ -442,36 +442,22 @@ def build_html(symbol: str) -> str:
     first_day, last_day = equity["dates"][0], equity["dates"][-1]
     today = date.today().isoformat()
 
-    # 主表入选规则（可沿用到其他标的/策略）：
-    #   1. 主方案  2. Calmar 最高  3. 收益最高  4. 每个策略族的代表  5. 两个基准
-    others = [k for k in variants if k != primary_key]
-    calmar_key = max(
-        others,
-        key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9,
-        default=None,
+    # 风险收益表入选规则（2026-11-30 标准化）：
+    #   注册表 report_variants 的全部函数方案（按 score 降序）+ 2 个基准。
+    #   注册表是唯一真相源——新增/删除方案只改注册表，三标的表自动一致。
+    #   旧的 calmar/return/族代表隐式挑选是离散时代多族并存的产物，已废弃。
+    main_keys = sorted(
+        variants,
+        key=lambda k: variants[k].get("fit", {}).get("score", 0),
+        reverse=True,
     )
-    return_key = max(
-        (k for k in others if k != calmar_key),
-        key=lambda k: variants[k]["perf"]["total_return"],
-        default=None,
-    )
-    main_keys = [primary_key]
-    for k in (calmar_key, return_key):
-        if k and k not in main_keys:
-            main_keys.append(k)
-    seen_families = {variants[k]["family"] for k in main_keys}
-    for k in others:
-        # 族代表只补 role=peer 的跨策略对照；sensitivity（如固定比例基线）进折叠区
-        if variants[k]["role"] == "peer" and variants[k]["family"] not in seen_families:
-            main_keys.append(k)
-            seen_families.add(variants[k]["family"])
-    collapsed_keys = [k for k in variants if k not in main_keys]
+    # 防御：若某变体无 score（如基准混入），按总收益兜底排序并保证主方案在内
+    if primary_key not in main_keys:
+        main_keys.insert(0, primary_key)
 
-    # 曲线与明细只放跨族对照，避免线条和按钮过多
-    peer_keys = [
-        k for k, v in variants.items()
-        if v["role"] == "peer" and v["family"] != primary["family"]
-    ]
+    # 曲线与明细放全部族内函数对照（与风险收益表同一批方案，规则统一）。
+    # 离散时代"只放跨族对照"的限制已废弃——现在同族函数对照正是要展示的内容。
+    peer_keys = [k for k in main_keys if k != primary_key]
 
     def perf_row(key: str, label: str, sub: str) -> str:
         v = variants[key]
@@ -481,25 +467,17 @@ def build_html(symbol: str) -> str:
             + _perf_cells(v["perf"]) + "</tr>"
         )
 
-    # 全部标签按实际绩效排名生成，不硬编码"Calmar 最高"——
-    # 调参或口径修正后主方案未必仍是最优，标签必须跟着数据走。
-    ranked_calmar = sorted(
-        variants, key=lambda k: variants[k]["perf"].get("calmar_ratio") or -9, reverse=True
-    )
-    ranked_return = sorted(
-        variants, key=lambda k: variants[k]["perf"]["total_return"], reverse=True
-    )
-    top_calmar, top_return = ranked_calmar[0], ranked_return[0]
-
+    # 标签显示角色与新评分 score——score 来自 function_tuning（真相源），
+    # 不再硬编码"Calmar 最高/收益最高"（那是旧评分口径）。
     def reason(key: str) -> str:
-        tags = []
-        if key == primary_key:
-            tags.append("主方案")
-        if key == top_calmar:
-            tags.append("Calmar 最高")
-        if key == top_return:
-            tags.append("收益最高")
-        return " · ".join(tags) or "同类代表"
+        v = variants[key]
+        role = "主方案" if key == primary_key else "族内对照"
+        fit = v.get("fit", {})
+        score = fit.get("score")
+        tag = f"{role} · 拟合分 {score:.4f}" if score is not None else role
+        if fit.get("plateau") is False:
+            tag += " · 孤峰保留"
+        return tag
 
     perf_rows: list[str] = []
     for key in main_keys:
@@ -528,59 +506,6 @@ def build_html(symbol: str) -> str:
             + cells + "</tr>"
         )
     perf_table = "\n".join(perf_rows)
-
-    # 折叠区：未入选主表的方案，补参数说明
-    def param_summary(v: dict) -> str:
-        family = v["family"]
-        bands = v.get("params", {}).get(f"strategy.{family}.bands", [])
-        if not bands:
-            params = v.get("params", {})
-            return (
-                f"下限 {params.get('strategy.collateral_ratio', 0):.0%} / "
-                f"上限 {params.get('strategy.max_collateral_ratio', 0):.0%}，静态不分档"
-            )
-        unit = "张" if family == "count_by_price" else "%"
-        key = "count" if family == "count_by_price" else "ratio"
-        vals = []
-        for b in bands:
-            if b["upper"] >= 999:
-                continue
-            val = b[key] * 100 if unit == "%" else b[key]
-            vals.append(f"{val:g}{unit}")
-        return " / ".join(vals) + (" → 0" if unit == "%" else " → 0张")
-
-    collapsed_rows: list[str] = []
-    for key in collapsed_keys:
-        v = variants[key]
-        collapsed_rows.append(
-            "<tr>"
-            f"<td><strong>{v['label']}</strong></td>"
-            f"<td>{param_summary(v)}</td>"
-            + _perf_cells(v["perf"]) + "</tr>"
-        )
-    # 策略实验行：复用同一表头，第二列只放简短标识，详细机制写在表下文字
-    experiment_details: list[str] = []
-    # 实验基于 159915 运行，未在其他标的上重跑——避免张冠李戴
-    experiments_for_page = data.get("experiments", []) if symbol == "159915" else []
-    for exp in experiments_for_page:
-        collapsed_rows.append(
-            "<tr>"
-            f"<td><strong>实验 · {exp['label']}</strong></td>"
-            f"<td>{exp['param']}</td>"
-            + _perf_cells(exp["perf"]) + "</tr>"
-        )
-        detail = exp.get("group_detail", exp["detail"])
-        if detail not in experiment_details:
-            experiment_details.append(detail)
-    collapsed_table = "\n".join(collapsed_rows)
-    # 表下机制说明按实验组去重（A/D 各一条，不逐参数重复）
-    # 无实验时整段不渲染：2026-11-30 全面函数化后，旧实验以离散方案为基准已移除
-    experiment_section = ""
-    if experiment_details:
-        experiment_section = (
-            "<p class='hint' style='margin-top:14px;'><strong>实验机制说明</strong></p>"
-            "<ul class='note'>" + "".join(f"<li>{d}</li>" for d in experiment_details) + "</ul>"
-        )
 
     # 参数敏感 / 函数对照：
     # 全部函数化后没有 band 区间，改出"函数对照表"（公式+参数+分数）；
@@ -657,8 +582,12 @@ def build_html(symbol: str) -> str:
     curve_specs = [
         (_legend_name(primary["label"]), "primary", "#c0392b", 2),
     ]
-    for key in peer_keys:
-        curve_specs.append((_legend_name(variants[key]["label"]), key, "#16855a", 1.5))
+    peer_colors = ["#16855a", "#b8860b", "#8e44ad", "#d35400", "#2c7fb8", "#7f8c8d"]
+    for idx, key in enumerate(peer_keys):
+        curve_specs.append((
+            _legend_name(variants[key]["label"]),
+            key, peer_colors[idx % len(peer_colors)], 1.5,
+        ))
     curve_specs.append((_legend_name(benchmarks["atm_roll"]["label"]), "atm", "#2980b9", 1.5))
     curve_specs.append((_legend_name(benchmarks["buy_hold"]["label"]), "bh", "#999", 1.5))
 
@@ -680,24 +609,15 @@ def build_html(symbol: str) -> str:
         )
     series_js_text = ", ".join(series_js)
 
-    # 明细表：主方案 + 跨策略对照 + ATM
+    # 明细表：主方案 + 族内函数对照 + ATM 基准
+    # 2026-11-30 标准化：不再加入离散时期实验（已移除）
     short_names = {
-        "primary": "主方案 · 动态保证金率",
+        "primary": f"主方案 · {primary['label']}",
         "atm": "基准 · ATM 移仓",
-        "count_pyramid_50": "对照 · 倒金字塔分档",
-        "count_linear_30": "对照 · 等差分档",
     }
     detail_specs = [("primary", short_names["primary"], primary["trades"])]
     for key in peer_keys:
-        detail_specs.append((key, short_names.get(key, variants[key]["label"]), variants[key]["trades"]))
-    # 收益最优的两个实验加入明细（价格分位500日 / 趋势过滤MA20）
-    for target, short in (
-        ("价格分位 500日", "实验 · 价格分位"),
-        ("趋势过滤 MA20", "实验 · 趋势过滤"),
-    ):
-        exp = next((e for e in experiments_for_page if e["label"] == target), None)
-        if exp:
-            detail_specs.append((f"exp_{exp['group']}", short, exp["trades"]))
+        detail_specs.append((key, variants[key]["label"], variants[key]["trades"]))
     # 基准放最后
     detail_specs.append(("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]))
     detail_rows = "\n".join(
@@ -916,20 +836,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
 </div>
-
-<details class="mobile-hide">
-<summary>完整对照与实验记录（点击展开）</summary>
-<div class="panel">
-<p class="hint">主表按"同类只留一个 + 收益/卡玛最优必留"筛选。以下方案未入选主表，保留作反面证据与调参记录；参数含义见第二列。</p>
-<div class="table-wrap">
-<table class="compare">
-<tr><th>方案 Strategy</th><th>参数 Parameters</th><th class="num">累计收益</th><th class="num">年化</th><th class="num">最大回撤</th><th class="num">卡玛比率</th><th class="num">胜率</th><th class="num">已实现损益</th><th class="num">滚仓现金流</th></tr>
-{collapsed_table}
-</table>
-</div>
-{experiment_section}
-</div>
-</details>
 
 <h2 class="mobile-hide">函数对照<span class="en">Function Comparison · 族内方案</span></h2>
 <div class="panel mobile-hide">

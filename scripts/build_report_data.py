@@ -115,6 +115,20 @@ def build_symbol(symbol: str, registry: dict) -> dict:
     variants = all_variants(registry, report_only=True)
     results: dict[str, dict] = {}
 
+    # 函数化评分：从调参证据读取 score/CV，供报告按 score 排序展示。
+    # 数据链标准化：score 的真相源是 function_tuning_{symbol}.json，不在报告里重算。
+    tuning_path = OUTPUT.parent / f"function_tuning_{symbol}.json"
+    tuning_scores: dict[str, dict] = {}
+    if tuning_path.exists():
+        tuning = json.loads(tuning_path.read_text(encoding="utf-8"))
+        for kind, res in tuning.get("results", {}).items():
+            if res.get("feasible"):
+                tuning_scores[f"{kind}_{symbol}"] = {
+                    "score": res["score"],
+                    "neighbor_cv": res["neighbor_cv"],
+                    "plateau": res.get("plateau", False),
+                }
+
     # 一次预处理、全变体复用：prepare_data 约 3s，逐变体重载会浪费数分钟
     pre_cfg = load_backtest_config()
     pre_cfg.backtest.symbol = symbol
@@ -160,6 +174,7 @@ def build_symbol(symbol: str, registry: dict) -> dict:
             "role": v["role"],
             "note": v["note"],
             "params": v.get("params", {}),
+            "fit": tuning_scores.get(key, {}),
             "perf": result.performance.to_dict(),
             "trades": result.strategy.trades_frame().to_dict("records"),
         }
