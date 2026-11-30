@@ -905,12 +905,6 @@ def build_overview_html(kind: str) -> str:
 
     best_overall_sym = max(symbols, key=lambda s: absolute_score(primaries[s]["perf"]))
     top = primaries[best_overall_sym]["perf"]
-    # 同一参数组跨标的的最大收益差——"档位不可套用"的量化证据
-    common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
-    spread = 0.0
-    for key in common_keys:
-        rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
-        spread = max(spread, max(rs) - min(rs))
     # 全站统一报头导航（与详情页/多策略页共用 build_nav）
     nav_html = build_nav("shortput_overview")
 
@@ -922,9 +916,9 @@ def build_overview_html(kind: str) -> str:
             f"<tr><td class='rank'>#{rank}</td>"
             f"<td class='code'>{sym}</td>"
             f"<td class='plan'>{primaries[sym]['label']}</td>"
+            f"<td class='num'>{absolute_score(p):.4f}</td>"
             f"<td class='num up'>{_fmt_pct(p['total_return'])}</td>"
             f"<td class='num'>{_fmt_pct(p['max_drawdown'])}</td>"
-            f"<td class='num'>{_fmt_ratio(p.get('calmar_ratio'))}</td>"
             f"<td class='go'><a href='report_{sym}.html'>详情 →</a></td></tr>"
         )
 
@@ -947,13 +941,14 @@ def build_overview_html(kind: str) -> str:
         matrix_rows.append(f"<tr><td>{kind}{marker}</td>{cells}</tr>")
     matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
 
-    # 关键发现
+    # 关键发现：按「结论 → 证据 → 边界」三层组织。
+    # 落选函数的逐条收益不再是"发现"，移到下方函数横向矩阵统一呈现。
     findings = []
     worst_dd = max(symbols, key=lambda s: abs(primaries[s]["perf"]["max_drawdown"]))
     all_positive = all(primaries[s]["perf"]["total_return"] > 0 for s in symbols)
     findings.append(
-        f"主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>取得正收益；"
-        f"收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。"
+        f"<span class='flayer'>结论</span>主方案在 <strong>{'全部' if all_positive else '部分'}标的</strong>"
+        f"取得正收益；收益最高 <strong>{best_sym} {_fmt_pct(primaries[best_sym]['perf']['total_return'])}</strong>。"
     )
     # 逐标的与买入持有比回撤，按实际结果措辞——不能硬编码"均显著低于"
     dd_better = [
@@ -969,31 +964,27 @@ def build_overview_html(kind: str) -> str:
     else:
         dd_text = "各标的回撤均未低于同期买入持有。"
     findings.append(
-        f"回撤最深：{worst_dd} {_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；{dd_text}"
+        f"<span class='flayer'>结论</span>回撤最深：{worst_dd} "
+        f"{_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；{dd_text}"
     )
-    if common_keys:
-        diffs = []
-        for key in common_keys:
-            rs = [data["symbols"][s]["variants"][key]["perf"]["total_return"] for s in symbols]
-            diffs.append((max(rs) - min(rs), rs))
-        spread, rs = max(diffs)
-        if spread > 0.2:
-            findings.append(
-                f"同一参数组跨标的收益差达 {_fmt_pct(spread)}（{_fmt_pct(min(rs))} ~ {_fmt_pct(max(rs))}）——"
-                "<strong>档位不可跨标的套用</strong>。"
-            )
-    all_keys = set().union(*(set(data["symbols"][s]["variants"]) for s in symbols))
-    extras = all_keys - common_keys
-    if extras:
-        detail = "；".join(
-            f"{sym} {data['symbols'][sym]['variants'][k]['label'].split('（')[0]} "
-            f"{_fmt_pct(data['symbols'][sym]['variants'][k]['perf']['total_return'])}"
-            for k in sorted(extras)
-            for sym in symbols
-            if k in data["symbols"][sym]["variants"]
-        )
-        findings.append(f"<strong>各标的专属调优</strong>：{detail}。")
-    findings.append("权益曲线按结算价逐日重估持仓市值（卖方为负），反映浮亏；滑点 0、结算价成交。口径见工程说明。")
+    # 证据层：三标的选出三种不同函数 + 同一函数跨标的收益差——参数不可套用
+    kinds = [
+        data["symbols"][s]["variants"][data["symbols"][s]["primary"]]
+        .get("params", {}).get("strategy.dynamic_floor.formula_type", "—")
+        for s in symbols
+    ]
+    unique_kinds = sorted(set(kinds))
+    findings.append(
+        f"<span class='flayer'>证据</span>三标的分别拟合出 "
+        f"<strong>{'、'.join(unique_kinds)}</strong> 等不同函数（见拟合页），"
+        "印证<strong>函数与参数不可跨标的套用</strong>；下方横向矩阵给出逐函数对比。"
+    )
+    # 边界层：口径说明，避免读者把样本内结果当显著优势
+    findings.append(
+        "<span class='flayer'>边界</span>权益按结算价逐日重估持仓市值（卖方为负），"
+        "滑点 0、结算价成交；所有参数由全样本拟合，属样本内探索，"
+        "DSR 与分段检验见详情页「方法边界」。"
+    )
     findings_html = "".join(
         f'<div class="finding"><span class="fnum">{i:02d}</span><span>{t}</span></div>'
         for i, t in enumerate(findings, 1)
@@ -1042,6 +1033,9 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 .finding:last-child { border-bottom:none; }
 .fnum { font-family:Arial,sans-serif; font-size:11px; font-weight:700; color:var(--accent);
   min-width:26px; padding-top:2px; flex-shrink:0; }
+.flayer { display:inline-block; font-family:Arial,sans-serif; font-size:10px; font-weight:700;
+  color:var(--paper); background:var(--muted); border-radius:2px; padding:1px 5px;
+  margin-right:7px; vertical-align:1px; letter-spacing:.5px; }
 .toc { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:34px;
   border-top:1px solid var(--rule); padding-top:14px; }
 .toc a { color:var(--ink); text-decoration:none; margin-right:16px; }
@@ -1081,9 +1075,9 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
-    <div class="k"><span class="kl">最优方案 · 标的</span><span class="kv">{best_overall_sym}</span><span class="ks">综合分最高 · 收益50%+卡玛50%</span></div>
+    <div class="k"><span class="kl">最优方案 · 标的</span><span class="kv">{best_overall_sym}</span><span class="ks">拟合分 {absolute_score(top):.4f} · g(r)×h(dd)</span></div>
     <div class="k"><span class="kl">该方案收益率</span><span class="kv up">{_fmt_pct(top['total_return'])}</span><span class="ks">累计收益</span></div>
-    <div class="k"><span class="kl">该方案卡玛</span><span class="kv">{_fmt_ratio(top['calmar_ratio'])}</span><span class="ks">收益 / 最大回撤</span></div>
+    <div class="k"><span class="kl">该方案拟合分</span><span class="kv">{absolute_score(top):.4f}</span><span class="ks">收益与回撤各一次</span></div>
     <div class="k"><span class="kl">该方案最大回撤</span><span class="kv">{_fmt_pct(top['max_drawdown'])}</span><span class="ks">历史最深回撤</span></div>
   </div>
 
@@ -1097,7 +1091,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     <h2>标的概览</h2>
     <p class="hint">各标的独立回测的主方案对比，点击行尾进入完整详情页</p>
     <table class="symbol-table">
-      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="num">卡玛</th><th class="go">详情</th></tr></thead>
+      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">拟合分</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="go">详情</th></tr></thead>
       <tbody>{symbol_rows}</tbody>
     </table>
   </section>
@@ -1111,7 +1105,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     </table>
   </section>
 
-  <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">稳健性矩阵</a>
+  <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">函数横向矩阵</a>
     <a href="report_fit.html">拟合 · 函数定义与选择 →</a></div>
   <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
