@@ -1,0 +1,9 @@
+# ETF 现货策略标的清单（与期权 config/options/etf_universe.yaml 各自独立）
+#
+# 只登记要做现货策略的标的。新增标的只改这里，不改期权配置。
+# 数据路径固定为 data/{symbol}/etf_daily.csv，由 ETF 窗口只读使用。
+
+universe:
+  - symbol: "510300"
+    name: "沪深300ETF"
+    etf_code: "510300.SH"

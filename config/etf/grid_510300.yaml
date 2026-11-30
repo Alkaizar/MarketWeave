@@ -1,0 +1,56 @@
+# 网格交易 study 配置（510300）
+#
+# 术语按 config/etf/README.md：family / specification / configuration
+#   study → trial → candidate。本文件是一份 study 的完整配置：
+#   setup 固定，signal_params 里列出搜索维度，由 study 展开为若干 trial。
+
+family: grid
+
+setup:
+  symbol: "510300"
+  data: "data/510300/etf_daily.csv"
+  capital: 1000000          # 初始资金 100 万
+  commission: 0.0001        # 佣金万 1
+  min_commission: 0         # 免五
+  slippage: 0.0             # 无滑点
+  stamp_tax: 0.0            # ETF 免印花税
+  benchmark: buy_and_hold
+  is_start: "2019-12-23"    # 样本内：调参
+  is_end: "2023-12-31"
+  oos_start: "2024-01-01"   # 样本外：仅最终验证，不参与寻优
+  oos_end: "2026-11-27"
+
+# 固定假设：不进搜索空间（避免未来函数与乐观偏差）
+fixed:
+  trigger: close_cross      # 收盘价穿越格子触发
+  fill: close               # 按当日收盘价成交
+  on_breakout: hold         # 越界：持仓不补不卖
+  reset: none               # 不重置网格
+  stop_loss: none           # 不止损
+
+# 搜索维度：每个维度取值由 study 笛卡尔展开，每个组合 = 1 trial
+search:
+  center: [fixed, ma20, ma60, boll_mid]
+  step_type: [pct_1, pct_2, sigma_10, sigma_20]
+  bands: [pct_15, pct_20, sigma_3]   # boll_mid 规格强制用 sigma_2（布林 ±2σ），见引擎
+  sizing: [equal_shares, equal_amount, pyramid]
+  init_position: [0.30, 0.50, 0.70]
+
+# 派生规则（不搜索，写死以便复现）
+derived:
+  sigma_window: 60          # σ 用过去 60 日收盘价标准差
+  grid_count: 15            # 固定格数，避免与格宽交互爆炸
+  share_per_grid: 1000      # 等份额：每格 1000 份
+  amount_per_grid: 20000    # 等金额：每格 2 万元
+  pyramid_base: 10000       # 金字塔：首格 1 万，每下一格 ×1.2
+  pyramid_factor: 1.2
+
+# 选主与检验
+selection:
+  fitness: calmar           # IS 上按卡玛选主
+  require_positive_oos: true
+  plateau:
+    cv_max: 0.15
+    worst_neighbor_ratio: 0.75
+  dsr:
+    trials_n_from_ledger: true
