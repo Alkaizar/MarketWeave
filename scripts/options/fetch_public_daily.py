@@ -41,11 +41,13 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 DATA = PROJECT_ROOT / "data"
 OUT_BASE = DATA / "_public_snapshot"
-from universe import advice_symbols, exchange, public_code, quote_only_symbols  # noqa: E402
+from universe import exchange, public_code, quote_only_symbols, registry_symbols  # noqa: E402
 
-# 回测标的抓 ETF + 期权；quote_only 标的（如 588000）只抓 ETF 行情
-FULL_SYMBOLS = list(advice_symbols())
-QUOTE_SYMBOLS = [s for s in quote_only_symbols() if s not in FULL_SYMBOLS]
+# 注册表标的有定稿回测方案，必须抓 ETF + 期权（含首次建立 feed 的标的）。
+# 不能用 advice_symbols() 作抓取范围：它只认已有 option_contracts.csv 的标的，
+# 新标的会永远卡在"没有文件所以不抓"的死锁里。
+FULL_SYMBOLS = [s for s in registry_symbols() if s not in quote_only_symbols()]
+QUOTE_SYMBOLS = list(quote_only_symbols())
 SYMBOLS = {s: public_code(s) for s in FULL_SYMBOLS + QUOTE_SYMBOLS}
 EX_SYMBOLS = {s: exchange(s) for s in FULL_SYMBOLS}
 UA = {

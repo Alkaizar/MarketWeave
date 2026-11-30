@@ -31,10 +31,11 @@ SNAP_BASE = PROJECT_ROOT / "data" / "_public_snapshot"
 FEED_BASE = PROJECT_ROOT / "data" / "github_feed"
 BOOT_BASE = PROJECT_ROOT / "data_bootstrap"
 
-from universe import advice_symbols, quote_only_symbols  # noqa: E402
+from universe import quote_only_symbols, registry_symbols  # noqa: E402
 
-FULL_SYMBOLS = list(advice_symbols())
-QUOTE_SYMBOLS = [s for s in quote_only_symbols() if s not in FULL_SYMBOLS]
+# 与 fetch_public_daily.py 同口径：注册表标的都合并完整数据（含首次建 feed）
+FULL_SYMBOLS = [s for s in registry_symbols() if s not in quote_only_symbols()]
+QUOTE_SYMBOLS = list(quote_only_symbols())
 SYMBOLS = FULL_SYMBOLS + QUOTE_SYMBOLS
 COLS = ["ts_code", "trade_date", "exchange", "pre_settle", "pre_close",
         "open", "high", "low", "close", "settle", "vol", "amount", "oi"]

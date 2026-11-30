@@ -26,7 +26,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 from select_primary import absolute_score  # noqa: E402  选主口径的唯一真相源：g(r)×h(dd)
 from universe import name as _symbol_name  # noqa: E402
-from universe import quote_only_symbols as _quote_only_symbols  # noqa: E402
+from universe import registry_symbols as _registry_symbols  # noqa: E402
 from universe import symbols as _universe_symbols  # noqa: E402
 
 BT = PROJECT_ROOT / "outputs" / "backtest"
@@ -298,11 +298,11 @@ def build_html() -> str:
                 f"<td class='num'>{a['recommended_min_count']}</td>"
                 f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
             )
-        # 仅行情位：无建议数据，排最后，其余指标明确标"待回测"。
-        # 判断依据是 advice（正常卡的真正来源），不是 report_data——
-        # 标的入回测但公开源建议链未就绪时，仍应有行情位，不能凭空消失。
+        # 行情位：注册表里有回测方案、但公开源建议链尚未就绪的标的，排最后。
+        # 不依赖 quote_only 标记——标的入网后标记会移除，此处按 advice 缺口自动判定，
+        # 避免标的在"已入回测、未出建议"的窗口期凭空消失。
         advised = set(advice.get("symbols", {})) if advice else set()
-        for sym in _quote_only_symbols():
+        for sym in _registry_symbols():
             if sym in advised:  # 已有建议数据：上面已按正常卡片渲染
                 continue
             q = _local_quote(sym)

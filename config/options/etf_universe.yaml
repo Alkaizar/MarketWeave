@@ -50,7 +50,6 @@ universe:
     opt_code: "OP588000.SH"
     opt_start: "20230605"
     etf_start: "20230605"
-    quote_only: true   # 定时任务只取 ETF 行情，不取期权（尚无回测方案）
 
   - symbol: "588080"
     etf_code: "588080.SH"

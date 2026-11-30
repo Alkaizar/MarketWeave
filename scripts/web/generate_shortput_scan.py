@@ -184,23 +184,28 @@ def build_html() -> str:
             if k.startswith("formula_") and k != "formula_ref_source" and k != "formula_ref"
         )
         perf = s["variants"][pk]["perf"]
-        ft = json.loads((BT / f"function_tuning_{sym}.json").read_text(encoding="utf-8"))
-        ft_res = ft["results"][ftype]
+        ft_path = BT / f"function_tuning_{sym}.json"
+        ft = json.loads(ft_path.read_text(encoding="utf-8")) if ft_path.exists() else {}
+        # 探索版调参结果只有 kind/feasible/runs，没有定稿 score。
+        # 数据缺口留「—」，不用估计值填充（真实性优先）。
+        ft_res = ft.get("results", {}).get(ftype, {})
+        score_txt = f"{ft_res['score']:.4f}" if "score" in ft_res else "—"
+        cv_txt = f"{ft_res['neighbor_cv']:.3f}" if "neighbor_cv" in ft_res else "—"
         fit_rows.append(
             f"<tr><td>{sym}</td><td>{ftype}</td>"
             f"<td class='code'>{fdef[1] if fdef else '—'}</td>"
             f"<td>{params}</td>"
             f"<td class='num'>{_pct(perf['annualized_return'])}</td>"
             f"<td class='num'>{_pct(perf['max_drawdown'])}</td>"
-            f"<td class='num'><b>{ft_res['score']:.4f}</b></td>"
-            f"<td>{ft_res['neighbor_cv']:.3f}</td></tr>"
+            f"<td class='num'><b>{score_txt}</b></td>"
+            f"<td>{cv_txt}</td></tr>"
         )
     result_html = (
         "<div class='section'><h2>当前拟合结果 · 各标的</h2>"
         "<p class='hint'>各标的选出不同函数——印证参数不可跨标的套用。"
         "分数为定稿评分 score = g(r)×h(dd)，各标的仅在自己的函数族内比较；"
-        "邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75% 判为平原，"
-        "各标的当前方案均通过。</p>"
+        "邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75% 判为平原。"
+        "「—」表示该标的仅有探索版调参结果、尚无定稿评分，待复核后补齐。</p>"
         "<table><thead><tr><th>标的</th><th>函数</th><th>公式</th><th>参数</th>"
         "<th class='num'>年化</th><th class='num'>回撤</th>"
         "<th class='num'>分数</th><th class='num'>邻域 CV</th></tr></thead><tbody>"
