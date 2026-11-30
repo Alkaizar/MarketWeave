@@ -112,7 +112,10 @@ def display_bands(variant: dict, spot: float) -> list[dict]:
 
 
 def band_table(bands: list[dict], spot: float) -> str:
-    """渲染方案的价格区间→比例表，当前点位所在档高亮。"""
+    """渲染方案的价格区间→比例表（两列），当前点位所在档高亮。
+
+    当前档标记并入区间文字，避免空第三列；保留完整价格档位不截断。
+    """
     rows = []
     prev = 0.0
     current_marked = False
@@ -121,11 +124,10 @@ def band_table(bands: list[dict], spot: float) -> str:
         rng = f"≥ {prev:g}" if upper >= 999 else f"{prev:g} ~ {upper:g}"
         hit = (not current_marked) and spot < upper
         cls = ' class="hit"' if hit else ""
-        marker = '<td class="nowrap">← 当前</td>' if hit else '<td></td>'
         if hit:
             current_marked = True
-        rows.append(f"<tr{cls}><td>{rng}</td><td class='num'>{ratio * 100:.0f}%</td>"
-                    f"{marker}</tr>")
+            rng = f"{rng} ← 当前"
+        rows.append(f"<tr{cls}><td>{rng}</td><td class='num'>{ratio * 100:.0f}%</td></tr>")
         prev = upper
     return "".join(rows)
 
@@ -213,8 +215,7 @@ def build_html() -> str:
             cards.append(
                 "<div class='adv-row-card'>"
                 "<div class='adv-info'>"
-                f"<div class='adv-sym'>{sym} <span>{primary}</span></div>"
-                f"<div class='adv-plan'>{a['primary_label']}</div>"
+                f"<div class='adv-sym'>{sym} <span>{a['primary_label']}</span></div>"
                 f"<div class='adv-action'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · "
                 f"现价 {atm['current_price']:.4f} · 到期 {atm['maturity']}</div>"
                 f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
@@ -368,28 +369,28 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
   text-transform:uppercase; margin:0; font-weight:700; }}
 .advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 .advice-list {{ margin-bottom:8px; }}
-.adv-row-card {{ display:flex; align-items:stretch; border:1px solid var(--rule);
-  background:rgba(255,255,255,.35); margin-bottom:8px; }}
-.adv-row-card:last-child {{ margin-bottom:0; }}
-.adv-info {{ width:44%; flex:none; padding:14px 16px; border-right:1px solid var(--rule); min-width:0; }}
-.adv-bands {{ flex:1; padding:14px 16px; min-width:0; }}
+.adv-row-card {{ display:flex; align-items:stretch; padding:12px 0;
+  border-bottom:1px solid var(--rule); }}
+.adv-row-card:last-child {{ border-bottom:none; }}
+.adv-info {{ width:44%; flex:none; padding-right:28px; min-width:0;
+  display:flex; flex-direction:column; }}
+.adv-bands {{ flex:1; padding-left:8px; min-width:0; }}
 .adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
 .adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
-.adv-plan, .adv-pos {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:10px; line-height:1.6; }}
 .adv-row {{ display:flex; justify-content:space-between; font-family:Arial,sans-serif;
-  font-size:10px; color:var(--muted); margin-top:10px; border-top:1px solid var(--rule); padding-top:8px; }}
+  font-size:10px; color:var(--muted); margin-top:auto; padding-top:14px; }}
 .adv-pnl {{ font-family:Arial,sans-serif; font-size:16px; font-weight:700; margin-top:10px; }}
 .adv-pnl.up {{ color:var(--accent); }} .adv-pnl.down {{ color:#16705a; }}
 .adv-pnl small {{ font-size:10px; font-weight:400; color:var(--muted); }}
 .adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:8px;
-  padding-top:8px; border-top:1px solid var(--rule); line-height:1.6; }}
+  line-height:1.6; }}
 .adv-action b {{ display:inline-block; max-width:13em; overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap; vertical-align:bottom; }}
 .adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
 .adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
   color:var(--muted); margin-bottom:5px; }}
 .adv-bands table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10px; }}
-.adv-bands th, .adv-bands td {{ padding:3px 6px 3px 0; border-bottom:1px solid var(--rule); }}
+.adv-bands th, .adv-bands td {{ padding:2px 6px 2px 0; border-bottom:1px solid rgba(0,0,0,.07); }}
 .adv-bands tr.hit td {{ background:rgba(184,39,45,.10); color:var(--accent); font-weight:700; }}
 .adv-bands .nowrap {{ white-space:nowrap; text-align:right; }}
 .plan-head {{ margin:34px 0 10px; border-bottom:1px solid var(--ink); padding-bottom:8px; }}
@@ -399,7 +400,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .plan-table th {{ font-size:10px; }}
 .plan-table td {{ padding:9px 4px; }}
 @media (max-width:640px) {{ .adv-bands {{ display:none; }}
-  .adv-info {{ width:100%; border-right:none; }} }}
+  .adv-info {{ width:100%; padding-right:0; }} }}
 @media (max-width:900px) {{ .plan-table {{ font-size:11px; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
