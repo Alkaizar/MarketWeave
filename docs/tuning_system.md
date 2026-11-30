@@ -194,4 +194,4 @@ score = √[ g(r) × f(c) ]                  几何平均
 - 报告渲染：`scripts/generate_report.py` / `generate_shortput_scan.py` / `generate_home.py`
 - 稳健性证据：`outputs/backtest/{trial_ledger, direction_controls, band_optimization, function_forms, logistic_optimized, walk_forward}.json`
 - 方法论文档：`docs/backtest_report.md`
-- Skill：`~/.workbuddy/skills/backtest-methodology/SKILL.md`
+- Skill（项目内、已入库）：`.workbuddy/skills/backtest-methodology/SKILL.md`（唯一副本，用户层不保留）
