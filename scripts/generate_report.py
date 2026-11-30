@@ -438,15 +438,16 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
             + _perf_cells(v["perf"]) + "</tr>"
         )
 
-    # 标签显示角色与新评分 score——score 来自 function_tuning（真相源），
-    # 不再硬编码"Calmar 最高/收益最高"（那是旧评分口径）。
+    # 标签显示角色与拟合分：按当前视图区间的绩效重算 g(r)×h(dd)，
+    # 与首页/总览口径一致，切换区间时随之变化。
+    # fit.score 是全样本调参证据（固定），只在「拟合说明」节使用，不在此显示。
+    from select_primary import absolute_score
+
     def reason(key: str) -> str:
         v = variants[key]
         role = "主方案" if key == primary_key else "族内对照"
-        fit = v.get("fit", {})
-        score = fit.get("score")
-        tag = f"{role} · 拟合分 {score:.4f}" if score is not None else role
-        if fit.get("plateau") is False:
+        tag = f"{role} · 拟合分 {absolute_score(v['perf']):.4f}"
+        if v.get("fit", {}).get("plateau") is False:
             tag += " · 孤峰保留"
         return tag
 
@@ -528,7 +529,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     fit_note_parts = [
         f"本标的以 <b>{primary_kind}</b> 函数为拟合结果："
         f"自变量 x = 现价 / 全样本中位数（参考价 {primary.get('params', {}).get('strategy.dynamic_floor.formula_ref', '—')}），"
-        f"拟合分 <b>{primary_fit.get('score', 0):.4f}</b>，"
+        f"全样本调参拟合分 <b>{primary_fit.get('score', 0):.4f}</b>，"
         f"邻域 CV {primary_fit.get('neighbor_cv', 0):.3f}（平原检验通过）。"
     ]
     if higher_spikes:
