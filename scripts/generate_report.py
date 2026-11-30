@@ -1157,8 +1157,12 @@ def build_dual_html(symbol: str) -> str:
         onclick="switchWindow('common')"> 共同区间 2022-09 起（1015 天，默认）</label>
       <label><input type="radio" name="win" value="full"
         onclick="switchWindow('full')"> 全区间 2019-12 起（1680 天）</label>
-      <div style="margin-top:6px;">统计证据（DSR / 分段检验 / 拟合说明）基于全样本调参，不随区间切换；
-        累计收益因区间长度不同不可直接横向比较，年化已按各自区间折算。</div>
+      <div style="margin-top:6px;">
+        参数按共同区间（2022-09 起）调参，与另两个标的口径一致；全区间视图是把同一套参数在该区间复跑，
+        非为该区间单独优化——故其回撤可能超出调参时的 −50% 约束，属正常的区间外表现。<br>
+        统计证据（DSR / 分段检验 / 拟合说明）随默认区间的调参证据固定，不随视图切换；
+        累计收益因区间长度不同不可直接横向比较，年化已按各自区间折算。
+      </div>
     </div>
   </details>
 </div>

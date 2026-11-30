@@ -120,7 +120,13 @@ def _run_window(
 
     # 函数化评分：从调参证据读取 score/CV，供报告按 score 排序展示。
     # 数据链标准化：score 的真相源是 function_tuning_{symbol}.json，不在报告里重算。
-    tuning_path = OUTPUT.parent / f"function_tuning_{symbol}.json"
+    # 510300 全区间视图用备份的全样本调参证据（默认共同区间用新证据）
+    tuning_name = (
+        f"function_tuning_{symbol}_full.json"
+        if symbol == ALT_SYMBOL and start is None
+        else f"function_tuning_{symbol}.json"
+    )
+    tuning_path = OUTPUT.parent / tuning_name
     tuning_scores: dict[str, dict] = {}
     # 全族调参摘要：供详情页「拟合说明」展示选中 vs 落选的分数与平原对比。
     # 落选函数不在注册表里，但它们是"为什么选这个"的关键证据。

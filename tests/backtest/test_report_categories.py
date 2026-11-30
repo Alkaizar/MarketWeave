@@ -182,8 +182,14 @@ def test_510300_has_dual_window_views() -> None:
     # 共同区间与其他标的页头一致；全区间保留历史口径
     assert "2022-09-19 ~ 2026-11-27" in common.group(1)
     assert "2019-12-23 ~ 2026-11-27" in full.group(1)
-    assert "43.33%" in common.group(1)
-    assert "67.59%" in full.group(1)
+    # 收益数字从数据读，不硬编码（调参后会变）
+    import json
+    data = json.loads((bt / "report_data.json").read_text(encoding="utf-8"))
+    s = data["symbols"]["510300"]
+    common_ret = f"{s['variants'][s['primary']]['perf']['total_return']:.2%}"
+    full_ret = f"{s['alt_window']['variants'][s['primary']]['perf']['total_return']:.2%}"
+    assert common_ret in common.group(1)
+    assert full_ret in full.group(1)
     # DOM id 隔离，避免两视图图表/按钮串台
     assert 'id="equityChart"' in html and 'id="equityChart_full"' in html
     assert 'id="detailBtns"' in html and 'id="detailBtns_full"' in html

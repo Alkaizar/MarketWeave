@@ -29,6 +29,9 @@ from optionlab.backtest import load_backtest_config, prepare_data, run_backtest
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
 REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
+# 指定区间时按该区间 ETF 收盘价中位数重算参考价（与 formula_ref_source 语义一致）
+REF_OVERRIDE: dict[str, float] = {}
+WINDOW: dict[str, str | None] = {"start": None, "end": None}  # 调参区间，make_cfg 继承
 DD_LIMIT = 0.50  # 回撤硬约束
 DD_BUFFER = 0.50  # 缓冲带：邻域最差点也不得超过
 
@@ -96,11 +99,15 @@ def perf_dict(perf) -> dict:
 def make_cfg(sym: str, kind: str, p: dict, pre):
     cfg = load_backtest_config()
     cfg.backtest.symbol = sym
+    if WINDOW["start"]:
+        cfg.backtest.start = WINDOW["start"]
+    if WINDOW["end"]:
+        cfg.backtest.end = WINDOW["end"]
     floor = cfg.strategy.dynamic_floor
     floor.enabled = True
     floor.mode = "formula"
     floor.formula_type = kind
-    floor.formula_ref = REF[sym]
+    floor.formula_ref = REF_OVERRIDE.get(sym, REF[sym])
     floor.formula_c = p.get("c", 0.3)
     floor.formula_lambda = p.get("lambda", 1.0)
     floor.formula_alpha = p.get("alpha", 1.0)
@@ -213,11 +220,33 @@ def optimize_kind(sym, kind, pre, cache) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--symbols", nargs="+", default=["159915"])
+    ap.add_argument("--start", default=None, help="回测起始日，格式 YYYYMMDD（默认全样本）")
+    ap.add_argument("--end", default=None, help="回测结束日，格式 YYYYMMDD（默认全样本）")
     args = ap.parse_args()
 
     for sym in args.symbols:
         cfg = load_backtest_config()
         cfg.backtest.symbol = sym
+        WINDOW["start"], WINDOW["end"] = args.start, args.end
+        if args.start:
+            cfg.backtest.start = args.start
+        if args.end:
+            cfg.backtest.end = args.end
+        if args.start or args.end:
+            # 按调参区间重算参考价中位数（证据与参数同源）
+            import pandas as pd
+
+            etf = pd.read_csv(PROJECT_ROOT / "data" / sym / "etf_daily.csv")
+            etf["date"] = pd.to_datetime(etf["date"])
+            if args.start:
+                etf = etf[etf["date"] >= pd.to_datetime(args.start, format="%Y%m%d")]
+            if args.end:
+                etf = etf[etf["date"] <= pd.to_datetime(args.end, format="%Y%m%d")]
+            REF_OVERRIDE[sym] = round(float(etf["close"].median()), 4)
+            print(
+                f"[{sym}] 区间 {args.start or '起点'}~{args.end or '末日'} "
+                f"参考价={REF_OVERRIDE[sym]}"
+            )
         pre = prepare_data(cfg)
 
         results = {}
@@ -249,6 +278,8 @@ def main() -> None:
                 "x0_range": RANGES["logistic"]["x0"],
                 "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
                 "caveat": "样本内优化；不改注册表；新旧分数不可比",
+                "window": {"start": WINDOW["start"], "end": WINDOW["end"]},
+                "formula_ref": REF_OVERRIDE.get(sym, REF[sym]),
             },
             "results": results,
             "winner": winner,

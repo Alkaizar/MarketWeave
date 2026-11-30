@@ -53,8 +53,13 @@ def build_symbol(sym: str, registry: dict) -> dict:
             "strategy.dynamic_floor.enabled": True,
             "strategy.dynamic_floor.mode": "formula",
             "strategy.dynamic_floor.formula_type": kind,
-            "strategy.dynamic_floor.formula_ref_source": "median_full_sample",
-            "strategy.dynamic_floor.formula_ref": REF[sym],
+            "strategy.dynamic_floor.formula_ref_source": (
+                "median_tuning_window" if tuning.get("meta", {}).get("window", {}).get("start")
+                else "median_full_sample"
+            ),
+            "strategy.dynamic_floor.formula_ref": tuning.get("meta", {}).get(
+                "formula_ref", REF[sym]
+            ),
         }
         for pk in PARAM_KEYS:
             if pk in res["params"]:

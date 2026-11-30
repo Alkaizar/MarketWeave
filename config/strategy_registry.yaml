@@ -47,37 +47,63 @@ symbols:
     primary: logistic_510300
     report_variants:
     - logistic_510300
-    - power_510300
+    - constant_510300
+    - rational_510300
+    - probit_510300
     families:
     - key: dynamic_floor
       label: 动态保证金率（函数化）
       description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
-      - key: power_510300
-        label: Power 函数化拟合
+      - key: constant_510300
+        label: Constant 函数化拟合
         role: peer
-        note: 函数化调参(tune_function.py)：新评分 0.3190，年化 +2.44%、回撤 -13.11%；邻域CV 0.051，已通过平原检验
+        note: 函数化调参(tune_function.py)：新评分 0.5938，年化 +10.91%、回撤 -25.32%；邻域CV 0.003，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
-          strategy.dynamic_floor.formula_type: power
-          strategy.dynamic_floor.formula_ref_source: median_full_sample
-          strategy.dynamic_floor.formula_ref: 3.834
-          strategy.dynamic_floor.formula_c: 0.5
-          strategy.dynamic_floor.formula_alpha: 3.5
+          strategy.dynamic_floor.formula_type: constant
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 4.004
+          strategy.dynamic_floor.formula_c: 0.2
+      - key: rational_510300
+        label: Rational 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6122，年化 +12.64%、回撤 -26.24%；邻域CV 0.015，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: rational
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 4.004
+          strategy.dynamic_floor.formula_c: 0.95
+          strategy.dynamic_floor.formula_lambda: 3.1
       - key: logistic_510300
         label: Logistic 对称S型衰减（全域调参）
         role: primary
-        note: 函数化调参(tune_function.py)：新评分 0.5357，年化 +7.73%、回撤 -23.97%；邻域CV 0.043，已通过平原检验
+        note: 函数化调参(tune_function.py)：新评分 0.6130，年化 +12.89%、回撤 -26.53%；邻域CV 0.017，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
           strategy.dynamic_floor.formula_type: logistic
-          strategy.dynamic_floor.formula_ref_source: median_full_sample
-          strategy.dynamic_floor.formula_ref: 3.834
-          strategy.dynamic_floor.formula_c: 0.4
-          strategy.dynamic_floor.formula_lambda: 9.0
-          strategy.dynamic_floor.formula_x0: 1.0
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 4.004
+          strategy.dynamic_floor.formula_c: 0.5
+          strategy.dynamic_floor.formula_lambda: 1.6
+          strategy.dynamic_floor.formula_x0: 0.95
+      - key: probit_510300
+        label: Probit 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6127，年化 +12.69%、回撤 -26.26%；邻域CV 0.013，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: probit
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 4.004
+          strategy.dynamic_floor.formula_c: 0.45
+          strategy.dynamic_floor.formula_lambda: 1.1
+          strategy.dynamic_floor.formula_x0: 1.05
     benchmarks:
     - key: atm_roll
       label: ATM 移仓（无净贷记）

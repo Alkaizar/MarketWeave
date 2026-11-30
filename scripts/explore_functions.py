@@ -58,13 +58,31 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--symbol", default="159915")
     ap.add_argument("--kinds", default="logistic,probit,rational,exponential,power")
+    ap.add_argument("--start", default=None, help="起始日 YYYYMMDD（默认全样本）")
+    ap.add_argument("--end", default=None, help="结束日 YYYYMMDD（默认全样本）")
     args = ap.parse_args()
 
     tf.RANGES = WIDE_RANGES       # 覆盖网格
     tf.STARTS = WIDE_STARTS       # 覆盖起点
 
+    tf.WINDOW["start"], tf.WINDOW["end"] = args.start, args.end
     cfg = load_backtest_config()
     cfg.backtest.symbol = args.symbol
+    if args.start:
+        cfg.backtest.start = args.start
+    if args.end:
+        cfg.backtest.end = args.end
+    if args.start or args.end:
+        import pandas as pd
+
+        etf = pd.read_csv(PROJECT_ROOT / "data" / args.symbol / "etf_daily.csv")
+        etf["date"] = pd.to_datetime(etf["date"])
+        if args.start:
+            etf = etf[etf["date"] >= pd.to_datetime(args.start, format="%Y%m%d")]
+        if args.end:
+            etf = etf[etf["date"] <= pd.to_datetime(args.end, format="%Y%m%d")]
+        tf.REF_OVERRIDE[args.symbol] = round(float(etf["close"].median()), 4)
+        print(f"区间 {args.start}~{args.end} 参考价={tf.REF_OVERRIDE[args.symbol]}")
     pre = prepare_data(cfg)
 
     results = {}
@@ -93,10 +111,13 @@ def main() -> None:
             "objective": tf.new_score.__doc__,
             "wide_ranges": WIDE_RANGES,
             "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
+            "window": {"start": args.start, "end": args.end},
+            "formula_ref": tf.REF_OVERRIDE.get(args.symbol, tf.REF[args.symbol]),
         },
         "results": results,
     }
-    path = BT / f"function_exploration_{args.symbol}.json"
+    suffix = f"_{args.start}" if args.start else ""
+    path = BT / f"function_exploration_{args.symbol}{suffix}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n证据写入: {path}")
 

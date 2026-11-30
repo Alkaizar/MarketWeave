@@ -31,19 +31,19 @@
     "510300": {
       "primary": "logistic_510300",
       "trials": {
-        "tuning_grid_points": 1271,
-        "registered_variants": 2,
-        "N_total": 1273,
+        "tuning_grid_points": 1887,
+        "registered_variants": 4,
+        "N_total": 1891,
         "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
-        "annualized_sharpe": 0.511174,
-        "n_observations": 1679,
-        "skew": 1.525897,
-        "kurtosis": 41.126265
+        "annualized_sharpe": 0.626697,
+        "n_observations": 1014,
+        "skew": 1.005787,
+        "kurtosis": 24.557971
       },
       "dsr": {
-        "expected_max_sharpe_noise": 3.3231,
+        "expected_max_sharpe_noise": 3.4321,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
