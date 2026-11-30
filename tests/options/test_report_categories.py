@@ -1,4 +1,4 @@
-"""报告分类配置与下拉导航单测。"""
+"""报告分类配置与三层导航单测。"""
 
 from __future__ import annotations
 
@@ -15,128 +15,147 @@ for _d in (_scr, _scr / "options", _scr / "web", _scr / "shared"):
 from generate_report import build_nav, load_categories  # noqa: E402
 
 
-def test_categories_structure() -> None:
-    """配置至少含一个策略大类，每类至少一个页面，key 唯一。
+def test_groups_structure() -> None:
+    """配置至少含一个类别，每个非 disabled 类别至少一个 family，key 唯一。"""
+    groups = load_categories()
+    assert len(groups) >= 1
+    group_keys = [g["key"] for g in groups]
+    page_keys = [p["key"] for g in groups for f in g["families"] for p in f["pages"]]
+    assert len(group_keys) == len(set(group_keys))
+    assert len(page_keys) == len(set(page_keys))
+    for g in groups:
+        if not g.get("disabled", False):
+            assert g["families"], f"{g['key']} 无可展示策略族"
+            assert all(f["pages"] for f in g["families"])
 
-    卖宽跨暂隐时只剩卖沽一类；恢复后为两类。不断言固定数量。
-    """
-    cats = load_categories()
-    assert len(cats) >= 1
-    keys = [p["key"] for c in cats for p in c["pages"]]
-    assert len(keys) == len(set(keys))
-    assert all(c["pages"] for c in cats)
 
-
-def test_categories_sorted_by_order() -> None:
-    """大类按 order 升序排列，与配置书写顺序无关。"""
-    cats = load_categories()
-    orders = [c.get("order", 999) for c in cats]
+def test_groups_sorted_by_order() -> None:
+    """类别按 order 升序排列，与配置书写顺序无关。"""
+    groups = load_categories()
+    orders = [g.get("order", 999) for g in groups]
     assert orders == sorted(orders)
 
 
 @pytest.mark.parametrize(
     "active,expected_active_html",
     [
-        ("home", 'class="nav-home active"'),
-        ("shortput_overview", 'class="nav-top active"'),
-        ("shortput_510300", 'class="nav-top active"'),
+        ("home", 'class="home-link active"'),
+        ("shortput_overview", 'class="nav-page active"'),
+        ("shortput_510300", 'class="nav-page active"'),
+        ("fit", 'class="nav-page active"'),
     ],
 )
 def test_nav_active_highlight(active: str, expected_active_html: str) -> None:
-    """导航正确高亮当前页（home / 平铺子项 / 多类时的下拉子项）。"""
+    """导航正确高亮当前页（home / 三层结构下的页面链接）。"""
     html = build_nav(active)
     assert expected_active_html in html
     assert html.count(" active") >= 1
 
 
-def test_single_category_flat_multi_category_dropdown() -> None:
-    """单一策略大类时平铺全部页面、无下拉；多类时恢复每类下拉。"""
-    cats = load_categories()
+def test_nav_three_level_structure() -> None:
+    """三层结构渲染：类别块 + 策略族行 + 页面链接；无旧下拉类名。"""
     html = build_nav("home")
-    if len(cats) == 1:
-        assert 'class="nav-item has-sub' not in html
-        assert 'class="nav-dropdown"' not in html
-        for page in cats[0]["pages"]:
-            assert f'href="{page["file"]}"' in html
-    else:
-        n_multi = sum(1 for c in cats if len(c["pages"]) >= 2)
-        assert html.count('class="nav-item has-sub') == n_multi
-        assert html.count('class="nav-dropdown"') == n_multi
+    groups = load_categories()
+    assert html.count('class="nav-group') >= len(groups)
+    assert html.count('class="nav-family"') >= 1
+    assert html.count('class="family-link') >= 1
+    assert html.count('class="nav-page') >= 1
+    # 下拉结构已移除
+    assert 'class="nav-dropdown"' not in html
+    assert 'class="nav-item has-sub' not in html
+    # 报头 HOME 在右侧，不再作为独立导航项
+    assert 'class="home-link' in html
+    assert 'class="nav-home' not in html
 
 
 def test_nav_all_pages_present() -> None:
-    """所有配置中的页面都出现在导航里。"""
+    """所有非 disabled 类别的页面都出现在导航里。"""
     html = build_nav("home")
     cfg = yaml.safe_load(
         (Path(__file__).resolve().parents[2] / "config" / "shared" / "report_categories.yaml")
         .read_text(encoding="utf-8")
     )
     assert f'href="{cfg["home"]["file"]}"' in html
-    for cat in cfg["categories"]:
-        # 单一大类时平铺页面、不显示大类名；多类时显示大类名（下拉标题）
-        if len(cfg["categories"]) >= 2:
-            assert cat["label"] in html
-        for page in cat["pages"]:
-            assert f'href="{page["file"]}"' in html
+    for g in cfg["groups"]:
+        assert g["label"] in html
+        if g.get("disabled", False):
+            # 占位块不产生任何可点链接
+            for f in g["families"]:
+                for p in f["pages"]:
+                    assert f'href="{p["file"]}"' not in html
+            continue
+        for f in g["families"]:
+            assert f["label"] in html
+            for p in f["pages"]:
+                assert f'href="{p["file"]}"' in html
+
+
+def test_disabled_group_has_no_links() -> None:
+    """disabled 类别整块置灰、占位文字可见，但不产生可点链接。"""
+    html = build_nav("home")
+    cfg = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "config" / "shared" / "report_categories.yaml")
+        .read_text(encoding="utf-8")
+    )
+    for g in cfg["groups"]:
+        if g.get("disabled", False):
+            assert 'nav-group disabled' in html
+            assert g["placeholder"] in html
 
 
 def test_config_file_is_source_of_truth() -> None:
-    """新增策略大类后无需改代码——模拟临时加一个大类。"""
+    """新增策略族后无需改代码——模拟临时加一个族。"""
     import generate_report
 
     original = generate_report.CATEGORY_CONFIG
     tmp = Path(__file__).parent / "_tmp_categories.yaml"
     cfg = yaml.safe_load(original.read_text(encoding="utf-8"))
-    baseline_dropdowns = sum(1 for c in cfg["categories"] if len(c["pages"]) >= 2)
-    cfg["categories"].append({
-        "key": "future", "label": "未来策略", "order": 99,
+    cfg["groups"][0]["families"].append({
+        "key": "future", "label": "Future Strategy",
         "pages": [
-            {"key": "future_a", "label": "未来A", "file": "report_future_a.html"},
-            {"key": "future_b", "label": "未来B", "file": "report_future_b.html"},
+            {"key": "future_a", "label": "Future A", "file": "report_future_a.html"},
+            {"key": "future_b", "label": "Future B", "file": "report_future_b.html"},
         ],
     })
     tmp.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
     try:
         generate_report.CATEGORY_CONFIG = tmp
         html = generate_report.build_nav("future_a")
-        assert "未来策略" in html
+        assert "Future Strategy" in html
         assert 'href="report_future_a.html"' in html
         assert 'href="report_future_b.html"' in html
-        # 新增的多页大类自动带下拉（原有下拉数 + 1）
-        assert html.count('class="nav-dropdown"') == baseline_dropdowns + 1
     finally:
         generate_report.CATEGORY_CONFIG = original
         tmp.unlink(missing_ok=True)
 
 
-def test_all_strategy_categories_have_identical_structure() -> None:
-    """流程规范化：所有策略大类的页面结构必须完全对齐。"""
+def test_all_strategy_families_have_identical_structure() -> None:
+    """流程规范化：同一类别下所有策略族的页面结构必须完全对齐。"""
     import yaml
     cfg = yaml.safe_load(
         (Path(__file__).resolve().parents[2] / "config" / "shared" / "report_categories.yaml")
         .read_text(encoding="utf-8")
     )
-    cats = cfg["categories"]
-    assert len(cats) >= 1  # 卖宽跨暂隐时只剩卖沽一类
-    # 每个现存大类结构：总览 + N 个标的页 + 专项页（卖沽拟合/卖宽跨扫描）
-    # 标的数从注册表读，新增标的（如 510050）自动适配，不硬编码页数
-    import yaml
     reg_path = Path(__file__).resolve().parents[2] / "config" / "options" / "strategy_registry.yaml"
     reg = yaml.safe_load(reg_path.read_text(encoding="utf-8"))
     n_symbols = len(reg["symbols"])
-    structures = []
-    for cat in cats:
-        pages = cat["pages"]
-        assert len(pages) == n_symbols + 2, f"{cat['key']} 页数与标的不匹配"
-        roles = [p["key"].split("_")[-1] for p in pages[1:-1]]
-        assert all(r in reg["symbols"] for r in roles), f"未知标的页: {roles}"
-        # 末页是专项页：卖沽已改为「拟合」(fit)，卖宽跨仍为扫描 (scan)
-        assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
-        structures.append(tuple(
-            k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")
-            else "symbol" for k in (p["key"] for p in pages)
-        ))
-    assert len(set(structures)) == 1, f"策略大类页面结构不一致: {structures}"
+    # 每个展示中的策略族：总览 + N 个标的页 + 专项页（fit/scan）
+    for g in cfg["groups"]:
+        if g.get("disabled", False):
+            continue
+        structures = []
+        for f in g["families"]:
+            pages = f["pages"]
+            assert len(pages) == n_symbols + 2, f"{f['key']} 页数与标的不匹配"
+            roles = [p["key"].split("_")[-1] for p in pages[1:-1]]
+            assert all(r in reg["symbols"] for r in roles), f"未知标的页: {roles}"
+            assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
+            structures.append(tuple(
+                k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")
+                else "symbol" for k in (p["key"] for p in pages)
+            ))
+        if structures:
+            assert len(set(structures)) == 1, f"策略族页面结构不一致: {structures}"
 
 
 def test_detail_pages_have_same_chapter_structure() -> None:

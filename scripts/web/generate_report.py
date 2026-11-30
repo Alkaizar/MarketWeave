@@ -18,8 +18,6 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import yaml
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
@@ -257,7 +255,7 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
     parts = [
         '<svg viewBox="0 0 680 280" style="width:100%;height:auto;" '
         f'role="img" aria-label="{symbol} 标的价格与仓位下限关系曲线">',
-        f'<title>{symbol} 价格-仓位下限曲线</title>',
+        f'<title>{symbol} · Price–Position Floor</title>',
         # 坐标轴
         f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
         f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
@@ -339,13 +337,9 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
 
 
 def load_categories() -> list[dict]:
-    """加载报告分类配置，校验页面 key 唯一。"""
-    cfg = yaml.safe_load(CATEGORY_CONFIG.read_text(encoding="utf-8")) or {}
-    categories = sorted(cfg["categories"], key=lambda c: c.get("order", 999))
-    keys = [p["key"] for c in categories for p in c["pages"]]
-    if len(keys) != len(set(keys)):
-        raise ValueError(f"报告页面 key 重复: {[k for k in keys if keys.count(k) > 1]}")
-    return categories
+    """加载三层 groups 配置（转发到 nav 模块，保持单一真相源）。"""
+    from nav import load_categories as _load_categories
+    return _load_categories()
 
 
 def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") -> str:
@@ -703,7 +697,7 @@ try {{
 <head>
 <meta charset="UTF-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{symbol} 卖沽移仓回测报告</title>
+<title>{symbol} · Short Put Backtest</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
@@ -1086,7 +1080,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{len(symbols)} 标的卖沽移仓回测 · 汇总</title>
+<title>Short Put · Multi-Symbol Overview</title>
 <style>{css}</style></head><body>
 {nav_html}
 <div class="wrap">

@@ -198,7 +198,7 @@ def build_sample(style_key: str, css: str, name: str,
     nav = "　".join(symbols) + "　|　多策略　|　汇总"
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>风格样例 · {name}</title><style>{css}</style></head><body>
+<title>Style Samples · {name}</title><style>{css}</style></head><body>
 <div class="top mast" style="padding:14px 28px">
   <span class="brand">ETF OPTIONS RESEARCH</span>
   <span class="date" style="font-family:Arial,sans-serif;font-size:10px">{nav}</span>

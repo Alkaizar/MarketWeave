@@ -124,7 +124,7 @@ td { border-bottom:1px solid var(--rule); padding:8px; }
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖宽跨稳健性复核 · ETF 期权回测</title><style>{css}</style></head><body>
+<title>Short Strangle · Robustness Scan</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Short Strangle Deep Dive · Parameter Scan</div>
@@ -332,7 +332,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖宽跨回测 · 多标的汇总</title><style>{css}</style></head><body>
+<title>Short Strangle · Multi-Symbol Overview</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Short Strangle · Research Summary</div>
@@ -492,7 +492,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:12p
     dates_json = _json.dumps(dates, ensure_ascii=False)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{symbol} 卖宽跨回测详情</title>
+<title>{symbol} · Short Strangle Backtest</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>{css}</style></head><body>
 {nav}

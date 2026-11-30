@@ -1,45 +1,56 @@
-# 回测报告分类结构（导航的唯一来源）
+# 回测报告导航结构（导航的唯一来源）
 #
-# 新增策略大类：在 categories 下追加一段，写 key/label/order 和 pages。
-# 新增页面：在对应大类的 pages 下追加，写 key/label/file。
-# 下拉规则：页面数 ≥ 2 的大类自动显示下拉（hover/点击展开子菜单）；
-#           单页大类直接跳转，无需手写标记。
-# 页面 key 全表唯一（脚本校验）。pages[0] 视为该大类的总览页。
+# 三层结构：groups（资产类别）→ families（策略族）→ pages（具体页面）。
+# 新增资产类别：在 groups 下追加一段，写 key/label/order 和 families。
+# 新增策略族：在对应 group 的 families 下追加，写 key/label 和 pages。
+# 新增页面：在对应 family 的 pages 下追加，写 key/label/file。
+# 页面 key 全表唯一（脚本校验）。pages[0] 视为该策略族的总览页。
 #
-# 当前页识别：build_nav(active_key) 匹配页面 key 或 label。
-# 文件产出：卖沽页由 generate_report.py；首页（卖沽总览）由 generate_home.py。
-# 卖宽跨暂隐，其生成器 generate_strangle_report.py 已从工作流移除（见下方注释）。
+# 当前页识别：build_nav(active_key) 匹配 page key 或 label，反查所属族与类别。
+# label 全英文（与品牌区协调）；页面 key 保持英文语义键名，不随 label 改动。
+# 文件产出：卖沽页由 generate_report.py；首页由 generate_home.py。
+#
+# disabled: true 的类别整块置灰、不产生可点链接；placeholder 为该块占位文字。
+# 卖宽跨暂隐（口径待复核）：取消其注释即可恢复，无需重跑回测。
 # 已停用：横向研究页（早期数据待复核）。
-# 已删除：多标的组合页（保证金为开仓锁定模型，未模拟维持保证金活变化/追保强平，
-#        口径易错）——引擎、脚本、数据、页面及相关测试均已移除。
+# 已删除：多标的组合页（保证金为开仓锁定模型，模型口径易错）——已移除。
 
 home:
   key: home
-  label: 首页
+  label: HOME
   file: report.html
 
-categories:
-  - key: shortput
-    label: 卖沽
+groups:
+  - key: options
+    label: ETF Options
     order: 10
-    pages:
-      - {key: shortput_overview, label: 总览, file: report_shortput.html}
-      - {key: shortput_510300, label: "510300", file: report_510300.html}
-      - {key: shortput_510500, label: "510500", file: report_510500.html}
-      - {key: shortput_510050, label: "510050", file: report_510050.html}
-      - {key: shortput_159915, label: "159915", file: report_159915.html}
-      - {key: fit, label: 拟合, file: report_fit.html}
+    families:
+      - key: shortput
+        label: Short Put
+        pages:
+          - {key: shortput_overview, label: Overview, file: report_shortput.html}
+          - {key: shortput_510050, label: "510050", file: report_510050.html}
+          - {key: shortput_510300, label: "510300", file: report_510300.html}
+          - {key: shortput_510500, label: "510500", file: report_510500.html}
+          - {key: shortput_159915, label: "159915", file: report_159915.html}
+          - {key: fit, label: Specification, file: report_fit.html}
 
-  # 卖宽跨（strangle）暂时隐藏：回测口径尚未逐项复核，避免未经验证的结论被引用。
-  # 恢复方法：取消下方注释；同时恢复 scripts/web/generate_home.py 的宽跨卡片/KPI/结论，
-  # 以及 .github/workflows/{ci,pages}.yml 中的 generate_strangle_report.py 步骤。
-  # 数据与脚本均保留（multileg_data.json / strangle_scan.json / 相关生成器），无需重跑回测。
-  # - key: strangle
-  #   label: 卖宽跨
-  #   order: 20
-  #   pages:
-  #     - {key: strangle_overview, label: 总览, file: report_strangle.html}
-  #     - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
-  #     - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
-  #     - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
-  #     - {key: strangle_scan, label: 稳健性复核, file: report_strangle_scan.html}
+      # 卖宽跨（Short Strangle）暂隐：回测口径尚未逐项复核，避免未经验证的结论被引用。
+      # 恢复方法：取消下方注释；同时恢复 generate_home.py 的宽跨卡片/KPI/结论，
+      # 以及 .github/workflows/{ci,pages}.yml 中的 generate_strangle_report.py 步骤。
+      # 数据与脚本均保留（multileg_data.json / strangle_scan.json / 相关生成器）。
+      # - key: strangle
+      #   label: Short Strangle
+      #   pages:
+      #     - {key: strangle_overview, label: Overview, file: report_strangle.html}
+      #     - {key: strangle_510300, label: "510300", file: report_strangle_510300.html}
+      #     - {key: strangle_510500, label: "510500", file: report_strangle_510500.html}
+      #     - {key: strangle_159915, label: "159915", file: report_strangle_159915.html}
+      #     - {key: strangle_scan, label: Robustness Scan, file: report_strangle_scan.html}
+
+  - key: etf_fund
+    label: ETF Funds
+    order: 20
+    disabled: true
+    placeholder: Planned
+    families: []            # 有真实 HTML 页面后填入，并去掉 disabled

@@ -4,53 +4,57 @@
 
 ## 一、统一页面结构
 
-每个策略大类固定 5 个页面，顺序一致：
+每个策略族固定「1 总览 + N 标的详情 + 1 专项页」结构，顺序一致：
 
 | 序 | 页面 | 内容 | 命名规则 |
 |---:|---|---|---|
-| 1 | 总览 | 该策略三标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
-| 2-4 | 三标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
-| 5 | 拟合 | 该策略的函数定义／选择与稳健性 | `report_fit.html` |
+| 1 | 总览 | 该策略各标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
+| 2..N+1 | 标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
+| 末页 | 拟合 | 该策略的函数定义／选择与稳健性 | `report_fit.html` |
 
-当前展示一个大类：
+标的数以 `config/options/strategy_registry.yaml` 为准（当前 4 个：510050 / 510300 / 510500 / 159915）；新增标的自动适配，不硬编码页数。
 
-- **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 拟合
+当前展示一个策略族：
+
+- **Short Put**（key=`shortput`）：Overview / 510050 / 510300 / 510500 / 159915 / Specification
 
 **卖宽跨（key=`strangle`）暂隐（2026-11-29）**：口径待逐项复核，页面不生成、不入导航；结构与脚本保留，`config/shared/report_categories.yaml` 中有恢复注释，取消注释并恢复 `ci.yml` / `pages.yml` 的 `generate_strangle_report.py` 步骤即可。届时其 5 页与卖沽一一对应、顺序一致、命名对称：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
 
 **多标的组合已移除（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错，已全部删除——两个组合引擎、两个构建脚本、组合页生成函数、组合数据与相关测试均移除；`short_put.py` 中的组合钩子（`CashPool` / `external_budget`）也一并清除。只保留单标的独立回测。总览页的组合表现章节、KPI 项与目录锚点已移除。
 
-全站默认页 `report.html` 是研究首页（key=`home`，导航标签「首页」，与各策略下的「总览」区分），不属于任何策略大类。
+全站默认页 `report.html` 是研究首页（key=`home`，label=`HOME`），报头右侧有 HOME 链接，不属于任何策略族。
 
 ## 二、配置是唯一来源
 
-`config/shared/report_categories.yaml` 定义导航结构：
+`config/shared/report_categories.yaml` 定义**三层导航**（2026-11-30 改版，详见 `navigation_redesign_spec.md`）：
 
-- `home`：默认页（总览）
-- `categories`：策略大类列表，每项含 `key`/`label`/`order`/`pages`
-- 页面数 ≥ 2 的大类**自动**显示下拉（PC hover、触屏点击），无需手写标记
-- `order` 控制大类排序，`pages[0]` 视为该大类总览页
-- 页面 key 全表唯一（脚本校验）
+- `home`：默认页，label 为 `HOME`（置于报头右侧，不在导航行）
+- `groups`：资产类别（如 ETF Options / ETF Funds），每项含 `key`/`label`/`order`/`families`
+- `families`：策略族（如 Short Put / Grid），每项含 `key`/`label`/`pages`
+- `pages`：具体页面（Overview / 标的 / Specification），`pages[0]` 为该族总览页
+- `disabled: true` 的类别整块置灰、不产生可点链接；`placeholder` 为占位文字
+- 所有 label 全英文（与品牌区协调），但页面 key 保持英文语义键名
+- 页面 key 全表唯一（脚本校验），导航全部链接铺开、无下拉
 
-**新增策略大类的流程**（只需改配置 + 写生成脚本，不改导航代码）：
+**新增策略族的流程**（只需改配置 + 写生成脚本，不改导航代码）：
 
 1. 写新策略的数据生成脚本，产出 `outputs/backtest/{key}_data.json`
-2. 写新策略的页面生成脚本，按上表 5 页命名产出 HTML
-3. 在 `report_categories.yaml` 的 `categories` 下追加一段，配置 5 个页面
-4. 在跨策略总览 `generate_home.py` 里加一块核心指标
+2. 写新策略的页面生成脚本，按上表结构命名产出 HTML
+3. 在 `report_categories.yaml` 对应 group 的 `families` 下追加一段，配置页面
+4. 在跨策略首页 `generate_home.py` 里加一块核心指标
 5. 运行全部生成脚本，执行 `ruff check` / `pytest` / `node --check` / 断链检查
 
 ## 三、生成脚本分工
 
 | 脚本 | 产出 |
 |---|---|
-| `generate_report.py` | 卖沽三标的页、总览页；共享 `NAV_CSS` 与 `build_nav` |
+| `generate_report.py` | 卖沽各标的页、总览页；共享 `NAV_CSS` 与 `build_nav` 的转发层 |
 | `generate_shortput_scan.py` | 卖沽拟合页（函数定义/选择/验证，report_fit.html） |
-| `generate_strangle_report.py` | 卖宽跨总览、三标的详情、稳健性复核（暂隐，工作流不调用） |
+| `generate_strangle_report.py` | 卖宽跨总览、各标的详情、稳健性复核（暂隐，工作流不调用） |
 | `generate_home.py` | 首页 `report.html`（当前为卖沽专属总览） |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |
 
-所有生成脚本从 `generate_report.py` 导入 `NAV_CSS` 与 `build_nav`，样式与导航只维护一处。
+`NAV_CSS` 与 `build_nav` 的真相源在 `scripts/shared/nav.py`（三层结构 + 全英文 label）；各生成脚本经 `generate_report.py` 的转发函数导入，样式与导航只维护一处。各页面 `<title>` 为英文，映射见 `navigation_redesign_spec.md` 2.7；页面正文仍为中文。
 
 ## 四、页面内部章节（跨策略统一）
 

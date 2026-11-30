@@ -313,7 +313,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>卖沽 · 拟合（Model Specification）</title><style>{css}</style></head><body>
+<title>Short Put · Model Specification</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
   <div class="kicker">Short Put Model Specification · Function Fitting</div>
