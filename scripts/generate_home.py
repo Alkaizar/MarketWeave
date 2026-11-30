@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 from generate_report import FAVICON, NAV_CSS, build_nav
+from select_primary import absolute_score  # 选主口径的唯一真相源：g(r)×h(dd)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
@@ -109,7 +110,7 @@ def build_html() -> str:
     put_perfs = {
         s: put["symbols"][s]["variants"][put["symbols"][s]["primary"]]["perf"] for s in order
     }
-    best_sym = max(order, key=lambda s: put_perfs[s]["calmar_ratio"])
+    best_sym = max(order, key=lambda s: absolute_score(put_perfs[s]))
     avg_ret = sum(p["total_return"] for p in put_perfs.values()) / len(order)
     avg_dd = sum(p["max_drawdown"] for p in put_perfs.values()) / len(order)
 
@@ -168,7 +169,7 @@ def build_html() -> str:
                 f"<div><span>预计权利金</span><b>¥{a['premium_total']:,.0f}</b></div>"
                 f"<div><span>保证金占用</span><b>¥{margin:,.0f}</b></div>"
                 f"<div><span>仓位比例</span><b>{a['floor_ratio']:.0%}</b></div>"
-                f"<div><span>历史卡玛</span><b>{_ratio(put_perfs[sym]['calmar_ratio'])}</b></div>"
+                f"<div><span>拟合分</span><b>{absolute_score(put_perfs[sym]):.4f}</b></div>"
                 f"</div></div></div>"
             )
 
@@ -190,7 +191,7 @@ def build_html() -> str:
                 f"<td>{variant['label']}</td>"
                 f"<td class='num'>{a['floor_ratio']:.0%}</td>"
                 f"<td class='num'>{a['recommended_min_count']}</td>"
-                f"<td class='num'>{_ratio(put_perfs[sym]['calmar_ratio'])}</td></tr>"
+                f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
             )
         decision_html = (
             "<div class='decision-grid'>" + "".join(decision_cells) + "</div>"
@@ -201,7 +202,7 @@ def build_html() -> str:
             "<div class='advice-grid'>" + "".join(cards) + "</div>"
             "<div class='plan-head'><h2>方案对照 · 区间与建议张数</h2></div>"
             "<table class='plan-table'><thead><tr><th>标的</th><th>推荐方案</th><th>方案说明</th>"
-            "<th class='num'>当前比例</th><th class='num'>建议张数</th><th class='num'>历史卡玛</th>"
+            "<th class='num'>当前比例</th><th class='num'>建议张数</th><th class='num'>拟合分</th>"
             "</tr></thead><tbody>" + "".join(plan_rows) + "</tbody></table>"
         )
 
@@ -228,18 +229,18 @@ def build_html() -> str:
     put_rows = "".join(
         f"<tr><td>{s}</td>"
         f"<td class='num'>{_pct(put_perfs[s]['total_return'])}</td>"
-        f"<td class='num'>{_ratio(put_perfs[s]['calmar_ratio'])}</td></tr>"
+        f"<td class='num'>{absolute_score(put_perfs[s]):.4f}</td></tr>"
         for s in order
     )
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
             "desc": "现金担保卖出认沽，三标的各自函数化拟合、独立回测互证。平原检验过滤孤峰，按拟合分选定主方案。",
-            "hero": _ratio(put_perfs[best_sym]["calmar_ratio"]),
-            "hero_label": f"最优卡玛 · {best_sym}",
+            "hero": f"{absolute_score(put_perfs[best_sym]):.4f}",
+            "hero_label": f"最优拟合分 · {best_sym}",
             "sub": f"平均收益 {avg_ret:+.1%}",
             "href": "report_shortput.html", "cta": "查看完整回测",
-            "table_head": "标的 / 收益 / 卡玛", "rows": put_rows,
+            "table_head": "标的 / 收益 / 拟合分", "rows": put_rows,
         },
     ]
     section_html = "".join(f"""
@@ -413,7 +414,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <div class="verdict">
     <div class="verdict-kicker">依据 · The Evidence</div>
-    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，最优卡玛 {_ratio(put_perfs[best_sym]['calmar_ratio'])}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"三标的卡玛均低于 1，仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
+    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，拟合分最高 {absolute_score(put_perfs[best_sym]):.4f}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"三标的卡玛均低于 1（收益未覆盖历史最大回撤），仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
   </div>
 
   <div class="entries-head"><h2>回测证据 · 卖沽研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
