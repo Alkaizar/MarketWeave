@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 from statistics import NormalDist
 
 import numpy as np
+import pandas as pd
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -176,6 +177,25 @@ def main() -> None:
                   f"oos_{primary['specification']}")
     bh_oos = metrics((oos_df["close"] / oos_df["close"].iloc[0] * setup.capital).to_numpy())
 
+    # OOS 按自然年分段：从同一条连续净值曲线切片，不重置建仓（保留路径依赖）
+    oos_res = run_backtest(oos_df, SignalParams(**primary["signal_params"]), setup)
+    oos_eq = np.asarray(oos_res["equity"])
+    oos_years = pd.Series([d[:4] for d in oos_res["dates"]])
+    yearly = {}
+    for year, idx in oos_years.groupby(oos_years).groups.items():
+        pos = list(idx)
+        seg = oos_eq[pos]
+        # 段内收益以上一年末权益为基准；首段以 OOS 首日权益为基准
+        base = oos_eq[pos[0] - 1] if pos[0] > 0 else seg[0]
+        bh = oos_df["close"].to_numpy()
+        yearly[year] = {
+            "grid_return": float(seg[-1] / base - 1),
+            "buy_hold_return": float(bh[pos[-1]] / bh[pos[0] - 1] - 1) if pos[0] > 0
+                               else float(bh[pos[-1]] / bh[pos[0]] - 1),
+            "max_drawdown": metrics(seg)["max_drawdown"],
+            "n_days": len(pos),
+        }
+
     payload = {
         "meta": {
             "generated_at": datetime.now(UTC).isoformat(),
@@ -197,6 +217,7 @@ def main() -> None:
         "dsr": dsr_info,
         "oos": oos,
         "oos_buy_hold": bh_oos,
+        "oos_yearly": yearly,
         "trials": is_results,
     }
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
