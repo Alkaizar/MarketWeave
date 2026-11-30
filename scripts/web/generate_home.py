@@ -190,7 +190,6 @@ def build_html() -> str:
             chg = a.get("change_pct")
             chg_cls = "up" if (chg or 0) >= 0 else "down"
             chg_txt = f"{'+' if (chg or 0) >= 0 else ''}{chg:.2%}" if chg is not None else "—"
-            margin = a["recommended_min_count"] * a["collateral_per_contract"]
 
             # 顶部：该标的行情 + 其自身决策指标
             decision_cells.append(
@@ -205,8 +204,6 @@ def build_html() -> str:
                 f"<div class='dec-count'><span>建议张数</span>"
                 f"<b>{a['recommended_min_count']}</b><em>张</em></div>"
                 f"<div class='dec-metrics'>"
-                f"<div><span>预计权利金</span><b>¥{a['premium_total']:,.0f}</b></div>"
-                f"<div><span>保证金占用</span><b>¥{margin:,.0f}</b></div>"
                 f"<div><span>仓位比例</span><b>{a['floor_ratio']:.0%}</b></div>"
                 f"<div><span>拟合分</span><b>{absolute_score(put_perfs[sym]):.4f}</b></div>"
                 f"</div></div></div>"
@@ -247,7 +244,7 @@ def build_html() -> str:
             chg_cls = "up" if pct >= 0 else "down"
             chg_txt = f"{'+' if pct >= 0 else ''}{pct:.2f}%"
             decision_cells.append(
-                "<div class='dec-cell quote-only'>"
+                "<div class='dec-cell'>"
                 "<div class='dec-head'>"
                 f"<div class='dec-title'><span class='dec-sym'>{sym}</span>"
                 f"<span class='dec-name'>{SYMBOL_NAMES.get(sym, '')}</span></div>"
@@ -255,9 +252,9 @@ def build_html() -> str:
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
                 "</div>"
                 "<div class='dec-main'>"
-                "<div class='dec-pending'>待回测</div>"
+                "<div class='dec-count'><span>建议张数</span><b>—</b><em>待回测</em></div>"
                 "<div class='dec-metrics'>"
-                "<div><span>建议张数</span><b>—</b></div>"
+                "<div><span>仓位比例</span><b>—</b></div>"
                 "<div><span>拟合分</span><b>—</b></div>"
                 "</div></div>"
                 f"<div class='dec-warn'>行情来源：{qsource} {qdate}</div>"
@@ -362,9 +359,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-metrics b {{ display:block; font-size:13px; font-weight:700; margin-top:1px;
   font-variant-numeric:tabular-nums; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
-.dec-cell.quote-only {{ background:rgba(184,39,45,.035); }}
-.dec-pending {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--muted);
-  letter-spacing:1px; }}
+.dec-cell .dec-warn {{ margin-top:8px; }}
 @media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
 .asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
