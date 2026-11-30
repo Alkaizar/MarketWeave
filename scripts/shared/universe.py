@@ -141,3 +141,22 @@ def exchange(symbol: str) -> str:
 def opt_code(symbol: str) -> str:
     """期权标的代码（如 OP510300.SH），从 universe 读。"""
     return entry(symbol)["opt_code"]
+
+
+def public_code(symbol: str) -> str:
+    """公开行情源代码（新浪口径：sh/sz + 六位码），从 etf_code 推导。"""
+    code = etf_code(symbol)  # 如 510300.SH
+    num, ex = code.split(".")
+    return ("sh" if ex == "SH" else "sz") + num
+
+
+def registry_symbols() -> list[str]:
+    """有定稿回测方案的标的（注册表真相源）。
+
+    公开源取数/建议链只用这些标的：universe 的 9 个是取数标的，
+    但只有注册表里的才有 primary 方案可算建议张数。
+    """
+    cfg = yaml.safe_load(
+        (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
+    ) or {}
+    return list((cfg.get("symbols") or {}).keys())

@@ -41,8 +41,10 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 DATA = PROJECT_ROOT / "data"
 OUT_BASE = DATA / "_public_snapshot"
-SYMBOLS = {"510300": "sh510300", "510500": "sh510500", "159915": "sz159915"}
-EX_SYMBOLS = {"510300": "SSE", "510500": "SSE", "159915": "SZSE"}
+from universe import exchange, public_code, registry_symbols  # noqa: E402
+
+SYMBOLS = {s: public_code(s) for s in registry_symbols()}
+EX_SYMBOLS = {s: exchange(s) for s in registry_symbols()}
 UA = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                   "Chrome/120.0.0.0 Safari/537.36",

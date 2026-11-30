@@ -30,7 +30,10 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 SNAP_BASE = PROJECT_ROOT / "data" / "_public_snapshot"
 FEED_BASE = PROJECT_ROOT / "data" / "github_feed"
 BOOT_BASE = PROJECT_ROOT / "data_bootstrap"
-SYMBOLS = ("510300", "510500", "159915")
+
+from universe import registry_symbols  # noqa: E402
+
+SYMBOLS = registry_symbols()
 COLS = ["ts_code", "trade_date", "exchange", "pre_settle", "pre_close",
         "open", "high", "low", "close", "settle", "vol", "amount", "oi"]
 

@@ -36,7 +36,10 @@ BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = PROJECT_ROOT / "data"
 FEED = DATA / "github_feed"
 OUTPUT = BT / "advice.json"
-SYMBOLS = ("510300", "510500", "159915")
+
+from universe import registry_symbols  # noqa: E402
+
+SYMBOLS = registry_symbols()
 MAX_COLLATERAL_RATIO = 0.8  # 与 config/options/backtest.yaml 一致（张数硬顶）
 
 
