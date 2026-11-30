@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30T22:25:25+08:00",
+    "generated_at": "2026-12-01T06:37:44+08:00",
     "snapshot_date": "20261130",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
     "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
@@ -117,6 +117,34 @@
       "recommended_min_count": 58,
       "premium_per_contract": 438.0,
       "premium_total": 25404.0,
+      "status": "ok"
+    },
+    "588000": {
+      "spot": 1.499,
+      "change_pct": 0.03593642017968213,
+      "primary": "logistic_588000",
+      "primary_label": "Logistic 陡峭S型（定向探索）",
+      "performance": {
+        "annualized_return": 0.034337,
+        "max_drawdown": -0.292511,
+        "calmar_ratio": 0.1174
+      },
+      "equity": 1124749.0,
+      "floor_ratio": 0.0023,
+      "atm": {
+        "ts_code": "10011491.SH",
+        "name": "科创50沽12月1500",
+        "strike": 1.5,
+        "maturity": "20261223",
+        "current_price": 0.0947,
+        "pre_settle": 0.13
+      },
+      "collateral_per_contract": 3643.68,
+      "floor_count": 0,
+      "cap_count": 246,
+      "recommended_min_count": 0,
+      "premium_per_contract": 947.0,
+      "premium_total": 0.0,
       "status": "ok"
     }
   }
