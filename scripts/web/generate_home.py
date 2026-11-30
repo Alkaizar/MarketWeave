@@ -458,6 +458,13 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .entries-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
+.verdict {{ margin-top:26px; padding:14px 18px; background:rgba(255,255,255,.4);
+  border-left:3px solid var(--accent); }}
+.verdict-kicker {{ font-family:Arial,sans-serif; font-size:10px; letter-spacing:2px;
+  text-transform:uppercase; color:var(--accent); margin-bottom:8px; }}
+.verdict p {{ font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:12px; line-height:1.75; color:#444; margin:0; }}
+.verdict strong {{ color:var(--ink); }}
 .entries-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
 .entries {{ border-top:none; }}
 .entry-row {{ display:grid; grid-template-columns:minmax(0,1fr) 160px 130px; gap:20px;
@@ -500,7 +507,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 @media (max-width:640px) {{ .entry-row {{ grid-template-columns:1fr; gap:12px; }}
   .entry-stat {{ text-align:left; }}
   .entries-head {{ display:block; }} .entries-head span {{ display:block; margin-top:6px; }}
-  .verdict {{ padding:16px 18px; }} .verdict p {{ font-size:13px; }} }}
+  .verdict {{ padding:14px 14px; }} }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
   .wrap {{ padding-top:32px; padding-bottom:48px; }}
   h1 {{ font-size:25px; line-height:1.35; letter-spacing:-.5px; word-break:break-all; }}
