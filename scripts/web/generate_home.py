@@ -491,7 +491,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <div class="verdict">
     <div class="verdict-kicker">依据 · The Evidence</div>
-    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，拟合分最高 {absolute_score(put_perfs[best_sym]):.4f}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"三标的卡玛均低于 1（收益未覆盖历史最大回撤），仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
+    <p>以上建议来自各标的回测定稿的主方案：{len(order)} 标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，拟合分最高 {absolute_score(put_perfs[best_sym]):.4f}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"全部标的卡玛均低于 1（收益未覆盖历史最大回撤），仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
   </div>
 
   <div class="entries-head"><h2>回测证据 · 卖沽研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>
