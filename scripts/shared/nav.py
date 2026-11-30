@@ -67,7 +67,11 @@ img, table, svg, canvas { max-width:100%; }
   .tabbar { backdrop-filter:none; }
   .nav-group-label { width:76px; font-size:12px; padding-right:8px; }
   .nav-families { padding-left:10px; }
-  .family-link, .nav-page { font-size:12px; } }
+  .family-link, .nav-page { font-size:12px; }
+  .family-link { min-width:0; } }
+@media (max-width:380px) { .nav-group-label { width:66px; font-size:11px; padding-right:6px; }
+  .nav-families { padding-left:8px; }
+  .nav-family { gap:8px; } }
 """
 
 
