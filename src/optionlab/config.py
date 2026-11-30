@@ -13,7 +13,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "default.yaml"
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "options" / "default.yaml"
 
 
 class DataConfig(BaseModel):
@@ -108,7 +108,7 @@ def load_config(path: Path | str | None = None) -> ProjectConfig:
     """从 YAML 文件加载配置。
 
     Args:
-        path: 配置文件路径；为空时使用 config/default.yaml。
+        path: 配置文件路径；为空时使用 config/options/default.yaml。
 
     Returns:
         校验后的项目配置。

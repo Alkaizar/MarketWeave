@@ -1,7 +1,7 @@
 """全站共享导航样式与生成器（唯一真相源）。
 
 所有页面生成器 import 本模块，不再互相 import 具体生成器。
-导航页面配置来自 config/report_categories.yaml。
+导航页面配置来自 config/shared/report_categories.yaml。
 """
 
 from __future__ import annotations

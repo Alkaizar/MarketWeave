@@ -25,7 +25,7 @@ CSV 带 UTF-8 BOM，读取时用 `utf-8-sig`；原始文件被 `.gitattributes` 
 
 ## 完整性口径
 
-按 `list_date <= trade_date <= delist_date` 的有效合约日历核对，报告见 `data/data_audit.json`。审计只说明返回覆盖完整，不代表远虚值合约的成交价有效；流动性过滤阈值由 `config/default.yaml` 控制。
+按 `list_date <= trade_date <= delist_date` 的有效合约日历核对，报告见 `data/data_audit.json`。审计只说明返回覆盖完整，不代表远虚值合约的成交价有效；流动性过滤阈值由 `config/options/default.yaml` 控制。
 
 ## 数据缺口处理
 

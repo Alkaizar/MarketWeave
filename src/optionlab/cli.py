@@ -4,7 +4,7 @@
     optionlab validate
     optionlab chain --symbol 159915 --date 20260924
     optionlab run --symbol 159915 --date 20260924
-    optionlab backtest [--config config/backtest.yaml] [--no-net-credit]
+    optionlab backtest [--config config/options/backtest.yaml] [--no-net-credit]
 """
 
 from __future__ import annotations

@@ -1,14 +1,14 @@
 # 回测报告与方案管理
 
 本文是**卖沽回测的权威流程文档**（怎么做）。创业板（159915）已按此流程完成，其他标的照此办理。
-**调参现状**（当前主方案、已验证结论、讨论中的框架、检验覆盖范围与耗时）见 `docs/tuning_system.md`——调参前先读它了解现状，避免重复试错。通用方法论见 Skill `backtest-methodology`。
-数据取数见 `docs/data_maintenance.md`，口径与命名见 `docs/assumptions.md`。
-卖宽跨流程见本文后半部分（**暂隐，口径待复核，不生成页面**）；页面结构与扩展流程见 `docs/report_structure.md`。
+**调参现状**（当前主方案、已验证结论、讨论中的框架、检验覆盖范围与耗时）见 `docs/options/tuning_system.md`——调参前先读它了解现状，避免重复试错。通用方法论见 Skill `backtest-methodology`。
+数据取数见 `docs/options/data_maintenance.md`，口径与命名见 `docs/options/assumptions.md`。
+卖宽跨流程见本文后半部分（**暂隐，口径待复核，不生成页面**）；页面结构与扩展流程见 `docs/options/report_structure.md`。
 
 ## 卖沽架构
 
 ```
-config/strategy_registry.yaml   ← 方案注册（symbols.标的.策略族/参数组 + 调参记录）
+config/options/strategy_registry.yaml   ← 方案注册（symbols.标的.策略族/参数组 + 调参记录）
         ↓
 scripts/options/build_report_data.py    ← 按注册表跑回测 + 跑实验，产出 JSON
         ↓
@@ -43,7 +43,7 @@ scripts/web/generate_strangle_report.py ← 渲染 5 页（总览/三标的/稳�
 outputs/backtest/report_strangle*.html
 ```
 
-多腿引擎 `src/optionlab/backtest/multileg_engine.py` 负责选腿、保证金与现金流（其页面暂隐、口径待复核）。导航由 `config/report_categories.yaml` 统一配置。
+多腿引擎 `src/optionlab/backtest/multileg_engine.py` 负责选腿、保证金与现金流（其页面暂隐、口径待复核）。导航由 `config/shared/report_categories.yaml` 统一配置。
 
 ## 生成命令
 
@@ -66,10 +66,10 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 ## 方案注册表
 
-`config/strategy_registry.yaml` 是方案的唯一来源，顶层结构为 `symbols: {标的: {...}}` + 全局 `benchmarks`：
+`config/options/strategy_registry.yaml` 是方案的唯一来源，顶层结构为 `symbols: {标的: {...}}` + 全局 `benchmarks`：
 
 - **symbols.标的**：每套有独立的 `primary` / `report_variants` / `families`。**函数参数不可跨标的复用**——三标的各自选出不同函数与参数，绝对价格档位时代已结束（见「新增标的 SOP」）。
-- **策略族 families**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/assumptions.md`）。
+- **策略族 families**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/options/assumptions.md`）。
 - **参数组 variants**：族内具体参数，带 `key` / `label` / `role` / `note` / `params`。
   - `role: primary` 主方案（全表唯一）
   - `role: peer` 跨策略族对照（族代表进主表）
@@ -104,7 +104,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 按以下步骤做新标的：
 
-1. **准备数据**：在 `config/etf_universe.yaml` 加标的，按 `docs/data_maintenance.md` 取数。确认 `data/<代码>/` 下有 `etf_daily.csv`、`option_daily.csv`、`option_contracts.csv`。
+1. **准备数据**：在 `config/options/etf_universe.yaml` 加标的，按 `docs/options/data_maintenance.md` 取数。确认 `data/<代码>/` 下有 `etf_daily.csv`、`option_daily.csv`、`option_contracts.csv`。
 2. **算参考价**：取全样本收盘价中位数，写入 `TuneFunction.REF`；注册表存 `formula_ref_source: median_full_sample`，不写死数字。
 3. **函数化调参**：`python scripts/options/tune_function.py --symbols <代码>`——8 函数族 × 多起点坐标下降 × 新评分 `g(r)×h(dd)` × 回撤缓冲带 × 平原检验。产出 `function_tuning_<代码>.json`。
 4. **不够用就探索**：若平原合格的函数太少（如 159915 最初仅 1 个），用 `scripts/options/explore_functions.py --symbol <代码>` 扩大 c/λ/x₀ 网格，找到新平原解后回填正式网格。
@@ -119,10 +119,10 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 **页面组织**：3 个详情页（159915/510300/510500）+ 1 个封面式汇总页 `report.html`。
 
 - **统一视觉**：各页（三个标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
-- **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——三标的 KPI（最优卡玛/平均收益/平均回撤/最高收益）与卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
+- **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——三标的 KPI（最优卡玛/平均收益/平均回撤/最高收益）与卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/shared/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留三标的独立回测。
-- **下拉式导航**：导航由 `config/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
-- 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/web/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/backtest/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
+- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（5 页：总览/三标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
+- 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/web/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/options/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/收益/回撤/卡玛/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（按 2026-11-30 定稿评分 `g(r)×h(dd)`，与 `select_primary.py` 同公式）的四项画像——标的/收益率/卡玛/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的 KPI 为三标的横向画像（最优卡玛/平均收益/平均回撤/最高收益）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 函数对照 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
 - **移动端适配**：PC 端布局完全不变；≤900px 标签条横向可滚动；≤640px 走精简版——详情页只保留回测结论、风险收益、权益曲线，隐藏函数对照/策略规则/方法边界/逐日明细；总览页隐藏稳健性矩阵宽表，保留核心发现/标的概览。核心数字与图表在手机端完整可读。
@@ -162,7 +162,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 - patch `_floor_ratio` 时须同时 patch `open_position` 和 `roll_position` 注入日期，否则移仓日用旧日期算出的结果虚高。
 - 实验逐笔记录全量落盘（6 组约 130KB），换标的后需重跑。
 
-**引擎缺陷**：2026-11-28 修复 8 项（选约不过滤移仓日、担保 double-release、开仓成本未计入 pnl 等），诊断确认 8 个正式方案均只开仓 1 次，全部修复零影响，主方案 +22.49% 不变。清单与账户层指标口径见 `docs/engineering_notes.md`；回归测试在 `tests/backtest/test_state_consistency.py`。
+**引擎缺陷**：2026-11-28 修复 8 项（选约不过滤移仓日、担保 double-release、开仓成本未计入 pnl 等），诊断确认 8 个正式方案均只开仓 1 次，全部修复零影响，主方案 +22.49% 不变。清单与账户层指标口径见 `docs/options/engineering_notes.md`；回归测试在 `tests/options/test_state_consistency.py`。
 
 实验记录与结论写进 `research/experiments/2026-11-28_filters.md`，新实验追加新文件。
 
@@ -249,9 +249,9 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 按卖沽的同一逻辑（机械滚动、每月移仓、多参数组、三标的、共同区间）回测主流期权策略，检验"卖沽是不是最优"。
 
-- **实现**：`src/optionlab/backtest/multileg_engine.py` 通用多腿框架（腿 = call_put × moneyness × direction × weight）；配置 `config/multileg_registry.yaml`；批量脚本 `scripts/options/build_multileg_data.py`；报告 `scripts/web/generate_multileg_report.py`（**暂时停用**，数据待复核）
+- **实现**：`src/optionlab/backtest/multileg_engine.py` 通用多腿框架（腿 = call_put × moneyness × direction × weight）；配置 `config/options/multileg_registry.yaml`；批量脚本 `scripts/options/build_multileg_data.py`；报告 `scripts/web/generate_multileg_report.py`（**暂时停用**，数据待复核）
 - **策略族**：备兑看涨、卖出宽跨式、铁鹰、牛市看跌价差、熊市看涨价差、买入跨式（对照组）。每族 3 组参数，三标的各跑一遍
-- **口径**：空腿按上交所官方公式冻结担保（`docs/assumptions.md`）；纯多腿（买入跨式）按权利金支出定张数；逐笔 pnl 之和 = 权益变动（已验证）；现货底仓按空 Call 张数 1:1 配置
+- **口径**：空腿按上交所官方公式冻结担保（`docs/options/assumptions.md`）；纯多腿（买入跨式）按权利金支出定张数；逐笔 pnl 之和 = 权益变动（已验证）；现货底仓按空 Call 张数 1:1 配置
 - **权益口径（2026-11-29 修正）**：`权益 = cash + 空腿担保 + 现货市值 + 多腿市值 − 空腿市值`。空腿按当前结算价可买回，必须从权益扣除——否则开仓当日收到的权利金会让权益凭空增加（曾出现首日权益 109.6 万的虚高）。修正后所有空腿策略首日权益回到 100 万 ± 手续费。
 - **保证金公式（2026-11-29 核对官方）**：认购 `[前结算价 + Max(12%×标的前收 − 认购虚值, 7%×标的前收)] × 合约单位`，**无 Min(K) 上限**；认沽 `Min[前结算价 + Max(12%×标的前收 − 认沽虚值, 7%×K), K] × 合约单位`，**有 Min(K) 上限**。早期版本给认购多加了 Min(K)，已按上交所《股票期权试点风险控制管理办法》第十五条修正。
 - **腿权重计入担保（2026-11-29 修正）**：担保预算按 `coll × weight` 计算，避免 P:C=3:1 变成 3 倍杠杆的虚假收益。修正前"收益 157%→469%"是 bug，修正后静态比例收益仅 157%→182%。
@@ -281,7 +281,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 ## 口径
 
-- 保证金：上交所 ETF 期权公式 + 券商上浮 20%（见 `docs/assumptions.md`）
+- 保证金：上交所 ETF 期权公式 + 券商上浮 20%（见 `docs/options/assumptions.md`）
 - 权益曲线与买入持有均从期权首个交易日起算
 - 成交价用结算价代理；滑点 0；成本 ¥2/张/边
 - 净贷记是滚仓当日现金流，不是利润

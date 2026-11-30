@@ -29,7 +29,7 @@ from optionlab.backtest import prepare_data, run_backtest  # noqa: E402
 
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "local_perturbation.json"
-REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY_PATH = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 
 SCALES = [0.70, 0.85, 1.00, 1.15, 1.30]
 DECAY_OFFSETS = [-0.10, -0.05, 0.00, 0.05, 0.10]

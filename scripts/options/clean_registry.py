@@ -27,7 +27,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 BT = PROJECT_ROOT / "outputs" / "backtest"
-REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 PARAM_KEYS = ("c", "b", "lambda", "alpha", "x0")
 
 
@@ -146,10 +146,11 @@ def main() -> None:
     text = text.replace(
         "# 主方案选择（scripts/options/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）\n"
         "# 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——\n"
-        "# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。",
+        "# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。"
+        "见 docs/options/backtest_report.md。",
         "# 主方案选择（scripts/options/select_primary.py）：族内按绝对综合分取最高——\n"
         "# score = [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化；\n"
-        "# 函数方案优先于离散方案（离散已全面移除）。见 docs/backtest_report.md。",
+        "# 函数方案优先于离散方案（离散已全面移除）。见 docs/options/backtest_report.md。",
     )
     REGISTRY.write_text(text, encoding="utf-8")
     print(f"\n注册表已写入: {REGISTRY}")

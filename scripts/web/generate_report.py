@@ -386,7 +386,7 @@ img, table, svg, canvas { max-width:100%; }
   .nav-dropdown { min-width:130px; } }
 """
 
-CATEGORY_CONFIG = PROJECT_ROOT / "config" / "report_categories.yaml"
+CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
 
 
 def load_categories() -> list[dict]:

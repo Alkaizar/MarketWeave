@@ -16,7 +16,7 @@
 
 - **卖沽**（key=`shortput`）：总览 / 510300 / 510500 / 159915 / 拟合
 
-**卖宽跨（key=`strangle`）暂隐（2026-11-29）**：口径待逐项复核，页面不生成、不入导航；结构与脚本保留，`config/report_categories.yaml` 中有恢复注释，取消注释并恢复 `ci.yml` / `pages.yml` 的 `generate_strangle_report.py` 步骤即可。届时其 5 页与卖沽一一对应、顺序一致、命名对称：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
+**卖宽跨（key=`strangle`）暂隐（2026-11-29）**：口径待逐项复核，页面不生成、不入导航；结构与脚本保留，`config/shared/report_categories.yaml` 中有恢复注释，取消注释并恢复 `ci.yml` / `pages.yml` 的 `generate_strangle_report.py` 步骤即可。届时其 5 页与卖沽一一对应、顺序一致、命名对称：`report_{key}.html` / `report_{key}_{symbol}.html` ×3 / `report_{key}_scan.html`。
 
 **多标的组合已移除（2026-11-29）**：原每类第 2 页为共享资金池组合（`report_{key}_portfolio.html`），因保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错，已全部删除——两个组合引擎、两个构建脚本、组合页生成函数、组合数据与相关测试均移除；`short_put.py` 中的组合钩子（`CashPool` / `external_budget`）也一并清除。只保留单标的独立回测。总览页的组合表现章节、KPI 项与目录锚点已移除。
 
@@ -24,7 +24,7 @@
 
 ## 二、配置是唯一来源
 
-`config/report_categories.yaml` 定义导航结构：
+`config/shared/report_categories.yaml` 定义导航结构：
 
 - `home`：默认页（总览）
 - `categories`：策略大类列表，每项含 `key`/`label`/`order`/`pages`
@@ -89,7 +89,7 @@
 ruff check src tests scripts
 pytest -q
 node --check outputs/backtest/_check_*.js   # 内联 ECharts JS
-python -c "..."  # 断链检查（见 docs/backtest_report.md）
+python -c "..."  # 断链检查（见 docs/options/backtest_report.md）
 ```
 
 并逐页核对导航：策略大类数量、下拉子页顺序、当前页高亮唯一。

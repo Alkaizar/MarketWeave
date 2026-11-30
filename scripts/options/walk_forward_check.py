@@ -28,7 +28,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 BT = PROJECT_ROOT / "outputs" / "backtest"
-REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 OUTPUT = BT / "walk_forward.json"
 
 

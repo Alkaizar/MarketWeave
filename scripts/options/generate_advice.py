@@ -37,7 +37,7 @@ DATA = PROJECT_ROOT / "data"
 FEED = DATA / "github_feed"
 OUTPUT = BT / "advice.json"
 SYMBOLS = ("510300", "510500", "159915")
-MAX_COLLATERAL_RATIO = 0.8  # 与 config/backtest.yaml 一致（张数硬顶）
+MAX_COLLATERAL_RATIO = 0.8  # 与 config/options/backtest.yaml 一致（张数硬顶）
 
 
 def latest_snapshot_dir() -> Path:
@@ -103,7 +103,7 @@ def main() -> None:
     asof = int(snap_dir.name)
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
     registry = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "strategy_registry.yaml").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     )
     cfg = load_backtest_config()
 

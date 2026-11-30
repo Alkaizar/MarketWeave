@@ -1,6 +1,6 @@
 """按参数平原法过滤孤峰 + 绝对综合分选择各标的的主方案（primary）。
 
-方法（2026-11-30 定稿，见 docs/backtest_report.md「主方案选择方法」）：
+方法（2026-11-30 定稿，见 docs/options/backtest_report.md「主方案选择方法」）：
 1. 族内平原度（2026-11-30 适配函数化）：
    - 族内若有 formula 方案 → 用 function_tuning_{symbol}.json 中该函数族的
      邻域 CV（直接证据，且只取平原检验通过的）
@@ -44,7 +44,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
-REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY_PATH = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 RET_REFERENCE = 0.05  # 合格年化收益：g(5%) = 0.5
 DD_SCALE = 0.55       # 回撤特征尺度（Weibull）
 DD_SHAPE = 2.5        # 回撤惩罚加速指数
@@ -216,7 +216,7 @@ def main() -> int:
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
 # 主方案选择（scripts/options/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
-# [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化。见 docs/backtest_report.md。
+# [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化。见 docs/options/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。
 # 令牌不写入本文件。
 

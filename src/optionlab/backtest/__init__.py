@@ -1,6 +1,6 @@
 """回测引擎与策略模块。
 
-术语规范见 docs/glossary.md。核心概念：
+术语规范见 docs/options/glossary.md。核心概念：
 
 - ATM / OTM / ITM：平值 / 虚值 / 实值
 - Premium：权利金

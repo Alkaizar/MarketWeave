@@ -12,11 +12,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # 配置
 CONFIG = PROJECT_ROOT / "config"
-UNIVERSE_YAML = CONFIG / "etf_universe.yaml"
-DEFAULT_YAML = CONFIG / "default.yaml"
-BACKTEST_YAML = CONFIG / "backtest.yaml"
-REGISTRY_YAML = CONFIG / "strategy_registry.yaml"
-CATEGORIES_YAML = CONFIG / "report_categories.yaml"
+OPTIONS_CFG = CONFIG / "options"
+SHARED_CFG = CONFIG / "shared"
+ETF_CFG = CONFIG / "etf"
+UNIVERSE_YAML = OPTIONS_CFG / "etf_universe.yaml"
+DEFAULT_YAML = OPTIONS_CFG / "default.yaml"
+BACKTEST_YAML = OPTIONS_CFG / "backtest.yaml"
+REGISTRY_YAML = OPTIONS_CFG / "strategy_registry.yaml"
+CATEGORIES_YAML = SHARED_CFG / "report_categories.yaml"
 
 # 产物
 OUTPUTS = PROJECT_ROOT / "outputs"

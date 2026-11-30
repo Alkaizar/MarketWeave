@@ -1,9 +1,9 @@
 # 当前调参体系（2026-11-30 现状快照）
 
-**文档分工**：本文是**现状快照**——记录"现在是什么状态"（当前主方案、已验证结论、讨论中的框架、各检验覆盖范围与耗时）。权威流程（"怎么做"）见 `docs/backtest_report.md`；页面结构见 `docs/report_structure.md`；通用方法论见 Skill `backtest-methodology`。调参时先读本文了解现状，再按 `backtest_report.md` 的流程执行，避免重复试错。
+**文档分工**：本文是**现状快照**——记录"现在是什么状态"（当前主方案、已验证结论、讨论中的框架、各检验覆盖范围与耗时）。权威流程（"怎么做"）见 `docs/options/backtest_report.md`；页面结构见 `docs/options/report_structure.md`；通用方法论见 Skill `backtest-methodology`。调参时先读本文了解现状，再按 `docs/options/backtest_report.md` 的流程执行，避免重复试错。
 
 本文描述**已经落地**的调参体系，第七节单列讨论中未落地的规范化框架。
-唯一来源：`config/strategy_registry.yaml`（方案注册）+ `scripts/options/select_primary.py`（选主）。
+唯一来源：`config/options/strategy_registry.yaml`（方案注册）+ `scripts/options/select_primary.py`（选主）。
 
 ## 一、核心方法
 
@@ -263,10 +263,10 @@ score = √[ g(r) × f(c) ]
 
 ## 七、关键文件
 
-- 方案注册：`config/strategy_registry.yaml`
+- 方案注册：`config/options/strategy_registry.yaml`
 - 选主：`scripts/options/select_primary.py`
 - 数据生成：`scripts/options/build_report_data.py`（已优化，复用 prepare_data，300s→89s）
 - 报告渲染：`scripts/web/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_fit.html`）/ `generate_home.py`
 - 稳健性证据：`outputs/backtest/{trial_ledger, direction_controls, band_optimization, function_forms, logistic_optimized, walk_forward}.json`
-- 方法论文档：`docs/backtest_report.md`
+- 方法论文档：`docs/options/backtest_report.md`
 - Skill（项目内、已入库）：`.workbuddy/skills/backtest-methodology/SKILL.md`（唯一副本，用户层不保留）

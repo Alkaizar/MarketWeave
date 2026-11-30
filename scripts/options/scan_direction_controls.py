@@ -34,7 +34,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
-REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "direction_controls.json"
 SYMBOLS = ("510300", "510500", "159915")
 

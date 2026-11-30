@@ -1,8 +1,8 @@
 # 工程实现记录：账户口径与已修缺陷
 
-本文记录回测引擎的**账户层口径**与**实现缺陷修复**，与 `docs/assumptions.md` 的分工：
+本文记录回测引擎的**账户层口径**与**实现缺陷修复**，与 `docs/options/assumptions.md` 的分工：
 
-- `assumptions.md`：模型假设与方法口径（定价、IV、Greeks、保证金公式、张数规则、策略命名）
+- `docs/options/assumptions.md`：模型假设与方法口径（定价、IV、Greeks、保证金公式、张数规则、策略命名）
 - 本文：真实账户指标是怎么算的、引擎实现了什么、修过哪些 bug、当前边界在哪
 
 ## 账户层指标（券商口径，非监管标准）
@@ -49,4 +49,4 @@
 7. `TradeRecord.fee/slippage` 统一拆开明细，不再重复计入滑点。
 8. 删除未调用的 `_openable_dates()` 死代码。
 
-诊断确认 8 个正式方案均只开仓 1 次，全部修复对它们零影响，主方案 +22.49% 不变。新增 7 项状态一致性回归测试（`tests/backtest/test_state_consistency.py`）。
+诊断确认 8 个正式方案均只开仓 1 次，全部修复对它们零影响，主方案 +22.49% 不变。新增 7 项状态一致性回归测试（`tests/options/test_state_consistency.py`）。

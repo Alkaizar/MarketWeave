@@ -1,6 +1,6 @@
 """函数化调参（定稿方案）：8 函数族 × 新评分 × 回撤缓冲带 × 平原检验。
 
-按 docs/tuning_system.md 6.4.1 定稿执行：
+按 docs/options/tuning_system.md 6.4.1 定稿执行：
   - 目标函数 score = g(r) × h(dd)（Weibull 回撤分，无根号、无卡玛）
   - 8 类函数（reciprocal 历史兼容不参与调参，实际 7 类）
   - 回撤缓冲带：中心点与邻域最差点都须 ≥ −50%

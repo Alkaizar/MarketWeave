@@ -1,6 +1,6 @@
 """标的清单与路径的唯一真相源（参数化，消除硬编码）。
 
-数据源：config/etf_universe.yaml —— 新增标的只改这一处。
+数据源：config/options/etf_universe.yaml —— 新增标的只改这一处。
 所有脚本通过本模块查询标的、名称、数据路径；不在各自文件里硬编码列表。
 
 字段 strategy 区分策略类型：
@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-UNIVERSE_PATH = PROJECT_ROOT / "config" / "etf_universe.yaml"
+UNIVERSE_PATH = PROJECT_ROOT / "config" / "options" / "etf_universe.yaml"
 
 # 默认展示名：新增标的未配 name 时直接用代码，不编造中文名
 DEFAULT_NAMES: dict[str, str] = {
@@ -73,7 +73,7 @@ def entry(symbol: str) -> dict:
 def data_root() -> Path:
     """原始数据根目录（走配置，可改）。"""
     cfg = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "default.yaml").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "config" / "options" / "default.yaml").read_text(encoding="utf-8")
     ) or {}
     return PROJECT_ROOT / cfg.get("data", {}).get("root", "data")
 
@@ -101,7 +101,7 @@ def require_data(symbol: str) -> Path:
 def derived_dir() -> Path:
     """期权预处理缓存目录（走配置）。"""
     cfg = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "default.yaml").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "config" / "options" / "default.yaml").read_text(encoding="utf-8")
     ) or {}
     return PROJECT_ROOT / cfg.get("data", {}).get("derived_dir", "derived")
 

@@ -21,7 +21,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
-REGISTRY = PROJECT_ROOT / "config" / "multileg_registry.yaml"
+REGISTRY = PROJECT_ROOT / "config" / "options" / "multileg_registry.yaml"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
 COMMON_START = "20220919"
 
@@ -31,7 +31,7 @@ def build(symbols: list[str], strategies: list[dict]) -> dict:
         "meta": {
             "generated_at": date.today().isoformat(),
             "start": COMMON_START,
-            "registry": "config/multileg_registry.yaml",
+            "registry": "config/options/multileg_registry.yaml",
             "source_levels": "方法论：一手券商/交易所资料；实测参考：雪球社区（非一手）",
         },
         "symbols": {},

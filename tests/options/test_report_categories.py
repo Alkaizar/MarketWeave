@@ -68,7 +68,7 @@ def test_nav_all_pages_present() -> None:
     """所有配置中的页面都出现在导航里。"""
     html = build_nav("home")
     cfg = yaml.safe_load(
-        (Path(__file__).resolve().parents[2] / "config" / "report_categories.yaml")
+        (Path(__file__).resolve().parents[2] / "config" / "shared" / "report_categories.yaml")
         .read_text(encoding="utf-8")
     )
     assert f'href="{cfg["home"]["file"]}"' in html
@@ -113,7 +113,7 @@ def test_all_strategy_categories_have_identical_structure() -> None:
     """流程规范化：所有策略大类的页面结构必须完全对齐。"""
     import yaml
     cfg = yaml.safe_load(
-        (Path(__file__).resolve().parents[2] / "config" / "report_categories.yaml")
+        (Path(__file__).resolve().parents[2] / "config" / "shared" / "report_categories.yaml")
         .read_text(encoding="utf-8")
     )
     cats = cfg["categories"]

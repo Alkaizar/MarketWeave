@@ -1,6 +1,6 @@
 """补全 ETF 期权标的的期权与 ETF 日线数据（配置化、一次拉取、增量缓存）。
 
-标的清单来自 config/etf_universe.yaml，新增标的无需改代码。
+标的清单来自 config/options/etf_universe.yaml，新增标的无需改代码。
 设计原则：每个接口每个交易所只拉一遍，本地按 opt_code 拆分复用。
 - opt_basic：按 opt_code 逐个标的拉（按 exchange 拉有行数上限会漏早期合约）。
 - opt_daily：按 exchange + 日期分段拉，缓存按交易所单文件增量追加。
@@ -37,7 +37,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 DATA_ROOT = PROJECT_ROOT / "data"
-UNIVERSE_PATH = PROJECT_ROOT / "config" / "etf_universe.yaml"
+UNIVERSE_PATH = PROJECT_ROOT / "config" / "options" / "etf_universe.yaml"
 CACHE_DIR = DATA_ROOT / "_exchange_cache"
 
 
@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
         unknown = set(args.symbols) - {t.symbol for t in targets}
         if unknown:
             print(
-                f"未知标的（请先加入 config/etf_universe.yaml）: {sorted(unknown)}",
+                f"未知标的（请先加入 config/options/etf_universe.yaml）: {sorted(unknown)}",
                 file=sys.stderr,
             )
             return 1

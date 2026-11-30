@@ -1,6 +1,6 @@
 """卖沽移仓策略（Short Put Rolling）。
 
-规则摘要（详见 docs/glossary.md 与 config/backtest.yaml）：
+规则摘要（详见 docs/options/glossary.md 与 config/options/backtest.yaml）：
 
 1. 开仓：严格平值（ATM），|K - S| 最小，等距取 OTM。
 2. 现金担保（Cash-Secured）：担保资金 = K × Multiplier × 张数，

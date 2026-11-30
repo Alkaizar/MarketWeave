@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from optionlab.config import PROJECT_ROOT
 
-DEFAULT_BACKTEST_CONFIG = PROJECT_ROOT / "config" / "backtest.yaml"
+DEFAULT_BACKTEST_CONFIG = PROJECT_ROOT / "config" / "options" / "backtest.yaml"
 
 
 class BacktestParams(BaseModel):

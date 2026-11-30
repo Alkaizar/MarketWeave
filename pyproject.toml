@@ -64,4 +64,4 @@ markers = [
 ]
 
 [tool.optionlab]
-default_config = "config/default.yaml"
+default_config = "config/options/default.yaml"

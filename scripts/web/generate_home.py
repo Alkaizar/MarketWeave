@@ -25,7 +25,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "report.html"
-REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 
 # 展示名与标的顺序统一从 universe 读（参数化，新增标的无需改脚本）
 if str(Path(__file__).parent / "shared") not in sys.path:
@@ -430,7 +430,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   </div>
 
   <div class="note"><strong>方法边界</strong>：建议张数按当前点位对应的仓位区间与账户权益测算，是策略规定的新开仓参考，不是回测中的真实持仓——真实持仓是历史移仓累积的结果，张数可能更多。卖沽承担单边下行风险，最大回撤来自标的持续下跌。{dsr_note}{wf_note}本页仅作样本内探索，<b>不构成投资建议</b>。方法边界见各页末章。</div>
-  <div class="src">行情来源：公开源日度快照（新浪 ETF 日 K + 期权链）· 方案来源：全样本回测定稿主方案 · 口径与更新机制见 docs/public_data_update.md · 生成于 {date.today().isoformat()}</div>
+  <div class="src">行情来源：公开源日度快照（新浪 ETF 日 K + 期权链）· 方案来源：全样本回测定稿主方案 · 口径与更新机制见 docs/options/public_data_update.md · 生成于 {date.today().isoformat()}</div>
 </div>
 </body></html>
 """

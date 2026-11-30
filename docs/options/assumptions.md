@@ -33,7 +33,7 @@ r 或 q 缺失时不计算；theta 为按自然日折算的日历 theta，rho �
 
 ### 账户层指标与引擎实现边界
 
-真实账户的已用保证金、客户权益、可用资金、风险度怎么算，以及本引擎的权益口径（cash + 担保 + 多腿市值 − 空腿市值），见 `docs/engineering_notes.md`。
+真实账户的已用保证金、客户权益、可用资金、风险度怎么算，以及本引擎的权益口径（cash + 担保 + 多腿市值 − 空腿市值），见 `docs/options/engineering_notes.md`。
 
 ## 权益曲线起点
 
@@ -60,7 +60,7 @@ r 或 q 缺失时不计算；theta 为按自然日折算的日历 theta，rho �
 
 ## 复现边界
 
-工程保证：给定同一批原始数据文件（SHA256 记录在发现文件中）与同一 commit，生成命令可重复产出相同产物。数据在仓库外，重建入口为 `scripts/options/fetch_all_etf_options.py`（见 `docs/data_maintenance.md`）。
+工程保证：给定同一批原始数据文件（SHA256 记录在发现文件中）与同一 commit，生成命令可重复产出相同产物。数据在仓库外，重建入口为 `scripts/options/fetch_all_etf_options.py`（见 `docs/options/data_maintenance.md`）。
 
 ## 检索到的卖方改进规则（2026-11-28 实测）
 
@@ -78,4 +78,4 @@ r 或 q 缺失时不计算；theta 为按自然日折算的日历 theta，rho �
 
 引擎配套：新增 `exit_rules`、`vol_filter`、`strike_offset` 三组可选配置，默认关闭（`dynamic_floor.enabled` 已改为主方案的 true）。
 
-引擎实现缺陷及修复记录（8 项，2026-11-28）见 `docs/engineering_notes.md`。
+引擎实现缺陷及修复记录（8 项，2026-11-28）见 `docs/options/engineering_notes.md`。

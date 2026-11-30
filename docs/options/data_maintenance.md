@@ -13,7 +13,7 @@ python scripts/options/fetch_all_etf_options.py --end 20261127
 
 脚本行为：
 
-1. 读 `config/etf_universe.yaml` 的标的清单。
+1. 读 `config/options/etf_universe.yaml` 的标的清单。
 2. 按 `opt_code` 拉各标的合约表（全量，因 `opt_basic` 按交易所拉有行数上限会漏早期合约）。
 3. 期权日线按交易所拉，**从缓存末日增量**，缓存文件为 `data/_exchange_cache/{SSE|SZSE}_opt_daily.csv`；已覆盖的日期直接跳过，不重复请求。
 4. ETF 日线按标的从现有末日增量。
@@ -35,7 +35,7 @@ python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 
 
 ## 三、新增标的
 
-第一步：在 `config/etf_universe.yaml` 的 `universe` 列表追加一项，例如：
+第一步：在 `config/options/etf_universe.yaml` 的 `universe` 列表追加一项，例如：
 
 ```yaml
 - symbol: "510310"
@@ -54,7 +54,7 @@ python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 
 python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510310 --full
 ```
 
-第三步：把新标的加入 `config/default.yaml` 的 `underlyings`（这样不带 `--symbols` 的审计会包含它），并重跑审计。
+第三步：把新标的加入 `config/options/default.yaml` 的 `underlyings`（这样不带 `--symbols` 的审计会包含它），并重跑审计。
 
 注意：如果新标的的交易所缓存起点晚于它的 `opt_start`，脚本会报错提示删除对应缓存文件后重跑——这是为了确保早期数据不被遗漏。
 

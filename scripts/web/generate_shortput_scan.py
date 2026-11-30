@@ -29,7 +29,7 @@ OUTPUT = BT / "report_fit.html"
 SYMBOL_ORDER = ("510300", "510500", "159915")
 
 # 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
-# 公式与 docs/tuning_system.md 6.4 一致。
+# 公式与 docs/options/tuning_system.md 6.4 一致。
 FUNCTION_LIBRARY = [
     ("常数", "c", "c", "恒定仓位，最简基线"),
     ("反比例", "floor(K/x × 100)/100", "K", "历史兼容，已不再用"),
@@ -42,7 +42,7 @@ FUNCTION_LIBRARY = [
 ]
 
 # 当前拟合结果：从注册表 primary 参数读取，避免硬编码。
-# 被否候选及理由见 docs/tuning_system.md 6.4。
+# 被否候选及理由见 docs/options/tuning_system.md 6.4。
 
 
 def _pct(v: float | None) -> str:
@@ -152,7 +152,7 @@ def build_html() -> str:
         "形状没跳出已有族却多一个自由度）；线性（依赖样本价格范围的人为约束，"
         "破坏「无外加约束」）。<b>评分函数</b>也与本节同构："
         "score = [r/(r+5%)] × exp(−(回撤/0.55)^2.5)，收益与回撤各进一次。"
-        "详见 docs/tuning_system.md。</p></div>"
+        "详见 docs/options/tuning_system.md。</p></div>"
     )
 
     # ── 节 2：当前拟合结果（三标的选了什么、为什么）────────────────
@@ -160,7 +160,7 @@ def build_html() -> str:
 
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
     registry = yaml.safe_load(
-        (PROJECT_ROOT / "config" / "strategy_registry.yaml").read_text(encoding="utf-8")
+        (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     )
     fit_rows = []
     for sym in SYMBOL_ORDER:

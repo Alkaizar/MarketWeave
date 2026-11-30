@@ -1,6 +1,6 @@
 """生成回测报告数据 outputs/backtest/report_data.json。
 
-方案来自 config/strategy_registry.yaml（策略族 + 参数组 + 调参记录），
+方案来自 config/options/strategy_registry.yaml（策略族 + 参数组 + 调参记录），
 每次跑全部参数组，导出绩效、逐笔记录与权益曲线，供 generate_report.py 渲染。
 
 数据 schema 为多标的预留：{meta, symbols: {symbol: {...}}}。
@@ -32,7 +32,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
-REGISTRY_PATH = PROJECT_ROOT / "config" / "strategy_registry.yaml"
+REGISTRY_PATH = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict:
@@ -273,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     data = {
         "meta": {
             "generated_at": date.today().isoformat(),
-            "registry": "config/strategy_registry.yaml",
+            "registry": "config/options/strategy_registry.yaml",
             "margin_basis": "上交所ETF期权公式 + 券商上浮20%",
         },
         "symbols": {},

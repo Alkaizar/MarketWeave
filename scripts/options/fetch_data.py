@@ -1,7 +1,7 @@
 """从 Tushare Pro 官方 REST API 重建原始数据。
 
 令牌只从环境变量 TUSHARE_TOKEN 读取，不写入文件、提交信息或日志。
-重新拉数据前请阅读 docs/data_dictionary.md 中的数据口径。
+重新拉数据前请阅读 docs/options/data_dictionary.md 中的数据口径。
 
 用法：
     TUSHARE_TOKEN=xxx python scripts/options/fetch_data.py --symbol 159915 \
