@@ -31,6 +31,15 @@ BT = PROJECT_ROOT / "outputs" / "backtest"
 REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
 # 指定区间时按该区间 ETF 收盘价中位数重算参考价（与 formula_ref_source 语义一致）
 REF_OVERRIDE: dict[str, float] = {}
+
+
+def ref_for(sym: str) -> float:
+    """参考价：优先区间重算值，其次查表；缺表则报错提示补 REF。"""
+    if sym in REF_OVERRIDE:
+        return REF_OVERRIDE[sym]
+    if sym in REF:
+        return REF[sym]
+    raise KeyError(f"标的 {sym} 无参考价，请在 REF 中补充或用 --start 按区间重算")
 WINDOW: dict[str, str | None] = {"start": None, "end": None}  # 调参区间，make_cfg 继承
 DD_LIMIT = 0.50  # 回撤硬约束
 DD_BUFFER = 0.50  # 缓冲带：邻域最差点也不得超过
@@ -107,7 +116,7 @@ def make_cfg(sym: str, kind: str, p: dict, pre):
     floor.enabled = True
     floor.mode = "formula"
     floor.formula_type = kind
-    floor.formula_ref = REF_OVERRIDE.get(sym, REF[sym])
+    floor.formula_ref = ref_for(sym)
     floor.formula_c = p.get("c", 0.3)
     floor.formula_lambda = p.get("lambda", 1.0)
     floor.formula_alpha = p.get("alpha", 1.0)
@@ -279,7 +288,7 @@ def main() -> None:
                 "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
                 "caveat": "样本内优化；不改注册表；新旧分数不可比",
                 "window": {"start": WINDOW["start"], "end": WINDOW["end"]},
-                "formula_ref": REF_OVERRIDE.get(sym, REF[sym]),
+                "formula_ref": ref_for(sym),
             },
             "results": results,
             "winner": winner,
