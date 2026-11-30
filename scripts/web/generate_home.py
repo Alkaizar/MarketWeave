@@ -298,9 +298,12 @@ def build_html() -> str:
                 f"<td class='num'>{a['recommended_min_count']}</td>"
                 f"<td class='num'>{absolute_score(put_perfs[sym]):.4f}</td></tr>"
             )
-        # 仅行情位：无回测/建议数据，排最后，其余指标明确标"待回测"
+        # 仅行情位：无建议数据，排最后，其余指标明确标"待回测"。
+        # 判断依据是 advice（正常卡的真正来源），不是 report_data——
+        # 标的入回测但公开源建议链未就绪时，仍应有行情位，不能凭空消失。
+        advised = set(advice.get("symbols", {})) if advice else set()
         for sym in _quote_only_symbols():
-            if sym in symbols:  # 已有回测数据的标的按正常卡片渲染
+            if sym in advised:  # 已有建议数据：上面已按正常卡片渲染
                 continue
             q = _local_quote(sym)
             if not q:
@@ -317,10 +320,15 @@ def build_html() -> str:
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
                 "</div>"
                 "<div class='dec-main'>"
-                "<div class='dec-count'><span>建议张数</span><b>—</b><em>待回测</em></div>"
+                "<div class='dec-count'><span>建议张数</span><b>—</b><em>待建议</em></div>"
                 "<div class='dec-metrics'>"
                 "<div><span>仓位比例</span><b>—</b></div>"
-                "<div><span>拟合分</span><b>—</b></div>"
+                "<div><span>拟合分</span><b>"
+                + (
+                    f"{absolute_score(put_perfs[sym]):.4f}"
+                    if sym in put_perfs else "—"
+                )
+                + "</b></div>"
                 "</div></div>"
                 f"<div class='dec-warn'>行情来源：{qsource} {qdate}</div>"
                 "</div>"
