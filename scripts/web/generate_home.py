@@ -111,25 +111,74 @@ def display_bands(variant: dict, spot: float) -> list[dict]:
     ]
 
 
-def band_table(bands: list[dict], spot: float) -> str:
-    """渲染方案的价格区间→比例表（两列），当前点位所在档高亮。
+def band_sparkline(bands: list[dict], spot: float, symbol: str) -> str:
+    """迷你仓位阶梯曲线（纯 SVG，不依赖 echarts/CDN）。
 
-    当前档标记并入区间文字，避免空第三列；保留完整价格档位不截断。
+    横轴=标的价格，纵轴=仓位下限比例；阶梯线反映档位离散本质。
+    当前价用红色虚线 + 圆点标注，圆点落在其所在档位的比例上。
     """
-    rows = []
-    prev = 0.0
-    current_marked = False
-    for b in bands:
+    usable = [b for b in bands if b["upper"] < 999]
+    if not usable:
+        return ""
+    uppers = [b["upper"] for b in usable]
+    x_min, x_max = 0.0, max(uppers)
+    y_max = max(b["ratio"] for b in usable) * 1.15 or 0.05
+
+    W, H, L, R, T, B = 400, 132, 30, 10, 12, 22
+    pw, ph = W - L - R, H - T - B
+
+    def px(x: float) -> float:
+        return L + (x - x_min) / (x_max - x_min) * pw
+
+    def py(v: float) -> float:
+        return T + ph - v / y_max * ph
+
+    # 阶梯 polyline：每档从区间起点水平延伸到上限，再垂直跳到下一档
+    pts: list[str] = []
+    prev_x = px(0.0)
+    for b in usable:
         upper, ratio = b["upper"], b["ratio"]
-        rng = f"≥ {prev:g}" if upper >= 999 else f"{prev:g} ~ {upper:g}"
-        hit = (not current_marked) and spot < upper
-        cls = ' class="hit"' if hit else ""
-        if hit:
-            current_marked = True
-            rng = f"{rng} ← 当前"
-        rows.append(f"<tr{cls}><td>{rng}</td><td class='num'>{ratio * 100:.0f}%</td></tr>")
-        prev = upper
-    return "".join(rows)
+        y = py(ratio)
+        pts.extend([f"{prev_x:.1f},{y:.1f}", f"{px(upper):.1f},{y:.1f}"])
+        prev_x = px(upper)
+
+    parts = [
+        f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;" '
+        f'role="img" aria-label="{symbol} 仓位阶梯曲线">',
+        f'<title>{symbol} · 仓位阶梯曲线</title>',
+        f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
+        f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
+    ]
+    for frac in (0.5, 1.0):
+        val = y_max * frac
+        y = py(val)
+        parts.append(
+            f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
+            'stroke="#c9c3b4" stroke-dasharray="2 4" opacity=".5"/>'
+            f'<text x="{L-4}" y="{y+3:.1f}" text-anchor="end" font-size="9" '
+            f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
+        )
+    parts.append(
+        f'<polyline points="{" ".join(pts)}" fill="none" stroke="#b8272d" stroke-width="2"/>'
+    )
+    # 当前点位：落在其所在档位
+    cur = next((b for b in usable if spot < b["upper"]), usable[-1])
+    cx = px(min(max(spot, x_min), x_max))
+    cy = py(cur["ratio"])
+    parts.append(
+        f'<line x1="{cx:.1f}" y1="{T}" x2="{cx:.1f}" y2="{T+ph}" '
+        'stroke="#b8272d" stroke-dasharray="4 3"/>'
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="#b8272d" '
+        'stroke="#fff" stroke-width="1.5"/>'
+    )
+    # 横轴端点标签（首/中/末）
+    for x, anchor in ((0.0, "start"), (x_max / 2, "middle"), (x_max, "end")):
+        parts.append(
+            f'<text x="{px(x):.1f}" y="{T+ph+15}" text-anchor="{anchor}" font-size="9" '
+            f'fill="#6b6659" font-family="Arial">{x:.2f}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
 
 
 def build_html() -> str:
@@ -222,8 +271,9 @@ def build_html() -> str:
                 f"<span>账户权益 {a['equity']:,.0f}</span></div>"
                 "</div>"
                 "<div class='adv-bands'>"
-                "<div class='adv-thead'>方案区间 → 仓位比例</div>"
-                f"<table>{band_table(bands, a['spot'])}</table>"
+                f"<div class='adv-thead'>仓位曲线 · 当前 {a['spot']:.3f} → "
+                f"{next((b['ratio'] for b in bands if a['spot'] < b['upper']), 0):.0%}</div>"
+                f"{band_sparkline(bands, a['spot'], sym)}"
                 "</div>"
                 "</div>"
             )
@@ -389,18 +439,15 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
 .adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
   color:var(--muted); margin-bottom:5px; }}
-.adv-bands table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:10px; }}
-.adv-bands th, .adv-bands td {{ padding:2px 6px 2px 0; border-bottom:1px solid rgba(0,0,0,.07); }}
-.adv-bands tr.hit td {{ background:rgba(184,39,45,.10); color:var(--accent); font-weight:700; }}
-.adv-bands .nowrap {{ white-space:nowrap; text-align:right; }}
 .plan-head {{ margin:34px 0 10px; border-bottom:1px solid var(--ink); padding-bottom:8px; }}
 .plan-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
 .plan-table {{ font-family:Arial,sans-serif; font-size:12px; margin-bottom:8px; }}
 .plan-table th {{ font-size:10px; }}
 .plan-table td {{ padding:9px 4px; }}
-@media (max-width:640px) {{ .adv-bands {{ display:none; }}
-  .adv-info {{ width:100%; padding-right:0; }} }}
+@media (max-width:640px) {{ .adv-row-card {{ flex-direction:column; }}
+  .adv-info {{ width:100%; padding-right:0; }}
+  .adv-bands {{ padding-left:0; padding-top:10px; }} }}
 @media (max-width:900px) {{ .plan-table {{ font-size:11px; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
