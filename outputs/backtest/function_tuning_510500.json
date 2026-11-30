@@ -11,7 +11,10 @@
       0.05
     ],
     "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
-    "caveat": "样本内优化；不改注册表；新旧分数不可比"
+    "caveat": "样本内优化；不改注册表；新旧分数不可比",
+    "formula_ref": 6.4085,
+    "formula_ref_source": "median_full_sample",
+    "_note": "历史证据补录：ref 由全样本中位数实算（与原调参口径一致），未重跑调参"
   },
   "results": {
     "constant": {
