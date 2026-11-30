@@ -12,7 +12,7 @@
 同一 preloaded 预处理。结果写入 outputs/backtest/direction_controls.json，
 不改注册表（是否采纳由 select_primary.py 与用户决定）。
 
-用法：python scripts/scan_direction_controls.py
+用法：python scripts/options/scan_direction_controls.py
 """
 
 from __future__ import annotations

@@ -5,9 +5,9 @@
 结构兼容 tuning_{symbol}.json（供 select_primary.py 读取局部 CV）。
 
 用法（--levels 每组对应一个非零档的候选整数百分比，逗号分隔）：
-    python scripts/scan_integer_bands.py --symbol 510300 --prototype dyn_300_boost \
+    python scripts/options/scan_integer_bands.py --symbol 510300 --prototype dyn_300_boost \
         --levels 36,37,38,39,40 36,37,38,39 26,27,28,29 14,15,16,17 8,9,10
-    python scripts/scan_integer_bands.py --symbol 510500 --prototype dyn_500_tuned \
+    python scripts/options/scan_integer_bands.py --symbol 510500 --prototype dyn_500_tuned \
         --levels 16,17,18,19,20 13,14,15,16 7,8,9 3,4
 
 输出：outputs/backtest/tuning_{symbol}.json（覆盖旧的小数扫描证据）

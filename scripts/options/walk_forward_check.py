@@ -7,7 +7,7 @@
   每段独立从初始资金起跑，故两段绩效可比。
 
 输出：outputs/backtest/walk_forward.json
-用法：python scripts/walk_forward_check.py
+用法：python scripts/options/walk_forward_check.py
 """
 
 from __future__ import annotations

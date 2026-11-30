@@ -10,7 +10,7 @@
 避免回测循环里重复全表扫描（实测单次回测省数秒）。
 
 用法：
-    python scripts/preprocess_option_data.py [--symbols 159915 ...] [--force]
+    python scripts/options/preprocess_option_data.py [--symbols 159915 ...] [--force]
 
 缓存失效：manifest.json 记录原始 CSV 的 mtime/行数，变化则自动重建。
 """

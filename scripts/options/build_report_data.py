@@ -7,8 +7,8 @@
 当前默认只跑注册表里的 symbol，可用 --symbols 覆盖。
 
 用法：
-    python scripts/build_report_data.py                       # 跑注册表标的
-    python scripts/build_report_data.py --symbols 159915 510300
+    python scripts/options/build_report_data.py                       # 跑注册表标的
+    python scripts/options/build_report_data.py --symbols 159915 510300
 """
 
 from __future__ import annotations
@@ -286,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 策略实验数据：2026-11-30 全面函数化后，旧实验以 fixed_20_80 离散方案
     # 为基准，与当前函数方案口径不一致，已从报告层移除。
-    # 研究资产本身保留在 scripts/experiments/ 与 research/experiments/。
+    # 研究资产本身保留在 scripts/options/ 与 research/experiments/。
     data["experiments"] = []
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

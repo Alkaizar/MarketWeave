@@ -10,8 +10,8 @@
 4. **幂等**：同一天重复运行不重复追加（按 ts_code+trade_date 去重）。
 
 用法：
-    python scripts/merge_public_daily.py              # 合并最新快照
-    python scripts/merge_public_daily.py --date 20261127
+    python scripts/options/merge_public_daily.py              # 合并最新快照
+    python scripts/options/merge_public_daily.py --date 20261127
 """
 from __future__ import annotations
 

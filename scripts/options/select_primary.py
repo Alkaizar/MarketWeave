@@ -16,7 +16,7 @@
 
 为何弃用旧卡玛公式 √[g(r)×f(c)]：c = r/|dd| 使收益出现两次（收益拿两票、
 回撤一票），"回撤可以买"——实测回撤 −70% 方案仍拿 0.365 分 > 离散 0.288。
-新公式与 scripts/tune_function.py 的 new_score() 严格一致。
+新公式与 scripts/options/tune_function.py 的 new_score() 严格一致。
 
 为何弃用族内归一化：归一化是相对排名，样本变化导致老方案分数全变，
 且全为烂方案时最优者仍得 1.0 分（虚假高分）。
@@ -24,7 +24,7 @@
 注意：--apply 会覆盖注册表 primary；当前三标的已函数化（见注册表），
 重新选主前须确认平原度判据对连续参数方案仍适用。
 
-用法：python scripts/select_primary.py [--apply]  （--apply 才写注册表）
+用法：python scripts/options/select_primary.py [--apply]  （--apply 才写注册表）
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ def main() -> int:
         header = """# 回测方案注册表（数据与报告的唯一方案来源）
 #
 # 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
-# 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
+# 主方案选择（scripts/options/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
 # 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
 # [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化。见 docs/backtest_report.md。
 # 每个标的有独立档位——绝对价格档位不可跨标的复用。

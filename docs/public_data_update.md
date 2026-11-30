@@ -61,18 +61,18 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 - **初始基线**：近 90 天数据（一次性从本地 Tushare 导入，已随首次 commit 入库）。
 - **只存增量**：按 `ts_code + trade_date` 去重，重复运行不产生重复行；一年约 5.7MB。
 - **合约静态信息**：公开源拿不到行权价/到期日/乘数，只能靠初始基线；**新月份合约上市需手动更新**
-  （`scripts/merge_public_daily.py` 的 `init_from_bootstrap` 仅用于本地重建兜底）。
+  （`scripts/options/merge_public_daily.py` 的 `init_from_bootstrap` 仅用于本地重建兜底）。
 - **换行符**：`data/github_feed/**/*.csv` 在 `.gitattributes` 强制 `eol=lf`，
   避免 Windows 本地 CRLF 与 Actions LF 冲突导致全文件 diff。
 
 ## 本地运行
 
 ```bash
-python scripts/fetch_public_daily.py              # 抓最新交易日快照
-python scripts/fetch_public_daily.py --date 20261127   # 抓指定日
-python scripts/fetch_public_daily.py --verify-only     # 只验证不落盘
-python scripts/merge_public_daily.py              # 增量入库（幂等）
-python scripts/generate_advice.py                 # 生成开仓建议
+python scripts/options/fetch_public_daily.py              # 抓最新交易日快照
+python scripts/options/fetch_public_daily.py --date 20261127   # 抓指定日
+python scripts/options/fetch_public_daily.py --verify-only     # 只验证不落盘
+python scripts/options/merge_public_daily.py              # 增量入库（幂等）
+python scripts/options/generate_advice.py                 # 生成开仓建议
 ```
 
 `fetch` 的验证源优先读仓库内 `data/github_feed/`（与 Actions 一致），

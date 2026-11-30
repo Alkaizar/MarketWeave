@@ -6,7 +6,7 @@
 用法：
     # 1. 写一个实验函数，接收 strategy 实例，返回是否允许开仓/比例
     # 2. 调用 run_experiment(patch) 拿绩效
-    # 3. 或用本文件已实现的 A/D/E 实验：python scripts/experiments/strategy_experiments.py
+    # 3. 或用本文件已实现的 A/D/E 实验：python scripts/options/experiment_strategy.py
 
 已实现实验（2026-11-28，159915）：
     A 价格分位：用 ETF 滚动历史分位替代绝对价格档位

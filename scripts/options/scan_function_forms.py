@@ -12,7 +12,7 @@
 每类函数小网格扫描，选出该类最优，比较综合分与邻域 CV（平原性）。
 不改注册表、不改报告——只做方法论验证。
 
-用法：python scripts/scan_function_forms.py [--symbols 510300 510500 159915]
+用法：python scripts/options/scan_function_forms.py [--symbols 510300 510500 159915]
 输出：outputs/backtest/function_forms.json
 """
 

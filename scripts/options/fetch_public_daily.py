@@ -12,9 +12,9 @@
 4. **重叠验证**：抓取日若与本地末日重叠，逐字段对比并写 validation.json。
 
 用法：
-    python scripts/fetch_public_daily.py --date 20261127        # 抓指定日
-    python scripts/fetch_public_daily.py                        # 抓最近交易日
-    python scripts/fetch_public_daily.py --date 20261127 --verify-only   # 只验证不落盘
+    python scripts/options/fetch_public_daily.py --date 20261127        # 抓指定日
+    python scripts/options/fetch_public_daily.py                        # 抓最近交易日
+    python scripts/options/fetch_public_daily.py --date 20261127 --verify-only   # 只验证不落盘
 
 数据源（参考 Gitee/Ursae/etf-option-daily 的取数方法）：
     ETF 日K：https://quotes.sina.cn/cn/api/jsonp_v2.php/.../CN_MarketDataService.getKLineData

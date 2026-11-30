@@ -4,7 +4,7 @@
 重新拉数据前请阅读 docs/data_dictionary.md 中的数据口径。
 
 用法：
-    TUSHARE_TOKEN=xxx python scripts/fetch_data.py --symbol 159915 \
+    TUSHARE_TOKEN=xxx python scripts/options/fetch_data.py --symbol 159915 \
         --start 20220919 --end 20260924
 """
 

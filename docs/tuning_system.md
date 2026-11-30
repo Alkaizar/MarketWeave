@@ -3,7 +3,7 @@
 **文档分工**：本文是**现状快照**——记录"现在是什么状态"（当前主方案、已验证结论、讨论中的框架、各检验覆盖范围与耗时）。权威流程（"怎么做"）见 `docs/backtest_report.md`；页面结构见 `docs/report_structure.md`；通用方法论见 Skill `backtest-methodology`。调参时先读本文了解现状，再按 `backtest_report.md` 的流程执行，避免重复试错。
 
 本文描述**已经落地**的调参体系，第七节单列讨论中未落地的规范化框架。
-唯一来源：`config/strategy_registry.yaml`（方案注册）+ `scripts/select_primary.py`（选主）。
+唯一来源：`config/strategy_registry.yaml`（方案注册）+ `scripts/options/select_primary.py`（选主）。
 
 ## 一、核心方法
 
@@ -125,7 +125,7 @@ score = √[ g(r) × f(c) ]
 | 510500 | **probit_510500** | 0.288 | **0.426** | +6.00% | −31.44% | 0.191 | **函数化** |
 | 159915 | **gompertz_159915** | 0.262 | 0.361 | +5.42% | −36.72% | 0.148 | **函数化** |
 
-**验证层已同步（2026-11-30）**：① 试验台账 N 改为函数化各族去重评估次数之和 + 注册方案数 = **246/587/642**（原 38/262/131），DSR 重算后三标的仍全部 ≈0 不显著；② 分段稳定性检验对当前函数方案重跑，前后两段均正收益（159915 +14.7%/+8.8%、510300 +21.4%/+33.4%、510500 +15.7%/+10.6%）；③ 拟合页（report_fit.html）展示函数定义、三标的拟合结果与参数平原证据，三标的当前方案均为平原。台账重建脚本：`scripts/update_trial_ledger.py`。
+**验证层已同步（2026-11-30）**：① 试验台账 N 改为函数化各族去重评估次数之和 + 注册方案数 = **246/587/642**（原 38/262/131），DSR 重算后三标的仍全部 ≈0 不显著；② 分段稳定性检验对当前函数方案重跑，前后两段均正收益（159915 +14.7%/+8.8%、510300 +21.4%/+33.4%、510500 +15.7%/+10.6%）；③ 拟合页（report_fit.html）展示函数定义、三标的拟合结果与参数平原证据，三标的当前方案均为平原。台账重建脚本：`scripts/options/update_trial_ledger.py`。
 
 **三标的已全部函数化（2026-11-30）**：
 - **510500 probit**（`c=0.3, λ=5.0, x₀=0.85`）：新分 0.426 > 离散 0.370，回撤改善 8pp；CV=0.067 平原；3 参数比 2 参数组最优高 0.026>0.02，值得多一参数。证据 `function_tuning_510500.json`
@@ -253,7 +253,7 @@ score = √[ g(r) × f(c) ]
 
 **已放弃的方案**：乖离率（讨论后认为复杂，改选简单趋势过滤）；线性函数（依赖样本价格范围的人为约束，破坏"无外加约束"的优雅）；比值型/减法型评分（重蹈收益回撤耦合或引入魔数）。
 
-**择时对照标准化**：原计划用趋势过滤实验（实验 D）纳入标准化体系，但**已作废**——该实验以 `fixed_20_80` 离散方案为基准，全面函数化后口径失效，实验数据已从报告层移除（研究资产保留在 `scripts/experiments/`）。择时是二值开关（跌破均线离场），与"仓位函数长什么样"是不同维度；若未来要恢复，须基于当前函数方案重跑实验，不能复用旧结果。
+**择时对照标准化**：原计划用趋势过滤实验（实验 D）纳入标准化体系，但**已作废**——该实验以 `fixed_20_80` 离散方案为基准，全面函数化后口径失效，实验数据已从报告层移除（研究资产保留在 `scripts/options/`）。择时是二值开关（跌破均线离场），与"仓位函数长什么样"是不同维度；若未来要恢复，须基于当前函数方案重跑实验，不能复用旧结果。
 
 ### 6.7 其他状态
 
@@ -264,9 +264,9 @@ score = √[ g(r) × f(c) ]
 ## 七、关键文件
 
 - 方案注册：`config/strategy_registry.yaml`
-- 选主：`scripts/select_primary.py`
-- 数据生成：`scripts/build_report_data.py`（已优化，复用 prepare_data，300s→89s）
-- 报告渲染：`scripts/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_fit.html`）/ `generate_home.py`
+- 选主：`scripts/options/select_primary.py`
+- 数据生成：`scripts/options/build_report_data.py`（已优化，复用 prepare_data，300s→89s）
+- 报告渲染：`scripts/web/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_fit.html`）/ `generate_home.py`
 - 稳健性证据：`outputs/backtest/{trial_ledger, direction_controls, band_optimization, function_forms, logistic_optimized, walk_forward}.json`
 - 方法论文档：`docs/backtest_report.md`
 - Skill（项目内、已入库）：`.workbuddy/skills/backtest-methodology/SKILL.md`（唯一副本，用户层不保留）

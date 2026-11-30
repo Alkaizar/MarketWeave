@@ -5,7 +5,7 @@
 
 不改 tune_function.py 的默认网格——探索结果若好，再决定是否纳入正式网格。
 
-用法：python scripts/explore_functions.py --symbol 159915 \
+用法：python scripts/options/explore_functions.py --symbol 159915 \
       --kinds logistic,probit,rational,exponential,power
 输出：outputs/backtest/function_exploration_{symbol}.json
 """

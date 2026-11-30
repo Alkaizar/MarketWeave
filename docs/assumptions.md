@@ -60,7 +60,7 @@ r 或 q 缺失时不计算；theta 为按自然日折算的日历 theta，rho �
 
 ## 复现边界
 
-工程保证：给定同一批原始数据文件（SHA256 记录在发现文件中）与同一 commit，生成命令可重复产出相同产物。数据在仓库外，重建入口为 `scripts/fetch_all_etf_options.py`（见 `docs/data_maintenance.md`）。
+工程保证：给定同一批原始数据文件（SHA256 记录在发现文件中）与同一 commit，生成命令可重复产出相同产物。数据在仓库外，重建入口为 `scripts/options/fetch_all_etf_options.py`（见 `docs/data_maintenance.md`）。
 
 ## 检索到的卖方改进规则（2026-11-28 实测）
 

@@ -11,11 +11,11 @@
 
 用法：
     # 全部标的补到指定日期
-    python scripts/fetch_all_etf_options.py --end 20261127
+    python scripts/options/fetch_all_etf_options.py --end 20261127
     # 只补部分标的
-    python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
+    python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
     # 新增标的首次建库
-    python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510050 --full
+    python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510050 --full
 """
 
 from __future__ import annotations

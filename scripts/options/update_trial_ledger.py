@@ -7,7 +7,7 @@ function_tuning_{symbol}.json 的 results.{kind}.n_evaluations。
 新 N = 函数化各族去重评估次数之和 + 注册方案数。
 同时用当前 report_data.json 的主方案绩效重算 DSR。
 
-用法：python scripts/update_trial_ledger.py
+用法：python scripts/options/update_trial_ledger.py
 输出：outputs/backtest/trial_ledger.json（覆盖）
 """
 

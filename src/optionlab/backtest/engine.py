@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,6 +65,17 @@ class PreloadedData:
     spot_by_date: dict | None = None  # {date: close}，标的收盘价 O(1)
 
 
+def _warn_cache_invalid(symbol: str, exc: Exception) -> None:
+    """预处理缓存损坏/失效时显式告警（退回全表扫描会慢约 15 倍）。"""
+    warnings.warn(
+        f"[{symbol}] 期权预处理缓存无效（{type(exc).__name__}: {exc}），"
+        f"退回全表扫描（慢约 15 倍）。"
+        f"重建：python scripts/options/preprocess_option_data.py --symbols {symbol}",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+
+
 def prepare_data(config: BacktestConfig | None = None) -> PreloadedData:
     """加载并预处理行情，供多次回测复用。
 
@@ -101,8 +113,9 @@ def prepare_data(config: BacktestConfig | None = None) -> PreloadedData:
                 put_by_date = {
                     pd.Timestamp(dt): g for dt, g in prepared.groupby("trade_date")
                 }
-        except Exception:
-            put_by_date = None  # 缓存损坏则退回原始路径
+        except Exception as exc:
+            _warn_cache_invalid(symbol, exc)
+            put_by_date = None
 
     if cfg.backtest.start:
         start = pd.to_datetime(cfg.backtest.start, format="%Y%m%d")

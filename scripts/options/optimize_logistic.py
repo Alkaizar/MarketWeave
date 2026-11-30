@@ -4,7 +4,7 @@
 但最优 c/λ 顶到粗网格边界。本脚本扩大范围做多轮坐标下降，收敛后
 与当前离散档位方案公平对比。
 
-用法：python scripts/optimize_logistic.py [--symbols 510300 510500 159915]
+用法：python scripts/options/optimize_logistic.py [--symbols 510300 510500 159915]
 输出：outputs/backtest/logistic_optimized.json
 """
 

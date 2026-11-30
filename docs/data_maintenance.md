@@ -8,7 +8,7 @@
 行情每天更新后，把所有标的补到最新交易日：
 
 ```bash
-python scripts/fetch_all_etf_options.py --end 20261127
+python scripts/options/fetch_all_etf_options.py --end 20261127
 ```
 
 脚本行为：
@@ -22,7 +22,7 @@ python scripts/fetch_all_etf_options.py --end 20261127
 补完后审计：
 
 ```bash
-python scripts/audit_data.py --symbols 510050 510300 510500 588000 588080 159901 159915 159919 159922
+python scripts/options/audit_data.py --symbols 510050 510300 510500 588000 588080 159901 159915 159919 159922
 ```
 
 审计输出 `data/data_audit.json`，重点看 `duplicate_option_keys`（应为 0）、`unknown_contract_rows`（应为 0）、`missing_active_contract_day_rows`（历史原因的例外见 `data/README.md`）。
@@ -30,7 +30,7 @@ python scripts/audit_data.py --symbols 510050 510300 510500 588000 588080 159901
 ## 二、只补部分标的
 
 ```bash
-python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
+python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
 ```
 
 ## 三、新增标的
@@ -51,7 +51,7 @@ python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 588000
 第二步：首次建库用 `--full`（强制从 `etf_start` 全量拉 ETF 日线）：
 
 ```bash
-python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510310 --full
+python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510310 --full
 ```
 
 第三步：把新标的加入 `config/default.yaml` 的 `underlyings`（这样不带 `--symbols` 的审计会包含它），并重跑审计。
@@ -66,7 +66,7 @@ python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510310 --full
 # 1. 删除交易所缓存（强制重拉全量期权日线）
 rm data/_exchange_cache/SSE_opt_daily.csv   # 或 SZSE
 # 2. 带 --full 重跑
-python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 --full
+python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 --full
 ```
 
 重建会覆盖对应标的的三张表；操作前建议先备份 `data/{symbol}/` 目录。
@@ -75,10 +75,10 @@ python scripts/fetch_all_etf_options.py --end 20261127 --symbols 510300 --full
 
 | 脚本 | 用途 | 状态 |
 | --- | --- | --- |
-| `scripts/fetch_all_etf_options.py` | 唯一主入口：配置化、增量缓存、支持新增标的 | 维护中 |
-| `scripts/audit_data.py` | 完整性审计，支持 `--symbols` 覆盖标的 | 维护中 |
-| `scripts/fetch_incremental.py` | 旧版增量补数（重叠校对） | 兼容保留，优先用主入口 |
-| `scripts/fetch_data.py` | 旧版单标的全量重建 | 兼容保留，优先用主入口 |
+| `scripts/options/fetch_all_etf_options.py` | 唯一主入口：配置化、增量缓存、支持新增标的 | 维护中 |
+| `scripts/options/audit_data.py` | 完整性审计，支持 `--symbols` 覆盖标的 | 维护中 |
+| `scripts/options/fetch_incremental.py` | 旧版增量补数（重叠校对） | 兼容保留，优先用主入口 |
+| `scripts/options/fetch_data.py` | 旧版单标的全量重建 | 兼容保留，优先用主入口 |
 
 ## 六、已知接口陷阱
 

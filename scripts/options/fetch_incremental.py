@@ -7,7 +7,7 @@
 - 令牌只从环境变量读取，不写入任何文件、日志或提交信息。
 
 用法：
-    python scripts/fetch_incremental.py --symbols 159915 510300 510500 \
+    python scripts/options/fetch_incremental.py --symbols 159915 510300 510500 \
         --end 20261127 --overlap-days 30
 """
 

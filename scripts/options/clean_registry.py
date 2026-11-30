@@ -8,7 +8,7 @@
 清理后每个标的只有一个 families（dynamic_floor），
 report_variants = 全部函数变体。
 
-用法：python scripts/clean_registry.py [--write]
+用法：python scripts/options/clean_registry.py [--write]
 默认只打印计划；--write 才写注册表。
 """
 
@@ -144,10 +144,10 @@ def main() -> None:
     # 更新头部注释的选主口径
     text = yaml.safe_dump(registry, allow_unicode=True, sort_keys=False, width=120)
     text = text.replace(
-        "# 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）\n"
+        "# 主方案选择（scripts/options/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）\n"
         "# 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——\n"
         "# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。",
-        "# 主方案选择（scripts/select_primary.py）：族内按绝对综合分取最高——\n"
+        "# 主方案选择（scripts/options/select_primary.py）：族内按绝对综合分取最高——\n"
         "# score = [年化/(年化+5%)] × exp(−(回撤/0.55)^2.5)，无归一化；\n"
         "# 函数方案优先于离散方案（离散已全面移除）。见 docs/backtest_report.md。",
     )

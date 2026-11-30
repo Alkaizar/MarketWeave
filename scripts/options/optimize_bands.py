@@ -10,7 +10,7 @@
 
 口径与主回测完全一致：同一数据、同一预处理、同一目标函数（绝对综合分几何平均）。
 
-用法：python scripts/optimize_bands.py [--symbols 510300 510500 159915] [--max 60]
+用法：python scripts/options/optimize_bands.py [--symbols 510300 510500 159915] [--max 60]
 输出：outputs/backtest/band_optimization.json
 """
 

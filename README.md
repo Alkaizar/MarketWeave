@@ -48,8 +48,8 @@ pip install -e ".[dev]"
 
 ```bash
 export TUSHARE_TOKEN="你的令牌"          # 从 tushare.pro 注册获取
-python scripts/fetch_all_etf_options.py --end 20261127
-python scripts/audit_data.py --symbols 510300 510500 159915
+python scripts/options/fetch_all_etf_options.py --end 20261127
+python scripts/options/audit_data.py --symbols 510300 510500 159915
 ```
 
 `--end` 按需改为目标日期；标的清单在 `config/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
@@ -74,9 +74,9 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
 
-回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——函数化是标准化的必经之路，新标的直接走连续函数调参，不再设计离散档位。探索性研究资产在 `scripts/experiments/` 与 `research/experiments/`。
+回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——函数化是标准化的必经之路，新标的直接走连续函数调参，不再设计离散档位。探索性研究资产在 `scripts/options/` 与 `research/experiments/`。
 
-**主方案选优方法**（2026-11-30 定稿，`scripts/select_primary.py`）：先用平原检验过滤孤峰防过拟合——优先用函数邻域 CV（证据在 `outputs/backtest/function_tuning_{symbol}.json`），再按**绝对综合分**在函数方案内选主；离散档位方案已全面移除，函数化优先于样本内最高分。评分：
+**主方案选优方法**（2026-11-30 定稿，`scripts/options/select_primary.py`）：先用平原检验过滤孤峰防过拟合——优先用函数邻域 CV（证据在 `outputs/backtest/function_tuning_{symbol}.json`），再按**绝对综合分**在函数方案内选主；离散档位方案已全面移除，函数化优先于样本内最高分。评分：
 
 ```
 g(r)  = max(0, 年化收益) / (max(0, 年化收益) + 0.05)
@@ -107,7 +107,7 @@ score = g(r) × h(dd)                       乘法，无根号
 
 ## 可复现约定
 
-- 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。
+- 原始 CSV 不入库；以 `metadata.json` 中的接口、日期范围与行数，配合 `scripts/options/fetch_all_etf_options.py` 重建（见 `docs/data_maintenance.md`）。
 - 每条研究发现写入 `research/findings/`，并在 `research/registry.csv` 登记：数据 SHA256、截止日期、代码 commit、配置摘要、生成命令。
 - 提交信息用 Conventional Commits 中文正文；main 稳定，功能开发走 feature 分支；令牌仅用于 git 认证，不出现在输出、日志或提交信息中。
 

@@ -11,7 +11,7 @@
 
 不改注册表、不改报告——只产出证据 JSON 供分析。
 
-用法：python scripts/tune_function.py --symbols 159915
+用法：python scripts/options/tune_function.py --symbols 159915
 输出：outputs/backtest/function_tuning_{symbol}.json
 """
 

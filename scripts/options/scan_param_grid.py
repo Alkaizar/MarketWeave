@@ -126,7 +126,7 @@ def main() -> int:
     if OUTPUT.exists():
         existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
     grid: dict[str, dict] = {
-        "meta": existing.get("meta", {"generated_by": "scripts/scan_param_grid.py"}),
+        "meta": existing.get("meta", {"generated_by": "scripts/options/scan_param_grid.py"}),
         "symbols": dict(existing.get("symbols", {})),
     }
     for sym in symbols:

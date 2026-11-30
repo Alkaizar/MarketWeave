@@ -3,7 +3,7 @@
 # strategy 字段：options(默认) / spot / both —— 区分期权与现货策略用
 #
 # 新增标的：在下方追加一项，然后运行
-#   python scripts/fetch_all_etf_options.py --end YYYYMMDD --symbols 新代码
+#   python scripts/options/fetch_all_etf_options.py --end YYYYMMDD --symbols 新代码
 # 无需修改任何脚本代码。
 #
 # 字段说明：

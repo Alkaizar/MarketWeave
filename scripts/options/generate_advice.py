@@ -10,8 +10,8 @@
 
 输出：outputs/backtest/advice.json
 用法：
-    python scripts/generate_advice.py                    # 用最新快照
-    python scripts/generate_advice.py --date 20261127    # 指定日
+    python scripts/options/generate_advice.py                    # 用最新快照
+    python scripts/options/generate_advice.py --date 20261127    # 指定日
 """
 from __future__ import annotations
 

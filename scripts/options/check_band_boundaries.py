@@ -3,7 +3,7 @@
 对每档单独向外扩展扫描（固定其他档），判断当前最优是真实最优点，
 还是网格截断导致的假边界。用坐标下降，点数 = Σ每档候选数，约百点。
 
-用法：python scripts/check_band_boundaries.py [--symbols 510300 510500]
+用法：python scripts/options/check_band_boundaries.py [--symbols 510300 510500]
 输出：outputs/backtest/boundary_check.json
 """
 

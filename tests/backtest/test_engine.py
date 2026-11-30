@@ -7,7 +7,7 @@ import pytest
 
 from optionlab.backtest.config import BacktestConfig
 from optionlab.backtest.costs import calculate_cost
-from optionlab.backtest.engine import _roll_dates
+from optionlab.backtest.engine import _roll_dates, _warn_cache_invalid
 from optionlab.backtest.metrics import compute_performance
 from optionlab.backtest.strategies.short_put import ShortPutStrategy
 
@@ -145,3 +145,9 @@ def test_optional_risk_rules_default_off() -> None:
     assert config.strategy.exit_rules.enabled is False
     assert config.strategy.vol_filter.enabled is False
     assert config.strategy.strike_offset == 0
+
+
+def test_cache_invalid_warns_with_rebuild_command() -> None:
+    """缓存损坏必须显式告警并给出重建命令，不能静默降级到慢路径。"""
+    with pytest.warns(RuntimeWarning, match="510300.*preprocess_option_data.*510300"):
+        _warn_cache_invalid("510300", ValueError("bad parquet"))

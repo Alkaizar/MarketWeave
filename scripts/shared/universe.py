@@ -93,7 +93,7 @@ def require_data(symbol: str) -> Path:
     if not path.exists():
         raise FileNotFoundError(
             f"标的 {symbol} 缺 ETF 日线 {path}。\n"
-            f"取数：python scripts/fetch_all_etf_options.py --symbols {symbol}"
+            f"取数：python scripts/options/fetch_all_etf_options.py --symbols {symbol}"
         )
     return path
 
@@ -112,6 +112,6 @@ def require_option_cache(symbol: str) -> Path:
     if not path.exists():
         raise FileNotFoundError(
             f"标的 {symbol} 缺期权预处理缓存 {path}。\n"
-            f"先跑：python scripts/preprocess_option_data.py --symbols {symbol}"
+            f"先跑：python scripts/options/preprocess_option_data.py --symbols {symbol}"
         )
     return path

@@ -1,7 +1,7 @@
 """配置加载与校验。
 
 配置文件只保存路径、标的和参数，不保存任何令牌或凭据。
-令牌一律从环境变量读取，见 scripts/fetch_data.py。
+令牌一律从环境变量读取，见 scripts/options/fetch_data.py。
 """
 
 from __future__ import annotations
