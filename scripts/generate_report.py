@@ -197,6 +197,130 @@ def _perf_cells(perf: dict) -> str:
     )
 
 
+def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None) -> str:
+    """生成「标的价格 → 仓位下限」曲线图（纯 SVG，无外部依赖）。
+
+    通用组件：任何策略只要变体 params 里有 dynamic_floor.formula_* 就能画。
+    每个有仓位函数的变体一条曲线；主方案红色实线，对照方案灰蓝虚线。
+    横轴 0.5~1.8×参考价（主方案的），纵轴 0~最大比例×1.15。
+    """
+    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.contracts import resolve_floor
+
+    drawable = []
+    for key, v in variants.items():
+        p = v.get("params", {})
+        ftype = p.get("strategy.dynamic_floor.formula_type")
+        if not ftype or ftype == "reciprocal":
+            continue
+        kwargs = {
+            "enabled": True, "mode": "formula", "formula_type": ftype,
+            "formula_ref": p["strategy.dynamic_floor.formula_ref"],
+        }
+        for fk in ("c", "lambda", "alpha", "x0", "b"):
+            k = f"strategy.dynamic_floor.formula_{fk}"
+            if k in p:
+                kwargs[f"formula_{fk}"] = p[k]
+        drawable.append((key, v, DynamicFloorParams(**kwargs)))
+    if not drawable:
+        return ""
+
+    ref = drawable[0][2].formula_ref
+    primary_key = next((k for k, v, _ in drawable if v.get("role") == "primary"), drawable[0][0])
+    xs = [ref * (0.5 + i * 1.3 / 80) for i in range(81)]
+    all_ratios = [resolve_floor(x, cfg) for _, _, cfg in drawable for x in xs]
+    y_max = max([*all_ratios, 0.05]) * 1.15
+
+    W, H, L, R, T, B = 680, 280, 52, 16, 24, 36
+    pw, ph = W - L - R, H - T - B
+
+    def px(x: float) -> float:
+        return L + (x - ref * 0.5) / (ref * 1.3) * pw
+
+    def py(v: float) -> float:
+        return T + ph - v / y_max * ph
+
+    parts = [
+        '<svg viewBox="0 0 680 280" style="width:100%;height:auto;" '
+        f'role="img" aria-label="{symbol} 标的价格与仓位下限关系曲线">',
+        f'<title>{symbol} 价格-仓位下限曲线</title>',
+        # 坐标轴
+        f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
+        f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
+    ]
+    # y 轴刻度（0 / 半 / 最大）
+    for frac in (0.0, 0.5, 1.0):
+        val = y_max * frac
+        y = py(val)
+        parts.append(
+            f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
+            'stroke="#c9c3b4" stroke-dasharray="2 4" opacity="0.5"/>'
+        )
+        parts.append(
+            f'<text x="{L-6}" y="{y+4:.1f}" text-anchor="end" font-size="10" '
+            f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
+        )
+    # x 轴刻度（0.6/0.8/1.0/1.2/1.4/1.6 倍参考价）
+    for mult in (0.6, 0.8, 1.0, 1.2, 1.4, 1.6):
+        x = px(ref * mult)
+        parts.append(
+            f'<text x="{x:.1f}" y="{T+ph+16}" text-anchor="middle" font-size="10" '
+            f'fill="#6b6659" font-family="Arial">{ref*mult:.2f}</text>'
+        )
+    # 参考价竖线
+    parts.append(
+        f'<line x1="{px(ref):.1f}" y1="{T}" x2="{px(ref):.1f}" y2="{T+ph}" '
+        'stroke="#9ca3af" stroke-dasharray="4 3"/>'
+        f'<text x="{px(ref):.1f}" y="{T-6}" text-anchor="middle" font-size="10" '
+        'fill="#6b6659" font-family="Arial">参考价</text>'
+    )
+    # 当前价竖线（若有）
+    if spot and ref * 0.5 <= spot <= ref * 1.8:
+        parts.append(
+            f'<line x1="{px(spot):.1f}" y1="{T}" x2="{px(spot):.1f}" y2="{T+ph}" '
+            'stroke="#b8272d" stroke-dasharray="5 3"/>'
+        )
+    # 曲线：主方案红色实线，对照灰蓝虚线（线型+颜色双重区分）
+    palette = ["#7f8fa6", "#5a7d8c", "#9a7b6b", "#6b7f6b", "#8a6b8a", "#6b8a7f"]
+    for ci, (key, _v, cfg) in enumerate(drawable):
+        is_primary = key == primary_key
+        pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
+        color = "#b8272d" if is_primary else palette[ci % len(palette)]
+        dash = "" if is_primary else ' stroke-dasharray="5 3"'
+        parts.append(
+            f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2.2"{dash}/>'
+        )
+    # 当前点（主方案曲线上的点）
+    if spot and ref * 0.5 <= spot <= ref * 1.8:
+        primary_cfg = next(cfg for k, _, cfg in drawable if k == primary_key)
+        cy = py(resolve_floor(spot, primary_cfg))
+        parts.append(
+            f'<circle cx="{px(spot):.1f}" cy="{cy:.1f}" r="5" fill="#b8272d" '
+            'stroke="#fff" stroke-width="1.5"/>'
+            f'<text x="{px(spot)+9:.1f}" y="{cy-8:.1f}" font-size="11" '
+            f'fill="#b8272d" font-family="Arial">当前 {spot:.3f} → {resolve_floor(spot, primary_cfg):.0%}</text>'
+        )
+    # 图例（主方案 + 对照，文字标签）
+    lx, ly = L + 8, T + 10
+    parts.append(
+        f'<rect x="{lx}" y="{ly}" width="150" height="{14*len(drawable)+8}" '
+        'fill="rgba(255,255,255,.8)" stroke="#c9c3b4" stroke-width="0.5"/>'
+    )
+    for i, (key, v, _cfg) in enumerate(drawable):
+        is_primary = key == primary_key
+        color = "#b8272d" if is_primary else palette[i % len(palette)]
+        label = v["label"].split("（")[0]
+        dash = "" if is_primary else ' stroke-dasharray="4 3"'
+        parts.append(
+            f'<line x1="{lx+6}" y1="{ly+13+i*14}" x2="{lx+20}" y2="{ly+13+i*14}" '
+            f'stroke="{color}" stroke-width="2"{dash}/>'
+            f'<text x="{lx+25}" y="{ly+16+i*14}" font-size="10" fill="#1c1c1c" '
+            f'font-family="Arial">{label[:14]}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 NAV_CSS = """
 /* 全站移动端防溢出兜底：任何子元素不得撑破视口 */
 html, body { max-width:100%; overflow-x:hidden; }
@@ -623,6 +747,23 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     calmar_note = "（全场最高）" if calmar_rank == 1 else f"（排名第{calmar_rank}）"
     max_count = max(int(t.get("contracts_count") or 0) for t in primary["trades"])
     min_count = min(int(t.get("contracts_count") or 0) for t in primary["trades"])
+
+    # 仓位函数曲线图：读当前行情价（advice.json）标注当前点位；缺失则不标，不编造
+    advice_path = DATA_PATH.parent / "advice.json"
+    spot_now = None
+    if advice_path.exists():
+        _advice = json.loads(advice_path.read_text(encoding="utf-8"))
+        spot_now = _advice.get("symbols", {}).get(symbol, {}).get("spot")
+    floor_svg = build_floor_curve_svg(variants, symbol, spot_now)
+    floor_section = (
+        '<div class="floor-chart">'
+        '<div class="floor-head">价格 → 仓位下限 · 各函数方案对比</div>'
+        + floor_svg
+        + '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
+        '实际张数还取决于账户权益与合约保证金）。红色实线为主方案，虚线为族内对照。'
+        '虚竖线为函数参考价，红点为当前行情对应的仓位下限。</p></div>'
+    ) if floor_svg else ""
+
     page_title = f'<span class="num">{symbol}</span> ETF 卖沽移仓回测报告'
     idea_text = (
         "本报告回测现金担保卖出看跌期权并滚动移仓——卖出平值沽收取权利金，"
@@ -777,6 +918,10 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .table-wrap {{ overflow-x:auto; }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
+.floor-chart {{ margin-top:18px; border-top:1px solid var(--rule); padding-top:12px; }}
+.floor-head {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; letter-spacing:1px;
+  color:var(--ink); margin-bottom:4px; }}
+.floor-chart .hint {{ font-size:11px; line-height:1.6; }}
 }}
 </style>
 </head>
@@ -812,6 +957,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </div>
 <p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"用什么函数"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
+{floor_section}
 </div>
 
 <h2 class="mobile-hide">函数对照<span class="en">Function Comparison · 族内方案</span></h2>
@@ -1147,18 +1293,18 @@ def build_dual_html(symbol: str) -> str:
     body_full, js_full = extract(html_full)
 
     # 页头副标题标注当前区间；两份的日期本就不同，这里只加视图标记
-    switcher = """
+    switcher = f"""
 <div class="win-switch" style="max-width:1180px;margin:0 auto;padding:0 32px 40px;">
   <details>
     <summary style="font-family:Arial,sans-serif;font-size:10px;color:#6b6659;cursor:pointer;
       border-top:1px solid #c9c3b4;padding-top:10px;">回测区间 · 切换（默认共同区间，与其他标的对齐）</summary>
     <div style="font-family:Arial,sans-serif;font-size:11px;color:#6b6659;line-height:1.8;margin-top:8px;">
       <label style="margin-right:16px;"><input type="radio" name="win" value="common" checked
-        onclick="switchWindow('common')"> 共同区间 2022-09 起（1015 天，默认）</label>
+        onclick="switchWindow('common')"> 共同区间 2022-09 起（{len(s['equity']['dates'])} 天，默认）</label>
       <label><input type="radio" name="win" value="full"
-        onclick="switchWindow('full')"> 全区间 2019-12 起（1680 天）</label>
+        onclick="switchWindow('full')"> 全区间 {alt['equity']['dates'][0][:7]} 起（{len(alt['equity']['dates'])} 天）</label>
       <div style="margin-top:6px;">
-        参数按共同区间（2022-09 起）调参，与另两个标的口径一致；全区间视图是把同一套参数在该区间复跑，
+        参数按共同区间（2022-09 起）调参，与其他标的口径一致；全区间视图是把同一套参数在该区间复跑，
         非为该区间单独优化——故其回撤可能超出调参时的 −50% 约束，属正常的区间外表现。<br>
         统计证据（DSR / 分段检验 / 拟合说明）随默认区间的调参证据固定，不随视图切换；
         累计收益因区间长度不同不可直接横向比较，年化已按各自区间折算。
@@ -1204,7 +1350,7 @@ def main(argv: list[str] | None = None) -> int:
     symbols = args.symbols or list(data["symbols"])
 
     for symbol in symbols:
-        html = build_dual_html(symbol) if symbol == "510300" else build_html(symbol)
+        html = build_dual_html(symbol) if "alt_window" in data["symbols"][symbol] else build_html(symbol)
         out = OUTPUT_PATH.with_name(f"report_{symbol}.html")
         out.write_text(html, encoding="utf-8")
         # 抽取内联 JS 供 node --check 校验

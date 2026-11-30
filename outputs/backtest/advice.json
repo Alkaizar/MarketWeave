@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30T11:58:24+08:00",
+    "generated_at": "2026-11-30T18:42:59+08:00",
     "snapshot_date": "20261127",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
     "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
@@ -13,12 +13,12 @@
       "primary": "logistic_510300",
       "primary_label": "Logistic 对称S型衰减（全域调参）",
       "performance": {
-        "annualized_return": 0.077303,
-        "max_drawdown": -0.239669,
-        "calmar_ratio": 0.3225
+        "annualized_return": 0.128896,
+        "max_drawdown": -0.26534,
+        "calmar_ratio": 0.4858
       },
-      "equity": 1675863.52,
-      "floor_ratio": 0.1266,
+      "equity": 1662314.66,
+      "floor_ratio": 0.2321,
       "atm": {
         "ts_code": "10012134.SH",
         "name": "300ETF沽12月4200",
@@ -28,11 +28,11 @@
         "pre_settle": 0.286
       },
       "collateral_per_contract": 9132.96,
-      "floor_count": 23,
-      "cap_count": 146,
-      "recommended_min_count": 23,
+      "floor_count": 42,
+      "cap_count": 145,
+      "recommended_min_count": 42,
       "premium_per_contract": 1180.0,
-      "premium_total": 27140.0,
+      "premium_total": 49560.0,
       "status": "ok"
     },
     "510500": {
