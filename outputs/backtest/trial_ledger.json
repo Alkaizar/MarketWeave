@@ -87,6 +87,26 @@
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
+    },
+    "588000": {
+      "primary": "logistic_588000",
+      "trials": {
+        "tuning_grid_points": 411,
+        "registered_variants": 2,
+        "N_total": 413,
+        "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
+      },
+      "returns": {
+        "annualized_sharpe": 0.277293,
+        "n_observations": 844,
+        "skew": 5.521431,
+        "kurtosis": 120.761162
+      },
+      "dsr": {
+        "expected_max_sharpe_noise": 2.9946,
+        "dsr_normal": 0.0,
+        "dsr_empirical": 0.0
+      }
     }
   }
 }

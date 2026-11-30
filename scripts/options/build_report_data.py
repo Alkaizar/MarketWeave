@@ -132,6 +132,14 @@ def _run_window(
     tuning_path = (
         full_tuning if start is None and full_tuning.exists() else default_tuning
     )
+    # 陡峭S型定向探索标的：注册表 note 标注"定向探索"时，分数真相源改用 steep 证据。
+    # 不硬编码标的——由注册表内容驱动，新增类似标的自动适配。
+    steep_tuning = OUTPUT.parent / f"function_exploration_{symbol}_steep.json"
+    if steep_tuning.exists() and any(
+        "--steep" in v.get("note", "")
+        for v in registry["families"][0]["variants"]
+    ):
+        tuning_path = steep_tuning
     tuning_scores: dict[str, dict] = {}
     # 全族调参摘要：供详情页「拟合说明」展示选中 vs 落选的分数与平原对比。
     # 落选函数不在注册表里，但它们是"为什么选这个"的关键证据。

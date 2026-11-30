@@ -59,6 +59,27 @@ WIDE_STARTS = [
     {"c": 0.85, "lambda": 14.0},
 ]
 
+# 陡峭 S 型：λ 8~30、x₀ 锁在中位数附近，让"高位仓位极低、低位才加仓"
+STEEP_RANGES = {
+    "logistic": {
+        "c": (0.10, 1.00, 0.05), "lambda": (8.0, 30.0, 2.0), "x0": (0.90, 1.10, 0.025),
+    },
+    "gompertz": {
+        "c": (0.10, 1.00, 0.05), "b": (0.25, 4.0, 0.25),
+        "lambda": (8.0, 30.0, 2.0), "x0": (0.90, 1.10, 0.025),
+    },
+    "probit": {
+        "c": (0.10, 1.00, 0.05), "lambda": (8.0, 30.0, 2.0), "x0": (0.90, 1.10, 0.025),
+    },
+    "exponential": {"c": (0.10, 1.00, 0.05), "lambda": (6.0, 30.0, 1.0)},
+}
+STEEP_STARTS = [
+    {"c": 0.30, "lambda": 12.0, "x0": 1.0},
+    {"c": 0.50, "lambda": 18.0, "x0": 1.0},
+    {"c": 0.70, "lambda": 24.0, "x0": 0.95},
+    {"c": 0.90, "lambda": 30.0, "x0": 1.05},
+]
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -66,10 +87,12 @@ def main() -> None:
     ap.add_argument("--kinds", default="logistic,probit,rational,exponential,power")
     ap.add_argument("--start", default=None, help="起始日 YYYYMMDD（默认全样本）")
     ap.add_argument("--end", default=None, help="结束日 YYYYMMDD（默认全样本）")
+    ap.add_argument("--steep", action="store_true",
+                    help="陡峭S型网格：λ 8~30、x₀ 锁中位数附近（高位仓位极低）")
     args = ap.parse_args()
 
-    tf.RANGES = WIDE_RANGES       # 覆盖网格
-    tf.STARTS = WIDE_STARTS       # 覆盖起点
+    tf.RANGES = STEEP_RANGES if args.steep else WIDE_RANGES
+    tf.STARTS = STEEP_STARTS if args.steep else WIDE_STARTS
 
     tf.WINDOW["start"], tf.WINDOW["end"] = args.start, args.end
     cfg = load_backtest_config()
@@ -115,14 +138,15 @@ def main() -> None:
             "generated_at": date.today().isoformat(),
             "symbol": args.symbol,
             "objective": tf.new_score.__doc__,
-            "wide_ranges": WIDE_RANGES,
+            "wide_ranges": tf.RANGES,
+            "grid": "steep" if args.steep else "wide",
             "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
             "window": {"start": args.start, "end": args.end},
             "formula_ref": tf.ref_for(args.symbol),
         },
         "results": results,
     }
-    suffix = f"_{args.start}" if args.start else ""
+    suffix = ("_steep" if args.steep else "") + (f"_{args.start}" if args.start else "")
     path = BT / f"function_exploration_{args.symbol}{suffix}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n证据写入: {path}")

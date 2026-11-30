@@ -30,7 +30,7 @@ from nav import build_nav as _build_nav  # noqa: E402
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
 # 已做过函数化调参但无平原合格方案的标的：生成"无合格策略"说明页，不入注册表。
 # 判定依据：function_tuning_{sym}.json 与 function_exploration_{sym}.json 全部 plateau=false。
-NO_STRATEGY_SYMBOLS = ("588000",)
+NO_STRATEGY_SYMBOLS = ()  # 588000 已于 2026-11-30 找到陡峭S型平原解并入网，不再出说明页
 
 def build_nav(active: str, symbols: list[str] | None = None) -> str:
     """包装 nav.build_nav，注入本模块配置路径（便于测试 monkeypatch）。"""

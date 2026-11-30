@@ -168,3 +168,12 @@ def registry_symbols() -> list[str]:
         (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     ) or {}
     return list((cfg.get("symbols") or {}).keys())
+
+
+def advice_symbols() -> list[str]:
+    """有公开源快照的注册表标的（可算建议张数）。
+
+    新标的入注册表但尚未建立 github_feed 时自动跳过，避免 advice 链读缺失数据。
+    """
+    feed = PROJECT_ROOT / "data" / "github_feed"
+    return [s for s in registry_symbols() if (feed / s / "option_contracts.csv").exists()]

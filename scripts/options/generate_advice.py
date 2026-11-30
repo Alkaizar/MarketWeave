@@ -37,9 +37,9 @@ DATA = PROJECT_ROOT / "data"
 FEED = DATA / "github_feed"
 OUTPUT = BT / "advice.json"
 
-from universe import registry_symbols  # noqa: E402
+from universe import advice_symbols  # noqa: E402
 
-SYMBOLS = registry_symbols()
+SYMBOLS = advice_symbols()
 MAX_COLLATERAL_RATIO = 0.8  # 与 config/options/backtest.yaml 一致（张数硬顶）
 
 
