@@ -111,7 +111,20 @@ def display_bands(variant: dict, spot: float) -> list[dict]:
     ]
 
 
-def band_sparkline(bands: list[dict], spot: float, symbol: str) -> str:
+def compact_atm_name(atm: dict) -> str:
+    """合约名精简：从「50ETF沽12月2950」提取「12月2950沽」。
+
+    原名的标的名与上方卡片重复、行权价(2.95)与合约名(2950)重复、到期日与月份重复，
+    只保留月份 + 行权价 + 沽这几个增量信息。提取失败时回退原名。
+    """
+    import re
+
+    name = atm.get("name", "")
+    m = re.search(r"(\d{1,2}月)(\d+)$", name)
+    return f"{m.group(1)}{m.group(2)}沽" if m else name
+
+
+def band_sparkline(bands: list[dict], spot: float, symbol: str, compact: bool = False) -> str:
     """迷你仓位阶梯曲线（纯 SVG，不依赖 echarts/CDN）。
 
     横轴=标的价格，纵轴=仓位下限比例；阶梯线反映档位离散本质。
@@ -155,9 +168,12 @@ def band_sparkline(bands: list[dict], spot: float, symbol: str) -> str:
         parts.append(
             f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
             'stroke="#c9c3b4" stroke-dasharray="2 4" opacity=".5"/>'
-            f'<text x="{L-4}" y="{y+3:.1f}" text-anchor="end" font-size="9" '
-            f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
         )
+        if not compact:  # 五列窄卡下纵轴刻度缩后不可读，省略
+            parts.append(
+                f'<text x="{L-4}" y="{y+3:.1f}" text-anchor="end" font-size="14" '
+                f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
+            )
     parts.append(
         f'<polyline points="{" ".join(pts)}" fill="none" stroke="#b8272d" stroke-width="2"/>'
     )
@@ -168,13 +184,17 @@ def band_sparkline(bands: list[dict], spot: float, symbol: str) -> str:
     parts.append(
         f'<line x1="{cx:.1f}" y1="{T}" x2="{cx:.1f}" y2="{T+ph}" '
         'stroke="#b8272d" stroke-dasharray="4 3"/>'
-        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="#b8272d" '
+        f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{6 if compact else 4.5}" fill="#b8272d" '
         'stroke="#fff" stroke-width="1.5"/>'
     )
-    # 横轴端点标签（首/中/末）
-    for x, anchor in ((0.0, "start"), (x_max / 2, "middle"), (x_max, "end")):
+    # 横轴标签：紧凑版只留两端且放大字号（缩后可读）
+    ticks = ((0.0, "start"), (x_max, "end")) if compact else (
+        (0.0, "start"), (x_max / 2, "middle"), (x_max, "end")
+    )
+    for x, anchor in ticks:
         parts.append(
-            f'<text x="{px(x):.1f}" y="{T+ph+15}" text-anchor="{anchor}" font-size="9" '
+            f'<text x="{px(x):.1f}" y="{T+ph+15}" text-anchor="{anchor}" '
+            f'font-size="{14 if compact else 9}" '
             f'fill="#6b6659" font-family="Arial">{x:.2f}</text>'
         )
     parts.append("</svg>")
@@ -232,7 +252,7 @@ def build_html() -> str:
                     f"<div class='dec-warn'>{a.get('status', '数据缺失')}</div></div>"
                 )
                 cards.append(
-                    f"<div class='adv-row-card'><div class='adv-sym'>{sym}</div>"
+                    f"<div class='adv-card'><div class='adv-sym'>{sym}</div>"
                     f"<div class='adv-warn'>{a.get('status', '数据缺失')}</div></div>"
                 )
                 continue
@@ -260,21 +280,15 @@ def build_html() -> str:
                 f"</div></div></div>"
             )
 
-            # 下方：每标的一行——左侧方案与合约明细，右侧区间表（移动端隐藏）
+            # 下方：五列紧凑卡——合约只保留增量信息（月份行权价沽 + 权利金现价）
+            ratio_now = next((b["ratio"] for b in bands if a["spot"] < b["upper"]), 0)
             cards.append(
-                "<div class='adv-row-card'>"
-                "<div class='adv-info'>"
-                f"<div class='adv-sym'>{sym} <span>{a['primary_label']}</span></div>"
-                f"<div class='adv-action'>平值认沽 <b>{atm['name']}</b> · 行权 {atm['strike']:.2f} · "
-                f"现价 {atm['current_price']:.4f} · 到期 {atm['maturity']}</div>"
-                f"<div class='adv-row'><span>保证金/张 {a['collateral_per_contract']:,.0f}</span>"
-                f"<span>账户权益 {a['equity']:,.0f}</span></div>"
-                "</div>"
-                "<div class='adv-bands'>"
-                f"<div class='adv-thead'>仓位曲线 · 当前 {a['spot']:.3f} → "
-                f"{next((b['ratio'] for b in bands if a['spot'] < b['upper']), 0):.0%}</div>"
-                f"{band_sparkline(bands, a['spot'], sym)}"
-                "</div>"
+                "<div class='adv-card'>"
+                f"<div class='adv-sym'>{sym} <span>{a['primary_label'].split('（')[0]}</span></div>"
+                f"<div class='adv-action'><b>{compact_atm_name(atm)}</b> · 现价 {atm['current_price']:.4f}</div>"
+                f"<div class='adv-meta'>保证金/张 {a['collateral_per_contract']:,.0f}</div>"
+                f"<div class='adv-thead'>仓位 {a['spot']:.3f} → <b>{ratio_now:.0%}</b></div>"
+                f"{band_sparkline(bands, a['spot'], sym, compact=True)}"
                 "</div>"
             )
             plan_rows.append(
@@ -418,36 +432,27 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
 .advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
-.advice-list {{ margin-bottom:8px; }}
-.adv-row-card {{ display:flex; align-items:stretch; padding:12px 0;
-  border-bottom:1px solid var(--rule); }}
-.adv-row-card:last-child {{ border-bottom:none; }}
-.adv-info {{ width:44%; flex:none; padding-right:28px; min-width:0;
-  display:flex; flex-direction:column; }}
-.adv-bands {{ flex:1; padding-left:8px; min-width:0; }}
-.adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
-.adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
-.adv-row {{ display:flex; justify-content:space-between; font-family:Arial,sans-serif;
-  font-size:10px; color:var(--muted); margin-top:auto; padding-top:14px; }}
-.adv-pnl {{ font-family:Arial,sans-serif; font-size:16px; font-weight:700; margin-top:10px; }}
-.adv-pnl.up {{ color:var(--accent); }} .adv-pnl.down {{ color:#16705a; }}
-.adv-pnl small {{ font-size:10px; font-weight:400; color:var(--muted); }}
-.adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:8px;
-  line-height:1.6; }}
-.adv-action b {{ display:inline-block; max-width:13em; overflow:hidden; text-overflow:ellipsis;
-  white-space:nowrap; vertical-align:bottom; }}
+.advice-list {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+  gap:10px; margin-bottom:8px; }}
+.adv-card {{ min-width:0; padding-right:12px; border-right:1px solid var(--rule); }}
+.adv-card:last-child {{ border-right:none; padding-right:0; }}
+.adv-sym {{ font-family:Arial,sans-serif; font-size:14px; font-weight:700; color:var(--ink); }}
+.adv-sym span {{ font-size:10px; font-weight:400; color:var(--muted); margin-left:5px; }}
+.adv-action {{ font-family:Arial,sans-serif; font-size:11px; color:#444; margin-top:6px; line-height:1.5; }}
+.adv-action b {{ color:var(--ink); }}
+.adv-meta {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); margin-top:4px; }}
 .adv-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
-.adv-thead {{ font-family:Arial,sans-serif; font-size:9px; letter-spacing:1px; text-transform:uppercase;
-  color:var(--muted); margin-bottom:5px; }}
+.adv-thead {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted);
+  margin:10px 0 3px; }}
+.adv-thead b {{ color:var(--accent); font-weight:700; }}
 .plan-head {{ margin:34px 0 10px; border-bottom:1px solid var(--ink); padding-bottom:8px; }}
 .plan-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
 .plan-table {{ font-family:Arial,sans-serif; font-size:12px; margin-bottom:8px; }}
 .plan-table th {{ font-size:10px; }}
 .plan-table td {{ padding:9px 4px; }}
-@media (max-width:640px) {{ .adv-row-card {{ flex-direction:column; }}
-  .adv-info {{ width:100%; padding-right:0; }}
-  .adv-bands {{ padding-left:0; padding-top:10px; }} }}
+@media (max-width:640px) {{ .adv-card {{ border-right:none; padding-right:0;
+  border-bottom:1px solid var(--rule); padding-bottom:10px; }} }}
 @media (max-width:900px) {{ .plan-table {{ font-size:11px; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
