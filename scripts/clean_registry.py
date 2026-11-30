@@ -23,9 +23,24 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
 REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-SYMBOLS = ("159915", "510300", "510500")
-REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
 PARAM_KEYS = ("c", "b", "lambda", "alpha", "x0")
+
+
+def _resolve_ref(sym: str, tuning: dict, old_registry: dict) -> float:
+    """参考价来源优先级：调参证据 meta → 注册表现值 → 报错。
+
+    不再硬编码 REF 表：新增标的只需注册表有参数或证据有 meta。
+    """
+    ref = tuning.get("meta", {}).get("formula_ref")
+    if ref is not None:
+        return ref
+    # 全样本调参的历史证据无 meta.formula_ref，从注册表现值继承
+    variants = old_registry["symbols"][sym]["families"][0]["variants"]
+    for v in variants:
+        r = v.get("params", {}).get("strategy.dynamic_floor.formula_ref")
+        if r is not None:
+            return r
+    raise ValueError(f"{sym} 无参考价来源（证据 meta 与注册表均缺），无法生成")
 
 
 def build_symbol(sym: str, registry: dict) -> dict:
@@ -57,9 +72,7 @@ def build_symbol(sym: str, registry: dict) -> dict:
                 "median_tuning_window" if tuning.get("meta", {}).get("window", {}).get("start")
                 else "median_full_sample"
             ),
-            "strategy.dynamic_floor.formula_ref": tuning.get("meta", {}).get(
-                "formula_ref", REF[sym]
-            ),
+            "strategy.dynamic_floor.formula_ref": _resolve_ref(sym, tuning, registry),
         }
         for pk in PARAM_KEYS:
             if pk in res["params"]:
@@ -108,7 +121,8 @@ def main() -> None:
     args = ap.parse_args()
 
     registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
-    new_symbols = {sym: build_symbol(sym, registry) for sym in SYMBOLS}
+    # 从注册表读标的（新增标的只需在注册表加一项），不再硬编码
+    new_symbols = {sym: build_symbol(sym, registry) for sym in registry["symbols"]}
     # 移除 None 的 benchmarks 键（避免写出 null）
     for s in new_symbols.values():
         if s.get("benchmarks") is None:

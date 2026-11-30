@@ -13,6 +13,8 @@ data:
   option_contracts: option_contracts.csv
   option_daily: option_daily.csv
 
+# 注意：期权标的清单的唯一真相源是 config/etf_universe.yaml；
+# 下方 underlyings 是引擎必填字段，新增标的时须与 universe 同步。
 underlyings:
   - symbol: "510300"
   - symbol: "510500"

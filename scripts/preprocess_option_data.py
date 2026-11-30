@@ -128,7 +128,13 @@ def main() -> int:
         manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     manifest.setdefault("symbols", {})
 
-    symbols = args.symbols or ["159915", "510300", "510500"]
+    # 默认从引擎配置的 underlyings 读（分析标的），不再硬编码
+    if args.symbols:
+        symbols = args.symbols
+    else:
+        from optionlab.config import load_config
+
+        symbols = [item.symbol for item in load_config().underlyings]
     for sym in symbols:
         if not args.force and cache_valid(sym, manifest):
             print(f"{sym}: 缓存有效，跳过")

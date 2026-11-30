@@ -1,4 +1,6 @@
-# ETF 期权标的清单（数据取数唯一来源）
+# ETF 标的清单（全项目唯一真相源：取数 / 回测 / 展示）
+#
+# strategy 字段：options(默认) / spot / both —— 区分期权与现货策略用
 #
 # 新增标的：在下方追加一项，然后运行
 #   python scripts/fetch_all_etf_options.py --end YYYYMMDD --symbols 新代码
@@ -6,6 +8,8 @@
 #
 # 字段说明：
 #   symbol     六位 ETF 代码（本地目录名）
+#   name       展示名（可选，缺省用代码或内置常识名）
+#   strategy   策略类型：options/spot/both，缺省 options
 #   etf_code   Tushare ETF 代码（SH/SZ 后缀）
 #   exchange   期权交易所（SSE / SZSE）
 #   opt_code   期权标的代码，用于 opt_basic 按标的拉取

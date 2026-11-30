@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -22,12 +23,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "report.html"
 REGISTRY = PROJECT_ROOT / "config" / "strategy_registry.yaml"
-# 展示用标的名称（数据口径仍用代码）
-SYMBOL_NAMES = {
-    "510300": "沪深300ETF",
-    "510500": "中证500ETF",
-    "159915": "创业板ETF",
-}
+
+# 展示名与标的顺序统一从 universe 读（参数化，新增标的无需改脚本）
+if str(Path(__file__).parent / "shared") not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent / "shared"))
+from universe import name as _symbol_name  # noqa: E402
+from universe import symbols as _universe_symbols  # noqa: E402
+
+SYMBOL_NAMES = {s: _symbol_name(s) for s in _universe_symbols()}
 
 
 def _pct(v: float | None) -> str:
@@ -104,7 +107,8 @@ def build_html() -> str:
     advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else None
 
     symbols = list(put["symbols"])
-    order = [s for s in ("510300", "510500", "159915") if s in symbols]
+    # 顺序按 universe 配置，只显示有回测数据的标的
+    order = [s for s in _universe_symbols() if s in symbols]
 
     # ===== 回测证据（下移作为依据）=====
     put_perfs = {

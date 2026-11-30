@@ -112,7 +112,7 @@ def main() -> None:
             "wide_ranges": WIDE_RANGES,
             "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
             "window": {"start": args.start, "end": args.end},
-            "formula_ref": tf.REF_OVERRIDE.get(args.symbol, tf.REF[args.symbol]),
+            "formula_ref": tf.ref_for(args.symbol),
         },
         "results": results,
     }

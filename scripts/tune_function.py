@@ -28,18 +28,20 @@ from optionlab.backtest import load_backtest_config, prepare_data, run_backtest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BT = PROJECT_ROOT / "outputs" / "backtest"
-REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
-# 指定区间时按该区间 ETF 收盘价中位数重算参考价（与 formula_ref_source 语义一致）
+# 参考价一律按 ETF 日线中位数实算（全样本或指定区间），不硬编码标的表
 REF_OVERRIDE: dict[str, float] = {}
 
 
 def ref_for(sym: str) -> float:
-    """参考价：优先区间重算值，其次查表；缺表则报错提示补 REF。"""
+    """参考价：优先区间重算值；否则按该标的 ETF 日线全样本中位数实算。"""
     if sym in REF_OVERRIDE:
         return REF_OVERRIDE[sym]
-    if sym in REF:
-        return REF[sym]
-    raise KeyError(f"标的 {sym} 无参考价，请在 REF 中补充或用 --start 按区间重算")
+    import pandas as pd
+
+    path = PROJECT_ROOT / "data" / sym / "etf_daily.csv"
+    if not path.exists():
+        raise FileNotFoundError(f"标的 {sym} 缺 ETF 日线 {path}，无法算参考价")
+    return round(float(pd.read_csv(path)["close"].median()), 4)
 WINDOW: dict[str, str | None] = {"start": None, "end": None}  # 调参区间，make_cfg 继承
 DD_LIMIT = 0.50  # 回撤硬约束
 DD_BUFFER = 0.50  # 缓冲带：邻域最差点也不得超过

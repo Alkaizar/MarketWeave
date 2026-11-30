@@ -1,0 +1,117 @@
+"""标的清单与路径的唯一真相源（参数化，消除硬编码）。
+
+数据源：config/etf_universe.yaml —— 新增标的只改这一处。
+所有脚本通过本模块查询标的、名称、数据路径；不在各自文件里硬编码列表。
+
+字段 strategy 区分策略类型：
+  options  仅期权（默认，兼容历史）
+  spot     仅 ETF 现货网格/趋势
+  both     两种都做
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+UNIVERSE_PATH = PROJECT_ROOT / "config" / "etf_universe.yaml"
+
+# 默认展示名：新增标的未配 name 时直接用代码，不编造中文名
+DEFAULT_NAMES: dict[str, str] = {
+    "510050": "上证50ETF",
+    "510300": "沪深300ETF",
+    "510500": "中证500ETF",
+    "159915": "创业板ETF",
+}
+
+
+def load_universe(path: Path = UNIVERSE_PATH) -> list[dict]:
+    """读全部标的条目。"""
+    payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    entries = payload.get("universe") or []
+    if not entries:
+        raise ValueError(f"{path} 缺少 universe 段")
+    return entries
+
+
+def symbols(strategy: str | None = None) -> list[str]:
+    """标的列表。strategy 为 options/spot/both 时按 strategy 字段过滤。
+
+    None 返回全部（兼容旧调用）。
+    """
+    out = []
+    for e in load_universe():
+        st = e.get("strategy", "options")  # 缺省兼容历史：视作期权标的
+        if strategy is None or st == strategy or st == "both":
+            out.append(e["symbol"])
+    return out
+
+
+def option_symbols() -> list[str]:
+    """有期权数据的标的（options + both）。"""
+    return symbols("options")
+
+
+def name(symbol: str) -> str:
+    """展示名：配置优先，其次内置常识名，最后代码本身。"""
+    for e in load_universe():
+        if e["symbol"] == symbol and e.get("name"):
+            return e["name"]
+    return DEFAULT_NAMES.get(symbol, symbol)
+
+
+def entry(symbol: str) -> dict:
+    """取单个标的完整配置，缺失则报错。"""
+    for e in load_universe():
+        if e["symbol"] == symbol:
+            return e
+    raise KeyError(f"标的不在 universe: {symbol}")
+
+
+def data_root() -> Path:
+    """原始数据根目录（走配置，可改）。"""
+    cfg = yaml.safe_load(
+        (PROJECT_ROOT / "config" / "default.yaml").read_text(encoding="utf-8")
+    ) or {}
+    return PROJECT_ROOT / cfg.get("data", {}).get("root", "data")
+
+
+def symbol_dir(symbol: str) -> Path:
+    """标的原始数据目录。"""
+    return data_root() / symbol
+
+
+def etf_daily_path(symbol: str) -> Path:
+    return symbol_dir(symbol) / "etf_daily.csv"
+
+
+def require_data(symbol: str) -> Path:
+    """确认标的有 ETF 日线；缺失给明确提示，不静默降级。"""
+    path = etf_daily_path(symbol)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"标的 {symbol} 缺 ETF 日线 {path}。\n"
+            f"取数：python scripts/fetch_all_etf_options.py --symbols {symbol}"
+        )
+    return path
+
+
+def derived_dir() -> Path:
+    """期权预处理缓存目录（走配置）。"""
+    cfg = yaml.safe_load(
+        (PROJECT_ROOT / "config" / "default.yaml").read_text(encoding="utf-8")
+    ) or {}
+    return PROJECT_ROOT / cfg.get("data", {}).get("derived_dir", "derived")
+
+
+def require_option_cache(symbol: str) -> Path:
+    """确认期权预处理缓存存在；缺失给明确命令，避免静默降级导致 15 倍慢。"""
+    path = derived_dir() / f"put_prepared_{symbol}.parquet"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"标的 {symbol} 缺期权预处理缓存 {path}。\n"
+            f"先跑：python scripts/preprocess_option_data.py --symbols {symbol}"
+        )
+    return path
