@@ -340,7 +340,8 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
 .decision-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:6px 0 8px; }}
-.dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
+.dec-cell {{ padding:10px 14px 12px; min-width:0; }}
+.dec-cell:not(:last-child) {{ border-right:1px solid var(--rule); }}
 .dec-head {{ padding-bottom:10px; border-bottom:1px solid var(--rule); }}
 .dec-title {{ display:flex; align-items:baseline; gap:8px; }}
 .dec-sym {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--ink); }}
@@ -361,7 +362,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-metrics b {{ display:block; font-size:13px; font-weight:700; margin-top:1px;
   font-variant-numeric:tabular-nums; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
-.dec-cell.quote-only {{ border-style:dashed; background:rgba(255,255,255,.18); }}
+.dec-cell.quote-only {{ background:rgba(184,39,45,.035); }}
 .dec-pending {{ font-family:Arial,sans-serif; font-size:12px; font-weight:700; color:var(--muted);
   letter-spacing:1px; }}
 @media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
@@ -457,11 +458,11 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
   h1 {{ font-size:25px; line-height:1.35; letter-spacing:-.5px; word-break:break-all; }}
   .kicker {{ font-size:9px; letter-spacing:1px; line-height:1.6; overflow-wrap:anywhere; }}
   .lede {{ font-size:14px; line-height:1.7; margin-bottom:28px; }}
-  .decision-grid {{ gap:10px; }}
-  .dec-cell {{ padding:12px 14px 14px; }}
+  .decision-grid {{ gap:0; }}
+  .dec-cell {{ padding:12px 6px 14px; }}
+  .dec-cell:not(:last-child) {{ border-right:none; border-bottom:1px solid var(--rule); }}
   .dec-head {{ gap:8px; }}
   .dec-spot {{ font-size:20px; }}
-  .dec-main {{ grid-template-columns:92px 1fr; gap:10px; }}
   .dec-count b {{ font-size:26px; }}
   .dec-metrics {{ gap:8px 6px; }}
   .dec-metrics b {{ font-size:13px; }}
