@@ -339,7 +339,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         css_rules.append(
             f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
             f'#{tid}:not(:checked) ~ .floor-legend label[for="{tid}"] {{'
-            'opacity:.42;background:transparent;border-color:var(--rule);color:var(--muted);font-weight:400}'
+            'opacity:.45;color:var(--muted)}'
         )
     legend.append("</div>")
 
@@ -352,7 +352,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
     return (
         f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
         + f'<style>{"".join(css_rules)}</style>'
-        + "".join(toggles) + "".join(parts) + "".join(legend) + note
+        + "".join(toggles) + "".join(legend) + "".join(parts) + note
         + '</div>'
     )
 
@@ -801,18 +801,15 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .table-wrap {{ overflow-x:auto; }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
-.floor-legend {{ display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 6px;
-  padding-top:10px; border-top:1px solid var(--rule); }}
+.floor-legend {{ display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 10px; }}
 .floor-tg {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
-.floor-leg {{ display:inline-flex; align-items:center; gap:7px; padding:5px 10px;
-  font-family:Arial,sans-serif; font-size:11px; line-height:1;
-  background:#f5f0e6; border:1px solid var(--ink); border-radius:14px;
-  color:var(--ink); font-weight:700; cursor:pointer; user-select:none;
-  transition:background .15s,border-color .15s,color .15s; }}
-.floor-leg:hover {{ border-color:var(--accent); }}
-.floor-leg.off {{ background:transparent; border-color:var(--rule); color:var(--muted); font-weight:400; }}
+.floor-leg {{ display:inline-flex; align-items:center; gap:6px; padding:2px 0;
+  font-family:Arial,sans-serif; font-size:11px; line-height:1.2;
+  color:var(--ink); cursor:pointer; user-select:none; }}
+.floor-leg:hover {{ color:var(--accent); }}
+.floor-leg.off {{ color:var(--muted); }}
 .leg-line {{ display:inline-block; width:16px; border-top:2px solid; }}
-.leg-score {{ font-family:Arial,sans-serif; font-size:9px; }}
+.leg-score {{ font-family:Arial,sans-serif; font-size:9px; color:var(--muted); }}
 .floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
 }}
 </style>
