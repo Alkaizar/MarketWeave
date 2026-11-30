@@ -161,3 +161,29 @@ def test_overview_pages_have_same_chapter_structure() -> None:
     names = [re.sub(r"<[^>]+>", "", c).strip() for c in chapters]
     for chapter in expected:
         assert any(chapter in n for n in names), f"{filename} 缺章节: {chapter}"
+
+
+def test_510300_has_dual_window_views() -> None:
+    """510300 双区间：默认共同区间，全区间备选；两视图 DOM id 隔离。"""
+    import re
+    bt = Path(__file__).resolve().parents[2] / "outputs" / "backtest"
+    html = (bt / "report_510300.html").read_text(encoding="utf-8")
+
+    # 两个视图，默认共同区间可见、全区间隐藏
+    assert html.count('data-window="common"') == 1
+    assert html.count('data-window="full"') == 1
+    assert 'data-window="full" style="display:none;"' in html
+    assert '回测区间 · 切换' in html
+    assert "switchWindow('common')" in html and "switchWindow('full')" in html
+
+    common = re.search(r'data-window="common">(.*?)</div>\s*<div class="win-view"', html, re.S)
+    full = re.search(r'data-window="full"[^>]*>(.*?)</div>\s*<div class="win-switch"', html, re.S)
+    assert common and full, "两个视图的正文段都应存在"
+    # 共同区间与其他标的页头一致；全区间保留历史口径
+    assert "2022-09-19 ~ 2026-11-27" in common.group(1)
+    assert "2019-12-23 ~ 2026-11-27" in full.group(1)
+    assert "43.33%" in common.group(1)
+    assert "67.59%" in full.group(1)
+    # DOM id 隔离，避免两视图图表/按钮串台
+    assert 'id="equityChart"' in html and 'id="equityChart_full"' in html
+    assert 'id="detailBtns"' in html and 'id="detailBtns_full"' in html

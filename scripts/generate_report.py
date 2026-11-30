@@ -355,8 +355,12 @@ def build_nav(active: str, symbols: list[str] | None = None) -> str:
         '</script>'
     )
 
-def build_html(symbol: str) -> str:
-    """生成单个标的的完整 HTML。"""
+def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") -> str:
+    """生成单个标的的完整 HTML。
+
+    s_override/suffix 用于同一标的的双区间视图：510300 默认共同区间，
+    全区间作为备选。suffix 隔离图表与按钮的 DOM id，避免两份视图串台。
+    """
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
     if symbol not in data["symbols"]:
@@ -395,7 +399,7 @@ def build_html(symbol: str) -> str:
                 f"两段均盈利；全样本的深回撤主要来自前段。"
                 "注意：参数由全样本调出，后段非真正样本外，此检验只能发现单段失效，不替代 WF。</li>"
             )
-    s = data["symbols"][symbol]
+    s = s_override if s_override is not None else data["symbols"][symbol]
     nav_label = f"shortput_{symbol}"
     nav = build_nav(nav_label, list(data["symbols"]))
     variants = s["variants"]
@@ -649,21 +653,22 @@ def build_html(symbol: str) -> str:
     )
     script = f"""
 function showVariant(v) {{
-  document.querySelectorAll('#detailBtns .btn').forEach(function (b) {{
+  document.querySelectorAll('#detailBtns{suffix} .btn').forEach(function (b) {{
     b.classList.toggle('active', b.getAttribute('data-variant') === v);
   }});
-  document.querySelectorAll('.detail-row').forEach(function (row) {{
+  document.querySelectorAll('#detailBtns{suffix} + .table-wrap .detail-row').forEach(function (row) {{
     row.style.display = row.getAttribute('data-variant') === v ? '' : 'none';
   }});
 }}
-document.querySelectorAll('#detailBtns .btn').forEach(function (btn) {{
+document.querySelectorAll('#detailBtns{suffix} .btn').forEach(function (btn) {{
   btn.addEventListener('click', function () {{ showVariant(btn.getAttribute('data-variant')); }});
 }});
 showVariant('primary');
 
 try {{
   if (typeof echarts === 'undefined') {{ throw new Error('ECharts 未加载'); }}
-  const chart = echarts.init(document.getElementById('equityChart'));
+  const chart = echarts.init(document.getElementById('equityChart{suffix}'));
+  window.__chart{'Full' if suffix else 'Common'} = chart;
   chart.setOption({{
     tooltip: {{ trigger: 'axis' }},
     legend: {{ data: {json.dumps(legend, ensure_ascii=False)}, top: 0,
@@ -677,7 +682,7 @@ try {{
   }});
   window.addEventListener('resize', function () {{ chart.resize(); }});
 }} catch (e) {{
-  document.getElementById('equityChart').innerHTML =
+  document.getElementById('equityChart{suffix}').innerHTML =
     '<div style="padding:40px;text-align:center;color:#9ca3af;font-size:13px;">图表加载失败（需联网加载 ECharts）：' + e.message + '</div>';
 }}
 """
@@ -720,7 +725,7 @@ h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; 
 .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:10px 0 0; line-height:1.7; }}
 .risk {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
   padding:10px 14px; font-family:Arial,sans-serif; font-size:12px; line-height:1.7; margin-top:12px; }}
-#equityChart {{ width:100%; height:380px; }}
+#equityChart{suffix} {{ width:100%; height:380px; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12.5px; }}
 th {{ padding:9px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--ink); white-space:nowrap; box-sizing:border-box; }}
 th.num {{ text-align:right; }}
@@ -821,7 +826,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>
-<div class="panel"><div id="equityChart"></div>
+<div class="panel"><div id="equityChart{suffix}"></div>
 <p class="hint">净资产 = 本金 + 累计现金流 + 持仓市值（卖方为负，按当日结算价重估）。首月仅扣手续费，起点约等于初始资金；持仓期间随结算价波动，真实反映浮盈浮亏。</p></div>
 
 <h2 class="mobile-hide">策略规则<span class="en">Strategy Rules</span></h2>
@@ -838,7 +843,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 
 <details class="mobile-hide">
 <summary>逐日移仓明细 Daily Roll Events（点击展开）</summary>
-<div class="btn-group" id="detailBtns">{detail_buttons}</div>
+<div class="btn-group" id="detailBtns{suffix}">{detail_buttons}</div>
 <div class="table-wrap">
 <table class="daily">
 <colgroup>
@@ -1112,6 +1117,75 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 </body></html>
 """
 
+def build_dual_html(symbol: str) -> str:
+    """510300 专用：共同区间(默认) + 全区间(备选) 两套正文，页面底部切换。
+
+    做法：分别渲染两份完整 HTML，取第二份的 container 正文与 script，
+    包进各自的 .win-view；第一份的 head/style 作为整页唯一 head。
+    图表与按钮 DOM id 用 suffix 隔离，避免串台。
+    """
+    with DATA_PATH.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    s = data["symbols"][symbol]
+    alt = s.get("alt_window")
+    if not alt:
+        return build_html(symbol)
+
+    html_common = build_html(symbol, s_override=s, suffix="")
+    html_full = build_html(symbol, s_override=alt, suffix="_full")
+
+    def extract(html: str) -> tuple[str, str]:
+        body_start = html.index('<div class="container">')
+        body_end = html.index("\n<script>\n", body_start)
+        body = html[body_start:body_end]
+        script_start = body_end + len("\n<script>\n")
+        script_end = html.index("\n</script>", script_start)
+        return body, html[script_start:script_end]
+
+    body_common, js_common = extract(html_common)
+    body_full, js_full = extract(html_full)
+
+    # 页头副标题标注当前区间；两份的日期本就不同，这里只加视图标记
+    switcher = """
+<div class="win-switch" style="max-width:1180px;margin:0 auto;padding:0 32px 40px;">
+  <details>
+    <summary style="font-family:Arial,sans-serif;font-size:10px;color:#6b6659;cursor:pointer;
+      border-top:1px solid #c9c3b4;padding-top:10px;">回测区间 · 切换（默认共同区间，与其他标的对齐）</summary>
+    <div style="font-family:Arial,sans-serif;font-size:11px;color:#6b6659;line-height:1.8;margin-top:8px;">
+      <label style="margin-right:16px;"><input type="radio" name="win" value="common" checked
+        onclick="switchWindow('common')"> 共同区间 2022-09 起（1015 天，默认）</label>
+      <label><input type="radio" name="win" value="full"
+        onclick="switchWindow('full')"> 全区间 2019-12 起（1680 天）</label>
+      <div style="margin-top:6px;">统计证据（DSR / 分段检验 / 拟合说明）基于全样本调参，不随区间切换；
+        累计收益因区间长度不同不可直接横向比较，年化已按各自区间折算。</div>
+    </div>
+  </details>
+</div>
+"""
+    toggle_js = """
+function switchWindow(w) {
+  document.querySelectorAll('.win-view').forEach(function (v) {
+    v.style.display = v.getAttribute('data-window') === w ? '' : 'none';
+  });
+  // 隐藏容器内 ECharts 初始化时宽度为 0，切回可见后 resize 重绘
+  if (w === 'full' && window.__chartFull) { window.__chartFull.resize(); }
+  if (w === 'common' && window.__chartCommon) { window.__chartCommon.resize(); }
+}
+"""
+
+    head_end = html_common.index('<div class="container">')
+    head = html_common[:head_end]
+    combined = (
+        head
+        + '<div class="win-view" data-window="common">\n' + body_common + '\n</div>\n'
+        + '<div class="win-view" data-window="full" style="display:none;">\n' + body_full + '\n</div>\n'
+        + switcher
+        + "<script>\n" + js_common + "\n" + js_full + "\n" + toggle_js + "\n</script>\n"
+        + "</body>\n</html>\n"
+    )
+    return combined
+
+
 def main(argv: list[str] | None = None) -> int:
     """生成所有标的的 HTML 报告，并抽取内联 JS 供语法校验。"""
     import argparse
@@ -1125,7 +1199,7 @@ def main(argv: list[str] | None = None) -> int:
     symbols = args.symbols or list(data["symbols"])
 
     for symbol in symbols:
-        html = build_html(symbol)
+        html = build_dual_html(symbol) if symbol == "510300" else build_html(symbol)
         out = OUTPUT_PATH.with_name(f"report_{symbol}.html")
         out.write_text(html, encoding="utf-8")
         # 抽取内联 JS 供 node --check 校验

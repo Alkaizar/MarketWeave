@@ -110,8 +110,11 @@ def _buy_hold(spot: list[float], capital: float, dates: list[str]) -> dict:
     }
 
 
-def build_symbol(symbol: str, registry: dict) -> dict:
-    """跑单个标的的全部参数组，返回该标的的完整数据块。"""
+def _run_window(
+    symbol: str, registry: dict,
+    start: str | None = None, end: str | None = None,
+) -> dict:
+    """跑单个标的在指定区间的全部参数组。start/end 为 %Y%m%d 或 None(全样本)。"""
     variants = all_variants(registry, report_only=True)
     results: dict[str, dict] = {}
 
@@ -141,12 +144,20 @@ def build_symbol(symbol: str, registry: dict) -> dict:
     # 一次预处理、全变体复用：prepare_data 约 3s，逐变体重载会浪费数分钟
     pre_cfg = load_backtest_config()
     pre_cfg.backtest.symbol = symbol
+    if start:
+        pre_cfg.backtest.start = start
+    if end:
+        pre_cfg.backtest.end = end
     preloaded = prepare_data(pre_cfg)
 
     for variant in variants:
         key = variant["key"]
         cfg = apply_params(variant)
         cfg.backtest.symbol = symbol
+        if start:
+            cfg.backtest.start = start
+        if end:
+            cfg.backtest.end = end
         result = run_backtest(cfg, preloaded=preloaded)
         p = result.performance
         results[key] = {"variant": variant, "result": result, "config": cfg}
@@ -215,6 +226,28 @@ def build_symbol(symbol: str, registry: dict) -> dict:
             },
         },
     }
+
+
+# 510300 的全样本区间比其他两个标的长（2019-12 起 vs 2022-09 起），
+# 累计收益不可直接横向比较。为统一口径，顶层数据改用共同区间（2022-09-19 起），
+# 全区间数据存 alt_window 供详情页切换查看（默认共同区间）。
+COMMON_START = "20220919"
+COMMON_END = "20261127"
+ALT_SYMBOL = "510300"
+
+
+def build_symbol(symbol: str, registry: dict) -> dict:
+    if symbol == ALT_SYMBOL:
+        print(f"  [{symbol}] 两套区间：默认共同区间 + 全区间备选")
+        common = _run_window(symbol, registry, start=COMMON_START, end=COMMON_END)
+        full = _run_window(symbol, registry)
+        full["label"] = "全区间（2019-12 起）"
+        full["window"] = "full"
+        common["label"] = "共同区间（2022-09 起）"
+        common["window"] = "common"
+        common["alt_window"] = full
+        return common
+    return _run_window(symbol, registry)
 
 
 def main(argv: list[str] | None = None) -> int:
