@@ -103,6 +103,69 @@ def test_absolute_score_zero_on_nonpositive_return() -> None:
     assert absolute_score({"total_return": 0.0, "max_drawdown": -0.20}) == 0.0
 
 
+def test_function_form_preferred_over_higher_scoring_band(monkeypatch, tmp_path) -> None:
+    """函数化优先：族内 formula 方案即使分数更低也胜出（规范化优先决策）。"""
+    data = {"symbols": {"TEST": {"variants": {
+        "band_best": {"perf": {"annualized_return": 0.10, "max_drawdown": -0.26,
+                               "calmar_ratio": 0.375}},
+        "formula_pick": {"perf": {"annualized_return": 0.077, "max_drawdown": -0.24,
+                                  "calmar_ratio": 0.323}},
+    }}}}
+    registry = {"symbols": {"TEST": {"families": [{
+        "key": "dynamic_floor",
+        "variants": [
+            {"key": "band_best", "params": {"strategy.dynamic_floor.mode": "band"}},
+            {"key": "formula_pick", "params": {
+                "strategy.dynamic_floor.mode": "formula",
+                "strategy.dynamic_floor.formula_type": "logistic",
+            }},
+        ],
+    }]}}}
+    # 无 function_tuning 文件时族筛选退回方案间 CV；只验证"函数化优先"这一步
+    monkeypatch.setattr("select_primary.DATA_PATH", tmp_path / "report_data.json")
+    primary, _ = select_primary("TEST", data, registry)
+    assert primary == "formula_pick"
+    # 离散方案分数确实更高，但函数化优先规则压过它
+    assert absolute_score(data["symbols"]["TEST"]["variants"]["band_best"]["perf"]) > \
+           absolute_score(data["symbols"]["TEST"]["variants"]["formula_pick"]["perf"])
+
+
+def test_function_neighbor_cv_used_for_family(monkeypatch, tmp_path) -> None:
+    """族筛选：有函数邻域 CV 时用直接证据，不用异质方案间 CV。"""
+    import json
+
+    data = {"symbols": {"TEST": {"variants": {
+        "formula_a": {"perf": {"annualized_return": 0.10, "max_drawdown": -0.26,
+                               "calmar_ratio": 0.375}},
+        "count_a": {"perf": {"annualized_return": 0.05, "max_drawdown": -0.30,
+                             "calmar_ratio": 0.167}},
+        "count_b": {"perf": {"annualized_return": 0.15, "max_drawdown": -0.50,
+                             "calmar_ratio": 0.30}},
+    }}}}
+    registry = {"symbols": {"TEST": {"families": [
+        {"key": "dynamic_floor", "variants": [
+            {"key": "formula_a", "params": {
+                "strategy.dynamic_floor.mode": "formula",
+                "strategy.dynamic_floor.formula_type": "logistic",
+            }},
+        ]},
+        {"key": "count_by_price", "variants": [
+            {"key": "count_a", "params": {"strategy.dynamic_floor.mode": "band"}},
+            {"key": "count_b", "params": {"strategy.dynamic_floor.mode": "band"}},
+        ]},
+    ]}}}
+    tuning = {"results": {"logistic": {"feasible": True, "plateau": True,
+                                       "neighbor_cv": 0.05}}}
+    (tmp_path / "function_tuning_TEST.json").write_text(
+        json.dumps(tuning), encoding="utf-8"
+    )
+    monkeypatch.setattr("select_primary.DATA_PATH", tmp_path / "report_data.json")
+    primary, detail = select_primary("TEST", data, registry)
+    assert detail["family_cv_source"]["dynamic_floor"] == "函数邻域CV(logistic)"
+    assert detail["stable_family"] == "dynamic_floor"
+    assert primary == "formula_a"
+
+
 def test_select_primary_matches_tune_function() -> None:
     """选主脚本与调参脚本的评分公式必须严格一致（防两处实现漂移）。"""
     class P:

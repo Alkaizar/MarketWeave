@@ -1,9 +1,12 @@
 """按参数平原法过滤孤峰 + 绝对综合分选择各标的的主方案（primary）。
 
 方法（2026-11-30 定稿，见 docs/backtest_report.md「主方案选择方法」）：
-1. 族内平原度：用年化收益与卡玛的变异系数（CV）衡量参数邻域稳定性，
-   CV 越小越平。单方案族不构成平原；负均值 CV 视为无穷大。
-2. 选最稳定族：年化收益 CV 与卡玛 CV 的均值最小者——过滤孤峰族，防过拟合。
+1. 族内平原度（2026-11-30 适配函数化）：
+   - 族内若有 formula 方案 → 用 function_tuning_{symbol}.json 中该函数族的
+     邻域 CV（直接证据，且只取平原检验通过的）
+   - 否则 → 用注册表中年化收益与卡玛的方案间 CV 均值（代理指标）
+   单方案族不构成平原；负均值 CV 视为无穷大。
+2. 选最稳定族：平原度 CV 最小者——过滤孤峰族，防过拟合。
 3. 族内绝对综合分（无归一化，2026-11-30 定稿）：
    g(r)  = max(0, r) / (max(0, r) + 0.05)    收益分，5% 为合格线
    h(dd) = exp(−(dd / 0.55)^2.5)             回撤分，Weibull 型
@@ -90,35 +93,44 @@ def select_primary(symbol: str, data: dict, registry: dict) -> tuple[str, dict]:
     variants = sym_data["variants"]
     reg = registry["symbols"][symbol]
 
-    # 调参局部 CV（直接证据）：tuning_{symbol}.json 里推荐点的十字邻域 CV。
-    # 注册表方案间 CV 是代理指标——注册表混有异质设计对照（底档20%/24%/等差…），
-    # 新方案大幅改进会把 CV 拉高，误判族"不平"。有调参证据时优先用直接证据。
-    tuning_path = DATA_PATH.parent / f"tuning_{symbol}.json"
-    tuning_evidence: dict = {}
-    if tuning_path.exists():
+    # 函数化调参的邻域 CV（直接证据）：function_tuning_{symbol}.json 按函数族
+    # 记录最优参数的 ±1 步长邻域 CV。选主时若某族含 formula 方案，
+    # 用该方案的邻域 CV 作为族的平原度——比异质方案的集合 CV 更贴近
+    # "参数微调是否稳定"这一判据本身。
+    func_tuning_path = DATA_PATH.parent / f"function_tuning_{symbol}.json"
+    func_cv: dict[str, float] = {}
+    if func_tuning_path.exists():
         try:
-            tuning = json.loads(tuning_path.read_text(encoding="utf-8"))
-            if tuning.get("meta", {}).get("symbol") == symbol:
-                rec = tuning.get("recommended")
-                if rec and tuning.get("meta", {}).get("family"):
-                    tuning_evidence[tuning["meta"]["family"]] = {
-                        "cv": rec["neighbor_cv"],
-                        "scale": rec["scale"],
-                        "offset": rec["offset"],
-                    }
+            tuning = json.loads(func_tuning_path.read_text(encoding="utf-8"))
+            for ftype, res in tuning.get("results", {}).items():
+                if res.get("feasible") and res.get("plateau"):
+                    func_cv[ftype] = res["neighbor_cv"]
         except (json.JSONDecodeError, KeyError, TypeError):
             pass
 
-    # 1. 族内平原度：有调参直接证据用局部 CV，否则退回方案间 CV
+    # 注意：不再读 tuning_{symbol}.json 的旧 band 局部 CV——那是离散调参时期的
+    # 证据，prototype 多为已被淘汰的旧方案（如 510300 的 dyn_300_boost），
+    # 混入会误判。band 族一律用方案间 CV。
+
+    # 1. 族内平原度：formula 方案用其函数族的邻域 CV；band 族用方案间 CV。
     family_cv: dict[str, float] = {}
     family_members: dict[str, list[str]] = {}
     family_cv_source: dict[str, str] = {}
     for fam in reg["families"]:
         keys = [v["key"] for v in fam["variants"] if v["key"] in variants]
         family_members[fam["key"]] = keys
-        if fam["key"] in tuning_evidence:
-            family_cv[fam["key"]] = tuning_evidence[fam["key"]]["cv"]
-            family_cv_source[fam["key"]] = "调参局部CV"
+        # 找出族内的 formula 方案（取第一个即可——当前每族最多一个）
+        formula_cv = None
+        for v in fam["variants"]:
+            p = v.get("params", {})
+            if p.get("strategy.dynamic_floor.mode") == "formula":
+                ftype = p.get("strategy.dynamic_floor.formula_type")
+                if ftype in func_cv:
+                    formula_cv = func_cv[ftype]
+                    break
+        if formula_cv is not None:
+            family_cv[fam["key"]] = formula_cv
+            family_cv_source[fam["key"]] = f"函数邻域CV({ftype})"
             continue
         if len(keys) < 2:
             continue  # 单方案族不构成参数平原
@@ -134,7 +146,19 @@ def select_primary(symbol: str, data: dict, registry: dict) -> tuple[str, dict]:
     stable_family = min(family_cv, key=lambda k: family_cv[k])
     candidates = family_members[stable_family]
 
-    # 3. 族内绝对综合分（Hill 函数，无归一化）
+    # 3. 函数化优先（2026-11-30 用户决策）：若最稳族内已有 formula 方案，
+    #    只在这些连续函数方案中按分数选；离散档位方案降为对照。
+    #    这是"规范化优先于样本内最高分"的制度化——510300 的离散方案
+    #    新分 0.567 > logistic 0.536，但仍应选函数方案。
+    variant_modes = {
+        v["key"]: v.get("params", {}).get("strategy.dynamic_floor.mode", "band")
+        for fam in reg["families"] for v in fam["variants"]
+    }
+    formula_keys = [k for k in candidates if variant_modes.get(k) == "formula"]
+    if formula_keys:
+        candidates = formula_keys
+
+    # 4. 族内绝对综合分（新公式，无归一化）
     scores = {k: absolute_score(variants[k]["perf"]) for k in candidates}
     primary = max(scores, key=lambda k: scores[k])
 
