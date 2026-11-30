@@ -266,7 +266,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510300':
-    primary: dyn_300_refined
+    primary: logistic_510300
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_20_05
@@ -276,6 +276,7 @@ symbols:
     - dyn_300_boost
     - dyn_300_boost2
     - dyn_300_refined
+    - logistic_510300
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -420,7 +421,20 @@ symbols:
             ratio: 0.0
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: band
+        role: sensitivity
+      - key: logistic_510300
+        label: Logistic 对称S型衰减（全域调参）
         role: primary
+        note: 函数化调参(tune_function.py)新评分g×h下0.5357；离散方案dyn_300_refined新分0.5666更高但用户决定全部函数化以统一规范，接受降分。年化+7.73%、回撤-23.97%(离散-26.22%)；邻域CV=0.043平原(唯一高分且平原的函数方案)；参数c=0.4,λ=9.0,x0=1.0
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: logistic
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 3.834
+          strategy.dynamic_floor.formula_c: 0.4
+          strategy.dynamic_floor.formula_lambda: 9.0
+          strategy.dynamic_floor.formula_x0: 1.0
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
@@ -497,7 +511,7 @@ symbols:
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
   '510500':
-    primary: dyn_500_tuned
+    primary: probit_510500
     report_variants:
     - dyn_pyramid_20_04
     - dyn_500_tuned
@@ -507,6 +521,7 @@ symbols:
     - fixed_20_80
     - count_500_35
     - count_500_25
+    - probit_510500
     families:
     - key: dynamic_floor
       label: 动态保证金率
@@ -533,7 +548,7 @@ symbols:
             ratio: 0.0
       - key: dyn_500_tuned
         label: 动态保证金率 16%→0%（整数分档）
-        role: primary
+        role: sensitivity
         note: 整数档位扫描(scan_integer_bands.py)最优：[16, 14, 7, 3]% ，分0.2883、年化+6.71%、回撤-39.55%、卡玛0.170；比例取整为整数百分比便于核对
         params:
           strategy.dynamic_floor.enabled: true
@@ -602,6 +617,19 @@ symbols:
             ratio: 0.06
           - upper: 999
             ratio: 0
+      - key: probit_510500
+        label: Probit 薄尾对称衰减（全域调参）
+        role: primary
+        note: 函数化调参(tune_function.py)新评分g×h下0.4260，高于离散dyn_500_tuned的0.3697；年化+6.00%、回撤-31.44%(离散-39.55%)；邻域CV=0.067平原；3参数probit比2参数组最优exponential(0.4005)高0.0255>0.02，值得多一参数；参数c=0.3,λ=5.0,x0=0.85
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: probit
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.3
+          strategy.dynamic_floor.formula_lambda: 5.0
+          strategy.dynamic_floor.formula_x0: 0.85
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
