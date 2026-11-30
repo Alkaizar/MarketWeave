@@ -209,12 +209,12 @@ def _perf_cells(perf: dict) -> str:
     )
 
 
-def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None) -> str:
-    """生成「标的价格 → 仓位下限」曲线图（纯 SVG，无外部依赖）。
+def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = None, suffix: str = "") -> str:
+    """生成「价格 → 仓位下限」独立小节（图 + 可点击图例）。
 
-    通用组件：任何策略只要变体 params 里有 dynamic_floor.formula_* 就能画。
-    每个有仓位函数的变体一条曲线；主方案红色实线，对照方案灰蓝虚线。
-    横轴 0.5~1.8×参考价（主方案的），纵轴 0~最大比例×1.15。
+    - 图例在 SVG 下方独立 flex 条，不与曲线重叠；点击可显示/隐藏对应曲线
+    - 超过 3 个方案时按拟合分取前 3，主方案始终保留
+    - 每条曲线包在 <g class="floor-series"> 里供 JS 切换
     """
     from optionlab.backtest.config import DynamicFloorParams
     from optionlab.backtest.contracts import resolve_floor
@@ -237,13 +237,23 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
     if not drawable:
         return ""
 
+    # 超过 3 个：按拟合分降序取前 3，主方案必须在内（不足则挤掉末位）
+    if len(drawable) > 3:
+        def score(item):
+            return item[1].get("fit", {}).get("score", 0) or 0
+        ranked = sorted(drawable, key=score, reverse=True)[:3]
+        primary_item = next((it for it in drawable if it[1].get("role") == "primary"), None)
+        if primary_item and primary_item not in ranked:
+            ranked[-1] = primary_item
+        drawable = ranked
+
     ref = drawable[0][2].formula_ref
     primary_key = next((k for k, v, _ in drawable if v.get("role") == "primary"), drawable[0][0])
     xs = [ref * (0.5 + i * 1.3 / 80) for i in range(81)]
     all_ratios = [resolve_floor(x, cfg) for _, _, cfg in drawable for x in xs]
     y_max = max([*all_ratios, 0.05]) * 1.15
 
-    W, H, L, R, T, B = 680, 280, 52, 16, 24, 36
+    W, H, L, R, T, B = 680, 280, 52, 16, 34, 36
     pw, ph = W - L - R, H - T - B
 
     def px(x: float) -> float:
@@ -252,11 +262,22 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
     def py(v: float) -> float:
         return T + ph - v / y_max * ph
 
+    palette = ["#7f8fa6", "#5a7d8c", "#9a7b6b", "#6b7f6b", "#8a6b8a", "#6b8a7f"]
+    series_meta = []
+    for i, (key, v, _cfg) in enumerate(drawable):
+        is_primary = key == primary_key
+        series_meta.append({
+            "key": key,
+            "label": v["label"].split("（")[0][:14],
+            "color": "#b8272d" if is_primary else palette[i % len(palette)],
+            "dash": "" if is_primary else ' stroke-dasharray="5 3"',
+            "primary": is_primary,
+        })
+
     parts = [
         '<svg viewBox="0 0 680 280" style="width:100%;height:auto;" '
         f'role="img" aria-label="{symbol} 标的价格与仓位下限关系曲线">',
         f'<title>{symbol} · Price–Position Floor</title>',
-        # 坐标轴
         f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
         f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
     ]
@@ -267,8 +288,6 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
         parts.append(
             f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
             'stroke="#c9c3b4" stroke-dasharray="2 4" opacity="0.5"/>'
-        )
-        parts.append(
             f'<text x="{L-6}" y="{y+4:.1f}" text-anchor="end" font-size="10" '
             f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
         )
@@ -279,28 +298,26 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
             f'<text x="{x:.1f}" y="{T+ph+16}" text-anchor="middle" font-size="10" '
             f'fill="#6b6659" font-family="Arial">{ref*mult:.2f}</text>'
         )
-    # 参考价竖线
+    # 参考价竖线（标签移到顶部，不与曲线/图例重叠）
     parts.append(
         f'<line x1="{px(ref):.1f}" y1="{T}" x2="{px(ref):.1f}" y2="{T+ph}" '
         'stroke="#9ca3af" stroke-dasharray="4 3"/>'
-        f'<text x="{px(ref):.1f}" y="{T-6}" text-anchor="middle" font-size="10" '
+        f'<text x="{px(ref):.1f}" y="{T-8}" text-anchor="middle" font-size="10" '
         'fill="#6b6659" font-family="Arial">参考价</text>'
     )
-    # 当前价竖线（若有）
+    # 当前价竖线
     if spot and ref * 0.5 <= spot <= ref * 1.8:
         parts.append(
             f'<line x1="{px(spot):.1f}" y1="{T}" x2="{px(spot):.1f}" y2="{T+ph}" '
             'stroke="#b8272d" stroke-dasharray="5 3"/>'
         )
-    # 曲线：主方案红色实线，对照灰蓝虚线（线型+颜色双重区分）
-    palette = ["#7f8fa6", "#5a7d8c", "#9a7b6b", "#6b7f6b", "#8a6b8a", "#6b8a7f"]
-    for ci, (key, _v, cfg) in enumerate(drawable):
-        is_primary = key == primary_key
+    # 曲线（每条包在 g 里，供图例点击切换）
+    for i, ((_key, _v, cfg), meta) in enumerate(zip(drawable, series_meta, strict=False)):
         pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
-        color = "#b8272d" if is_primary else palette[ci % len(palette)]
-        dash = "" if is_primary else ' stroke-dasharray="5 3"'
         parts.append(
-            f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="2.2"{dash}/>'
+            f'<g class="floor-series" data-series="{i}">'
+            f'<polyline points="{pts}" fill="none" stroke="{meta["color"]}" '
+            f'stroke-width="2.2"{meta["dash"]}/></g>'
         )
     # 当前点（主方案曲线上的点）
     if spot and ref * 0.5 <= spot <= ref * 1.8:
@@ -312,25 +329,49 @@ def build_floor_curve_svg(variants: dict, symbol: str, spot: float | None = None
             f'<text x="{px(spot)+9:.1f}" y="{cy-8:.1f}" font-size="11" '
             f'fill="#b8272d" font-family="Arial">当前 {spot:.3f} → {resolve_floor(spot, primary_cfg):.0%}</text>'
         )
-    # 图例（主方案 + 对照，文字标签）
-    lx, ly = L + 8, T + 10
-    parts.append(
-        f'<rect x="{lx}" y="{ly}" width="150" height="{14*len(drawable)+8}" '
-        'fill="rgba(255,255,255,.8)" stroke="#c9c3b4" stroke-width="0.5"/>'
-    )
-    for i, (key, v, _cfg) in enumerate(drawable):
-        is_primary = key == primary_key
-        color = "#b8272d" if is_primary else palette[i % len(palette)]
-        label = v["label"].split("（")[0]
-        dash = "" if is_primary else ' stroke-dasharray="4 3"'
-        parts.append(
-            f'<line x1="{lx+6}" y1="{ly+13+i*14}" x2="{lx+20}" y2="{ly+13+i*14}" '
-            f'stroke="{color}" stroke-width="2"{dash}/>'
-            f'<text x="{lx+25}" y="{ly+16+i*14}" font-size="10" fill="#1c1c1c" '
-            f'font-family="Arial">{label[:14]}</text>'
-        )
     parts.append("</svg>")
-    return "".join(parts)
+
+    # HTML 图例条（在 SVG 下方，不重叠；点击切换曲线）
+    legend = ['<div class="floor-legend">']
+    for i, meta in enumerate(series_meta):
+        tag = "（主）" if meta["primary"] else ""
+        legend.append(
+            f'<button type="button" class="floor-leg on" data-target="{i}" '
+            f'aria-pressed="true" title="点击显示/隐藏该方案曲线">'
+            f'<span class="leg-line" style="border-color:{meta["color"]}'
+            + (';border-top-style:dashed' if meta["dash"] else '')
+            + f'"></span>{meta["label"]}{tag}</button>'
+        )
+    legend.append("</div>")
+
+    # JS：点击图例切换对应 g 的显示；用 suffix 隔离避免双区间串台
+    js = (
+        '<script>'
+        f'(function(){{var root=document.getElementById("floor-wrap-{suffix}");if(!root)return;'
+        'root.querySelectorAll(".floor-leg").forEach(function(btn){'
+        'btn.addEventListener("click",function(){'
+        'var i=btn.getAttribute("data-target");'
+        'var g=null;root.querySelectorAll(".floor-series").forEach(function(el){'
+        'if(el.getAttribute("data-series")===i)g=el;});'
+        'var on=btn.classList.toggle("on");'
+        'if(g)g.style.display=on?"":"none";'
+        'btn.setAttribute("aria-pressed",on?"true":"false");'
+        '});});}})();'
+        '</script>'
+    )
+    note = (
+        '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
+        '实际张数还取决于账户权益与合约保证金）。红线实线为主方案，虚线为族内对照。'
+        '虚竖线为函数参考价，红点为当前行情对应的仓位下限。点击图例可显示/隐藏曲线。</p>'
+    )
+    shown = len(series_meta)
+    capped = "（按拟合分仅展示前 3）" if shown == 3 and len(variants) > 3 else ""
+    return (
+        f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
+        + "".join(parts) + "".join(legend) + note + js
+        + f'<div class="floor-cap">展示 {shown} 个方案{capped}</div>'
+        '</div>'
+    )
 
 
 
@@ -617,15 +658,13 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     if advice_path.exists():
         _advice = json.loads(advice_path.read_text(encoding="utf-8"))
         spot_now = _advice.get("symbols", {}).get(symbol, {}).get("spot")
-    floor_svg = build_floor_curve_svg(variants, symbol, spot_now)
+    floor_body = build_floor_curve_section(variants, symbol, spot_now, suffix=suffix)
     floor_section = (
-        '<div class="floor-chart">'
-        '<div class="floor-head">价格 → 仓位下限 · 各函数方案对比</div>'
-        + floor_svg
-        + '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
-        '实际张数还取决于账户权益与合约保证金）。红色实线为主方案，虚线为族内对照。'
-        '虚竖线为函数参考价，红点为当前行情对应的仓位下限。</p></div>'
-    ) if floor_svg else ""
+        '<h2 class="mobile-hide">仓位函数<span class="en">Position Floor · Price → Ratio</span></h2>'
+        '<div class="panel mobile-hide">'
+        + floor_body
+        + '</div>'
+    ) if floor_body else ""
 
     page_title = f'<span class="num">{symbol}</span> ETF 卖沽移仓回测报告'
     idea_text = (
@@ -781,10 +820,16 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .table-wrap {{ overflow-x:auto; }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
-.floor-chart {{ margin-top:18px; border-top:1px solid var(--rule); padding-top:12px; }}
-.floor-head {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700; letter-spacing:1px;
-  color:var(--ink); margin-bottom:4px; }}
-.floor-chart .hint {{ font-size:11px; line-height:1.6; }}
+.floor-legend {{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }}
+.floor-leg {{ display:inline-flex; align-items:center; gap:6px; padding:4px 9px;
+  font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
+  background:transparent; border:1px solid var(--rule); border-radius:3px; cursor:pointer; }}
+.floor-leg:hover {{ border-color:var(--ink); }}
+.floor-leg.on {{ color:var(--ink); border-color:var(--ink); }}
+.floor-leg:not(.on) {{ opacity:.45; text-decoration:line-through; }}
+.leg-line {{ display:inline-block; width:18px; border-top:2px solid; }}
+.floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
+.floor-cap {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); text-align:right; }}
 }}
 </style>
 </head>
@@ -820,9 +865,9 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </div>
 <p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"用什么函数"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
-{floor_section}
 </div>
 
+{floor_section}
 <h2 class="mobile-hide">函数对照<span class="en">Function Comparison · 族内方案</span></h2>
 <div class="panel mobile-hide">
 <div class="table-wrap">
