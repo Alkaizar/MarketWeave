@@ -209,11 +209,11 @@ def _perf_cells(perf: dict) -> str:
 
 
 def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = None, suffix: str = "") -> str:
-    """生成「价格 → 仓位下限」独立小节（图 + 可点击图例）。
+    """生成「价格 → 仓位下限」独立小节（纯 CSS 可切换图例，无 JS 依赖）。
 
     - 所有方案都画曲线、都列图例；按拟合分降序，前 3 默认显示，其余默认隐藏但可点击
+    - 图例用 <label for=checkbox> + :checked 兄弟选择器，点击必然生效（不依赖 JS 事件/加载时机）
     - 图例在 SVG 下方独立 flex 条，不与曲线重叠
-    - JS 事件委托绑定在 wrap 上，双区间用 suffix 隔离
     """
     from optionlab.backtest.config import DynamicFloorParams
     from optionlab.backtest.contracts import resolve_floor
@@ -236,7 +236,6 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
     if not drawable:
         return ""
 
-    # 按拟合分降序（主方案优先置顶），所有方案都保留
     def score(item):
         return item[1].get("fit", {}).get("score", 0) or 0
     drawable.sort(key=score, reverse=True)
@@ -266,7 +265,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
             "dash": "" if is_primary else ' stroke-dasharray="5 3"',
             "primary": is_primary,
             "score": score((key, v, None)),
-            "visible": i < 3,  # 默认前 3 显示
+            "visible": i < 3,
         })
 
     parts = [
@@ -302,12 +301,10 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
             f'<line x1="{px(spot):.1f}" y1="{T}" x2="{px(spot):.1f}" y2="{T+ph}" '
             'stroke="#b8272d" stroke-dasharray="5 3"/>'
         )
-    # 曲线：默认隐藏的加 style="display:none"
     for i, ((_key, _v, cfg), meta) in enumerate(zip(drawable, series_meta, strict=False)):
         pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
-        hidden = '' if meta["visible"] else ' style="display:none"'
         parts.append(
-            f'<g class="floor-series" data-series="{i}"{hidden}>'
+            f'<g class="floor-series" data-series="{i}">'
             f'<polyline points="{pts}" fill="none" stroke="{meta["color"]}" '
             f'stroke-width="2.4"{meta["dash"]}/></g>'
         )
@@ -322,35 +319,30 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         )
     parts.append("</svg>")
 
-    # 图例条：前 3 高亮（on），其余默认淡显；点击切换
+    # 纯 CSS：每个系列一个隐藏 checkbox（在 svg 之前），label 在 svg 之后
+    # :checked ~ svg .floor-series[data-series=N] 控制显示；无需 JS
+    uid = f"fl{suffix}"  # 双区间 id 前缀隔离
+    toggles = []
     legend = ['<div class="floor-legend">']
+    css_rules = []
     for i, meta in enumerate(series_meta):
+        tid = f"{uid}-{i}"
+        checked = " checked" if meta["visible"] else ""
+        toggles.append(f'<input type="checkbox" id="{tid}" class="floor-tg"{checked}>')
         tag = " · 主" if meta["primary"] else ""
-        on = " on" if meta["visible"] else ""
-        pressed = "true" if meta["visible"] else "false"
         legend.append(
-            f'<button type="button" class="floor-leg{on}" data-target="{i}" '
-            f'aria-pressed="{pressed}">'
+            f'<label for="{tid}" class="floor-leg{"" if meta["visible"] else " off"}">'
             f'<span class="leg-line" style="border-color:{meta["color"]}'
             + (';border-top-style:dashed' if meta["dash"] else '')
-            + f'"></span>{meta["label"]}{tag} <span class="leg-score">{meta["score"]:.3f}</span></button>'
+            + f'"></span>{meta["label"]}{tag} <span class="leg-score">{meta["score"]:.3f}</span></label>'
+        )
+        css_rules.append(
+            f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
+            f'#{tid}:not(:checked) ~ .floor-legend label[for="{tid}"] {{'
+            'opacity:.42;background:transparent;border-color:var(--rule);color:var(--muted);font-weight:400}'
         )
     legend.append("</div>")
 
-    # JS：事件委托绑在 wrap 上；一个 handler 管所有按钮
-    js = (
-        '<script>'
-        f'(function(){{var root=document.getElementById("floor-wrap-{suffix}");if(!root)return;'
-        'root.addEventListener("click",function(e){'
-        'var btn=e.target.closest(".floor-leg");if(!btn||!root.contains(btn))return;'
-        'var i=btn.getAttribute("data-target");'
-        'var gs=root.querySelectorAll(".floor-series");'
-        'for(var j=0;j<gs.length;j++){if(gs[j].getAttribute("data-series")===i){'
-        'var on=btn.classList.toggle("on");'
-        'gs[j].style.display=on?"":"none";'
-        'btn.setAttribute("aria-pressed",on?"true":"false");break;}}});}})();'
-        '</script>'
-    )
     note = (
         '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
         '实际张数还取决于账户权益与合约保证金）。红线实线为主方案，虚线为族内对照；'
@@ -359,7 +351,8 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
     )
     return (
         f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
-        + "".join(parts) + "".join(legend) + note + js
+        + f'<style>{"".join(css_rules)}</style>'
+        + "".join(toggles) + "".join(parts) + "".join(legend) + note
         + '</div>'
     )
 
@@ -646,8 +639,8 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
         spot_now = _advice.get("symbols", {}).get(symbol, {}).get("spot")
     floor_body = build_floor_curve_section(variants, symbol, spot_now, suffix=suffix)
     floor_section = (
-        '<h2 class="mobile-hide">仓位函数<span class="en">Position Floor · Price → Ratio</span></h2>'
-        '<div class="panel mobile-hide">'
+        '<h2>仓位函数<span class="en">Position Floor · Price → Ratio</span></h2>'
+        '<div class="panel">'
         + floor_body
         + '</div>'
     ) if floor_body else ""
@@ -810,13 +803,14 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .note {{ font-size:12px; }}
 .floor-legend {{ display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 6px;
   padding-top:10px; border-top:1px solid var(--rule); }}
+.floor-tg {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
 .floor-leg {{ display:inline-flex; align-items:center; gap:7px; padding:5px 10px;
   font-family:Arial,sans-serif; font-size:11px; line-height:1;
-  background:transparent; border:1px solid var(--rule); border-radius:14px;
-  cursor:pointer; transition:background .15s,border-color .15s,color .15s; }}
-.floor-leg:hover {{ border-color:var(--ink); }}
-.floor-leg.on {{ background:#f5f0e6; border-color:var(--ink); color:var(--ink); font-weight:700; }}
-.floor-leg:not(.on) {{ color:var(--muted); opacity:.6; }}
+  background:#f5f0e6; border:1px solid var(--ink); border-radius:14px;
+  color:var(--ink); font-weight:700; cursor:pointer; user-select:none;
+  transition:background .15s,border-color .15s,color .15s; }}
+.floor-leg:hover {{ border-color:var(--accent); }}
+.floor-leg.off {{ background:transparent; border-color:var(--rule); color:var(--muted); font-weight:400; }}
 .leg-line {{ display:inline-block; width:16px; border-top:2px solid; }}
 .leg-score {{ font-family:Arial,sans-serif; font-size:9px; }}
 .floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
