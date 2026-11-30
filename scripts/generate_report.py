@@ -574,46 +574,85 @@ def build_html(symbol: str) -> str:
             experiment_details.append(detail)
     collapsed_table = "\n".join(collapsed_rows)
     # 表下机制说明按实验组去重（A/D 各一条，不逐参数重复）
-    experiment_notes = "<ul class='note'>" + "\n".join(
-        f"<li>{d}</li>" for d in experiment_details
-    ) + "</ul>" if experiment_details else (
-        "<p class='hint'>探索性实验基于 159915 运行，未在其他标的上重跑。"
-        "方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>"
-    )
+    # 无实验时整段不渲染：2026-11-30 全面函数化后，旧实验以离散方案为基准已移除
+    experiment_section = ""
+    if experiment_details:
+        experiment_section = (
+            "<p class='hint' style='margin-top:14px;'><strong>实验机制说明</strong></p>"
+            "<ul class='note'>" + "".join(f"<li>{d}</li>" for d in experiment_details) + "</ul>"
+        )
 
-    # 参数敏感：矩阵表，行=方案，列=价格区间，单元格=该区间参数值
-    # 区间边界取所有 band upper 的并集（去掉 999 哨兵，最后一列为 ≥最大 upper）
+    # 参数敏感 / 函数对照：
+    # 全部函数化后没有 band 区间，改出"函数对照表"（公式+参数+分数）；
+    # 若仍有离散方案（历史回溯）则保留原区间矩阵。
     uppers: set[float] = set()
     for v in variants.values():
         for b in v.get("params", {}).get(f"strategy.{v['family']}.bands", []):
             if b["upper"] < 999:
                 uppers.add(b["upper"])
     upper_list = sorted(uppers)
-    edges: list[tuple[float, float]] = [(0.0, upper_list[0])]
-    for lo, hi in itertools.pairwise(upper_list):
-        edges.append((lo, hi))
-    edges.append((upper_list[-1], 999.0))
 
-    sens_rows: list[str] = []
-    for key, v in variants.items():
-        cells, unit = _param_cells(v, edges)
-        if unit == "static":
-            # 固定比例不分区间，不属于分档矩阵，已在折叠区展示参数
-            continue
-        marker = " ★" if key == primary_key else ""
-        sens_rows.append(
-            "<tr>"
-            f"<td><strong>{v['label']}{marker}</strong></td>"
-            + "".join(f"<td class='num'>{c}</td>" for c in cells)
-            + "</tr>"
+    if not upper_list:
+        # 纯函数化：行=函数方案，列=函数类型/公式/参数/角色
+        FUNCTION_FORMS = {
+            "constant": "c", "reciprocal": "K/x", "rational": "c/(1+λx)",
+            "exponential": "c·exp(−λx)", "power": "c/(1+x)^α",
+            "logistic": "c/(1+exp(λ(x−x₀)))",
+            "gompertz": "c·exp(−b·exp(λ(x−x₀)))",
+            "probit": "c·(1−Φ(λ(x−x₀)))",
+        }
+        sens_rows = []
+        for key, v in variants.items():
+            p = v.get("params", {})
+            ftype = p.get("strategy.dynamic_floor.formula_type", "—")
+            pars = ", ".join(
+                f"{k.replace('formula_', '')}={val}"
+                for k, val in p.items()
+                if k.startswith("formula_") and k != "formula_ref_source"
+            )
+            marker = " ★" if key == primary_key else ""
+            role = "主方案" if key == primary_key else "族内对照"
+            sens_rows.append(
+                "<tr>"
+                f"<td><strong>{v['label']}{marker}</strong></td>"
+                f"<td class='code'>{ftype}</td>"
+                f"<td class='code'>{FUNCTION_FORMS.get(ftype, '—')}</td>"
+                f"<td>{pars}</td><td>{role}</td></tr>"
+            )
+        sens_table = "\n".join(sens_rows)
+        sens_header = "<th>函数类型</th><th>公式</th><th>参数</th><th>角色</th>"
+        sens_hint = (
+            "族内对照为不同连续函数形态，自变量 x = 现价 / 全样本中位数。"
+            "★ 为主方案。函数定义与选择理由见「拟合」页。"
         )
-    sens_table = "\n".join(sens_rows)
-    sens_header = "".join(
-        (f"<th class='num'>&lt;{hi:g}</th>" if lo == 0 else f"<th class='num'>{lo:g}–{hi:g}</th>")
-        if hi < 999 else f"<th class='num'>≥{lo:g}</th>"
-        for lo, hi in edges
-    )
+    else:
+        edges: list[tuple[float, float]] = [(0.0, upper_list[0])]
+        for lo, hi in itertools.pairwise(upper_list):
+            edges.append((lo, hi))
+        edges.append((upper_list[-1], 999.0))
 
+        sens_rows = []
+        for key, v in variants.items():
+            cells, unit = _param_cells(v, edges)
+            if unit == "static":
+                continue
+            marker = " ★" if key == primary_key else ""
+            sens_rows.append(
+                "<tr>"
+                f"<td><strong>{v['label']}{marker}</strong></td>"
+                + "".join(f"<td class='num'>{c}</td>" for c in cells)
+                + "</tr>"
+            )
+        sens_table = "\n".join(sens_rows)
+        sens_header = "".join(
+            (f"<th class='num'>&lt;{hi:g}</th>" if lo == 0 else f"<th class='num'>{lo:g}–{hi:g}</th>")
+            if hi < 999 else f"<th class='num'>≥{lo:g}</th>"
+            for lo, hi in edges
+        )
+        sens_hint = (
+            "单元格为该价格区间内的参数值（动态保证金率为占用比例 %，"
+            "倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案。"
+        )
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
         (_legend_name(primary["label"]), "primary", "#c0392b", 2),
@@ -696,7 +735,13 @@ def build_html(symbol: str) -> str:
     )
     # 主方案的机制描述按族动态生成——不可假设所有标的都是"动态保证金率"
     _family = primary["family"]
-    if _family == "dynamic_floor":
+    _pparams = primary.get("params", {})
+    if _pparams.get("strategy.dynamic_floor.mode") == "formula":
+        mechanism = (
+            f"以 {_pparams.get('strategy.dynamic_floor.formula_type', '连续函数')} "
+            "函数按标的价格连续设定担保比例，价格越高仓位越轻"
+        )
+    elif _family == "dynamic_floor":
         mechanism = "按标的价格分档设定担保比例，价格越低仓位越重（越跌越加）"
     elif _family == "count_by_price":
         mechanism = "按标的价格分档设定保底张数，价格越低张数越多（越跌越加）"
@@ -707,8 +752,7 @@ def build_html(symbol: str) -> str:
         else "尾部敞口由张数档位直接控制"
     )
     optimal_text = (
-        f"主方案「{primary['label']}」{mechanism}。按参数平原法过滤孤峰后，"
-        f"族内以收益与卡玛等权综合分选出，累计收益 "
+        f"主方案「{primary['label']}」{mechanism}。经平原检验与函数优先原则选定，累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
@@ -883,13 +927,11 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 {collapsed_table}
 </table>
 </div>
-<p class="hint" style="margin-top:14px;"><strong>实验机制说明</strong>（上表"实验·"行的参数列仅列简短标识，机制如下；完整设计与踩坑见 <code>research/experiments/2026-11-28_filters.md</code>）：</p>
-{experiment_notes}
-<p class="hint">{'' if symbol == "159915" else '以下实验基于 159915，不代表本标的实测。'}实验方法可复用，见 <code>scripts/experiments/strategy_experiments.py</code>。</p>
+{experiment_section}
 </div>
 </details>
 
-<h2 class="mobile-hide">参数敏感<span class="en">Parameter Sensitivity · 价格区间设置</span></h2>
+<h2 class="mobile-hide">函数对照<span class="en">Function Comparison · 族内方案</span></h2>
 <div class="panel mobile-hide">
 <div class="table-wrap">
 <table class="compare">
@@ -897,7 +939,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 {sens_table}
 </table>
 </div>
-<p class="hint">单元格为该价格区间内的参数值（动态保证金率为占用比例 %，倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案，调参说明见策略方案登记。</p>
+<p class="hint">{sens_hint}</p>
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>

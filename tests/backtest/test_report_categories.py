@@ -140,7 +140,7 @@ def test_detail_pages_have_same_chapter_structure() -> None:
     """
     import re
     bt = Path(__file__).resolve().parents[2] / "outputs" / "backtest"
-    expected = ["回测结论", "风险收益", "参数敏感", "权益曲线", "策略规则", "方法边界"]
+    expected = ["回测结论", "风险收益", "函数对照", "权益曲线", "策略规则", "方法边界"]
     for symbol in ("510300", "510500", "159915"):
         filename = f"report_{symbol}.html"
         html = (bt / filename).read_text(encoding="utf-8")

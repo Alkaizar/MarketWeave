@@ -1,263 +1,41 @@
-# 回测方案注册表（数据与报告的唯一方案来源）
-#
-# 结构：symbols.{标的}.{primary, report_variants, families} + 全局 benchmarks。
-# 主方案选择（scripts/select_primary.py）：先用参数平原法（年化收益CV+卡玛CV）
-# 选平原度最低的族过滤孤峰，再在族内按绝对综合分取最高——
-# √[年化/(年化+5%) × 卡玛/(卡玛+1)]（几何平均），无归一化。见 docs/backtest_report.md。
-# 每个标的有独立档位——绝对价格档位不可跨标的复用。
-# 命名规则：label = "策略族 参数描述"，不含标的后缀与"（主方案）"等状态词；
-#           主方案由 primary 字段唯一标记，不在 label 里重复。
-# 令牌不写入本文件。
-
 symbols:
   '159915':
     primary: gompertz_159915
     report_variants:
-    - dyn_pyramid_20_04
-    - dyn_pyramid_23_04
-    - dyn_pyramid_24_04
     - gompertz_159915
-    - dyn_pyramid_20_05
-    - count_pyramid_50
-    - count_linear_30
-    - fixed_20_80
+    - power_159915
     families:
     - key: dynamic_floor
-      label: 动态保证金率
-      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      label: 动态保证金率（函数化）
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
-      - key: dyn_pyramid_20_04
-        label: 动态保证金率 20%→0%（衰减0.4）
-        role: sensitivity
-        note: 底档20%（原主方案）；新市值口径下局部扰动综合分0.302，低于23%方案的0.330；作为对照保留
+      - key: power_159915
+        label: Power 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.2895，年化 +2.64%、回撤 -27.46%；邻域CV 0.032，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.2
-          - upper: 1.5
-            ratio: 0.2
-          - upper: 2.0
-            ratio: 0.2
-          - upper: 2.5
-            ratio: 0.08
-          - upper: 3.0
-            ratio: 0.032
-          - upper: 3.5
-            ratio: 0.013
-          - upper: 4.0
-            ratio: 0.005
-          - upper: 999.0
-            ratio: 0.0
-      - key: dyn_pyramid_23_04
-        label: 动态保证金率 23%→0%（衰减0.4）
-        role: sensitivity
-        note: 底档23%（上一主方案）；精细调参综合分0.3305，低于24%的0.3377；作为对照保留
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.23
-          - upper: 1.5
-            ratio: 0.23
-          - upper: 2.0
-            ratio: 0.23
-          - upper: 2.5
-            ratio: 0.092
-          - upper: 3.0
-            ratio: 0.0368
-          - upper: 3.5
-            ratio: 0.01495
-          - upper: 4.0
-            ratio: 0.00575
-          - upper: 999.0
-            ratio: 0.0
-      - key: dyn_pyramid_24_04
-        label: 动态保证金率 24%→0%（衰减0.4）
-        role: sensitivity
-        note: 精细调参(加密扫描+综合分)最优稳定点：底档24%，位于23.25~24%连续高原顶点；综合分0.3377、年化+6.12%、回撤-42.87%、卡玛0.1428，收益与回撤同时改善
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.24
-          - upper: 1.5
-            ratio: 0.24
-          - upper: 2.0
-            ratio: 0.24
-          - upper: 2.5
-            ratio: 0.096
-          - upper: 3.0
-            ratio: 0.0384
-          - upper: 3.5
-            ratio: 0.0156
-          - upper: 4.0
-            ratio: 0.006
-          - upper: 999.0
-            ratio: 0.0
-      - key: dyn_pyramid_20_05
-        label: 动态保证金率 20%→0%（衰减0.5）
-        role: sensitivity
-        note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.2
-          - upper: 1.5
-            ratio: 0.2
-          - upper: 2.0
-            ratio: 0.2
-          - upper: 2.5
-            ratio: 0.1
-          - upper: 3.0
-            ratio: 0.05
-          - upper: 3.5
-            ratio: 0.025
-          - upper: 4.0
-            ratio: 0.013
-          - upper: 999.0
-            ratio: 0.0
-      - key: dyn_pyramid_12_05
-        label: 动态保证金率 12%→0%（衰减0.4）
-        role: sensitivity
-        note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.12
-          - upper: 1.5
-            ratio: 0.12
-          - upper: 2.0
-            ratio: 0.12
-          - upper: 2.5
-            ratio: 0.06
-          - upper: 3.0
-            ratio: 0.03
-          - upper: 3.5
-            ratio: 0.015
-          - upper: 4.0
-            ratio: 0.007
-          - upper: 999.0
-            ratio: 0.0
-      - key: dyn_step08
-        label: 动态保证金率 8%→0%（等差2%）
-        role: sensitivity
-        note: 等差递减、4.0以上0；作为金字塔结构的对照
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 1.0
-            ratio: 0.12
-          - upper: 1.5
-            ratio: 0.1
-          - upper: 2.0
-            ratio: 0.08
-          - upper: 2.5
-            ratio: 0.06
-          - upper: 3.0
-            ratio: 0.04
-          - upper: 3.5
-            ratio: 0.02
-          - upper: 4.0
-            ratio: 0.0
-          - upper: 999.0
-            ratio: 0.0
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: power
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 2.38
+          strategy.dynamic_floor.formula_c: 0.6
+          strategy.dynamic_floor.formula_alpha: 3.5
       - key: gompertz_159915
         label: Gompertz 非对称衰减（全域调参）
         role: primary
-        note: 函数化调参(tune_function.py)定稿方案：c=0.55, b=2.25, λ=3.0, x0=1.0；新评分score=g(r)×h(dd)下0.3614（离散方案0.3219），年化+5.42%、回撤-36.72%（离散-42.87%）；回撤缓冲带内、邻域CV=0.101平原(75%阈值)；参数量4
+        note: 函数化调参(tune_function.py)：新评分 0.3614，年化 +5.42%、回撤 -36.72%；邻域CV 0.101，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
           strategy.dynamic_floor.formula_type: gompertz
           strategy.dynamic_floor.formula_ref_source: median_full_sample
-          strategy.dynamic_floor.formula_ref: 2.380
+          strategy.dynamic_floor.formula_ref: 2.38
           strategy.dynamic_floor.formula_c: 0.55
           strategy.dynamic_floor.formula_b: 2.25
           strategy.dynamic_floor.formula_lambda: 3.0
           strategy.dynamic_floor.formula_x0: 1.0
-    - key: count_by_price
-      label: 倒金字塔分档
-      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
-      variants:
-      - key: count_pyramid_50
-        label: 倒金字塔分档 50→0
-        role: sensitivity
-        note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 2.0
-            count: 50
-          - upper: 2.5
-            count: 22
-          - upper: 3.0
-            count: 10
-          - upper: 3.5
-            count: 4
-          - upper: 4.0
-            count: 2
-          - upper: 999.0
-            count: 0
-      - key: count_pyramid_35
-        label: 倒金字塔分档 35→0
-        role: sensitivity
-        note: 底档缩小，验证张数尺度敏感性
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 2.0
-            count: 35
-          - upper: 2.5
-            count: 16
-          - upper: 3.0
-            count: 7
-          - upper: 3.5
-            count: 3
-          - upper: 4.0
-            count: 1
-          - upper: 999.0
-            count: 0
-      - key: count_linear_30
-        label: 等差分档 30→0
-        role: sensitivity
-        note: 等差递减对照，验证金字塔结构是否优于等差
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 2.0
-            count: 30
-          - upper: 2.5
-            count: 25
-          - upper: 3.0
-            count: 20
-          - upper: 3.5
-            count: 15
-          - upper: 4.0
-            count: 10
-          - upper: 999.0
-            count: 0
-    - key: fixed_ratio
-      label: 固定比例区间
-      description: 固定担保下限/上限，不随标的价格变化
-      variants:
-      - key: fixed_20_80
-        label: 固定比例 20%/80%
-        role: sensitivity
-        note: 最基础的静态方案，作为动态方案的基线对照
-        params:
-          strategy.collateral_ratio: 0.2
-          strategy.max_collateral_ratio: 0.8
-          strategy.dynamic_floor.enabled: false
-    benchmarks: &id002
+    benchmarks: &id001
     - key: atm_roll
       label: ATM 移仓（无净贷记）
       description: 与主方案相同张数规则，但关闭净贷记约束
@@ -268,164 +46,29 @@ symbols:
   '510300':
     primary: logistic_510300
     report_variants:
-    - dyn_pyramid_20_04
-    - dyn_pyramid_20_05
-    - count_pyramid_50
-    - count_linear_30
-    - fixed_20_80
-    - dyn_300_boost
-    - dyn_300_boost2
-    - dyn_300_refined
     - logistic_510300
+    - power_510300
     families:
     - key: dynamic_floor
-      label: 动态保证金率
-      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      label: 动态保证金率（函数化）
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
-      - key: dyn_pyramid_20_04
-        label: 动态保证金率 20%→0%（衰减0.4）
-        role: sensitivity
-        note: 低价区20%、价格越高衰减、5.0以上0；参数扫描基线（×1.2调优前的原始档位）
+      - key: power_510300
+        label: Power 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.3190，年化 +2.44%、回撤 -13.11%；邻域CV 0.051，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.2
-          - upper: 3.5
-            ratio: 0.16
-          - upper: 4.0
-            ratio: 0.08
-          - upper: 4.5
-            ratio: 0.03
-          - upper: 5.0
-            ratio: 0.01
-          - upper: 999
-            ratio: 0
-      - key: dyn_pyramid_20_05
-        label: 动态保证金率 20%→0%（衰减0.5）
-        role: sensitivity
-        note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.2
-          - upper: 3.5
-            ratio: 0.16
-          - upper: 4.0
-            ratio: 0.07
-          - upper: 4.5
-            ratio: 0.025
-          - upper: 5.0
-            ratio: 0.005
-          - upper: 999
-            ratio: 0
-      - key: dyn_pyramid_12_05
-        label: 动态保证金率 12%→0%（衰减0.4）
-        role: sensitivity
-        note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.12
-          - upper: 3.5
-            ratio: 0.09
-          - upper: 4.0
-            ratio: 0.04
-          - upper: 4.5
-            ratio: 0.015
-          - upper: 5.0
-            ratio: 0.005
-          - upper: 999
-            ratio: 0
-      - key: dyn_step08
-        label: 动态保证金率 8%→0%（等差2%）
-        role: sensitivity
-        note: 等差递减、5.0以上0；作为金字塔结构的对照
-        params:
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.12
-          - upper: 3.5
-            ratio: 0.1
-          - upper: 4.0
-            ratio: 0.08
-          - upper: 4.5
-            ratio: 0.06
-          - upper: 5.0
-            ratio: 0.04
-          - upper: 999
-            ratio: 0
-      - key: dyn_300_boost
-        label: 动态保证金率 24%→0%
-        note: 参数扫描调优组（旧primary）；精细调参综合分0.2848，低于新方案0.3800；作为对照保留
-        params:
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.24
-          - upper: 3.5
-            ratio: 0.192
-          - upper: 4.0
-            ratio: 0.096
-          - upper: 4.5
-            ratio: 0.036
-          - upper: 5.0
-            ratio: 0.012
-          - upper: 999
-            ratio: 0.0
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-        role: sensitivity
-      - key: dyn_300_boost2
-        label: 动态保证金率 36%→0%（整数分档）
-        note: 整数档位扫描(scan_integer_bands.py)最优：[36, 36, 27, 15, 9]% ，分0.4174、年化+10.06%、回撤-28.53%、卡玛0.353；比例取整为整数百分比便于核对
-        params:
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.36
-          - upper: 3.5
-            ratio: 0.36
-          - upper: 4.0
-            ratio: 0.27
-          - upper: 4.5
-            ratio: 0.15
-          - upper: 5.0
-            ratio: 0.09
-          - upper: 999
-            ratio: 0.0
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-        role: sensitivity
-      - key: dyn_300_refined
-        label: 动态保证金率 36%→0%（全域优化分档）
-        note: 多轮坐标下降(optimize_bands.py)全域最优：[36, 36, 24, 15, 9]%，档3由27%降至24%；分0.4251、年化+9.83%、回撤-26.22%、卡玛0.375；邻域CV=0.032为平原，严格优于boost2的0.4174；旧网格[26,27,28]漏掉真最优
-        params:
-          strategy.dynamic_floor.bands:
-          - upper: 3.0
-            ratio: 0.36
-          - upper: 3.5
-            ratio: 0.36
-          - upper: 4.0
-            ratio: 0.24
-          - upper: 4.5
-            ratio: 0.15
-          - upper: 5.0
-            ratio: 0.09
-          - upper: 999
-            ratio: 0.0
-          strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-        role: sensitivity
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: power
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 3.834
+          strategy.dynamic_floor.formula_c: 0.5
+          strategy.dynamic_floor.formula_alpha: 3.5
       - key: logistic_510300
         label: Logistic 对称S型衰减（全域调参）
         role: primary
-        note: 函数化调参(tune_function.py)新评分g×h下0.5357；离散方案dyn_300_refined新分0.5666更高但用户决定全部函数化以统一规范，接受降分。年化+7.73%、回撤-23.97%(离散-26.22%)；邻域CV=0.043平原(唯一高分且平原的函数方案)；参数c=0.4,λ=9.0,x0=1.0
+        note: 函数化调参(tune_function.py)：新评分 0.5357，年化 +7.73%、回撤 -23.97%；邻域CV 0.043，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
@@ -435,73 +78,6 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.4
           strategy.dynamic_floor.formula_lambda: 9.0
           strategy.dynamic_floor.formula_x0: 1.0
-    - key: count_by_price
-      label: 倒金字塔分档
-      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
-      variants:
-      - key: count_pyramid_50
-        label: 倒金字塔分档 50→0
-        role: sensitivity
-        note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 3.5
-            count: 50
-          - upper: 4.0
-            count: 22
-          - upper: 4.5
-            count: 10
-          - upper: 5.0
-            count: 4
-          - upper: 999
-            count: 0
-      - key: count_pyramid_35
-        label: 倒金字塔分档 35→0
-        role: sensitivity
-        note: 底档缩小，验证张数尺度敏感性
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 3.5
-            count: 35
-          - upper: 4.0
-            count: 16
-          - upper: 4.5
-            count: 7
-          - upper: 5.0
-            count: 3
-          - upper: 999
-            count: 0
-      - key: count_linear_30
-        label: 等差分档 30→0
-        role: sensitivity
-        note: 收益+63.40%(全组最高)、卡玛1.94；count_by_price 族为孤峰(平原度0.26)，被平原法过滤，不作主方案
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 3.5
-            count: 30
-          - upper: 4.0
-            count: 25
-          - upper: 4.5
-            count: 20
-          - upper: 5.0
-            count: 15
-          - upper: 999
-            count: 0
-    - key: fixed_ratio
-      label: 固定比例区间
-      description: 固定担保下限/上限，不随标的价格变化
-      variants:
-      - key: fixed_20_80
-        label: 固定比例 20%/80%
-        role: sensitivity
-        note: 最基础的静态方案，作为动态方案的基线对照
-        params:
-          strategy.collateral_ratio: 0.2
-          strategy.max_collateral_ratio: 0.8
-          strategy.dynamic_floor.enabled: false
     benchmarks:
     - key: atm_roll
       label: ATM 移仓（无净贷记）
@@ -513,114 +89,84 @@ symbols:
   '510500':
     primary: probit_510500
     report_variants:
-    - dyn_pyramid_20_04
-    - dyn_500_tuned
-    - dyn_pyramid_20_05
-    - count_pyramid_50
-    - count_linear_30
-    - fixed_20_80
-    - count_500_35
-    - count_500_25
     - probit_510500
+    - rational_510500
+    - exponential_510500
+    - power_510500
+    - logistic_510500
+    - gompertz_510500
     families:
     - key: dynamic_floor
-      label: 动态保证金率
-      description: 标的价格越高，保证金占用率越低；按权益比例开仓，80% 保证金为硬顶
+      label: 动态保证金率（函数化）
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
-      - key: dyn_pyramid_20_04
-        label: 动态保证金率 20%→0%（衰减0.4）
-        role: sensitivity
-        note: 底档20%（旧primary）；精细调参综合分0.2763，低于新方案0.2889；作为对照保留
+      - key: rational_510500
+        label: Rational 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.3850，年化 +4.54%、回撤 -29.54%；邻域CV 0.014，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 5.0
-            ratio: 0.2
-          - upper: 6.0
-            ratio: 0.16
-          - upper: 7.0
-            ratio: 0.08
-          - upper: 8.0
-            ratio: 0.03
-          - &id001
-            upper: 999
-            ratio: 0.0
-      - key: dyn_500_tuned
-        label: 动态保证金率 16%→0%（整数分档）
-        role: sensitivity
-        note: 整数档位扫描(scan_integer_bands.py)最优：[16, 14, 7, 3]% ，分0.2883、年化+6.71%、回撤-39.55%、卡玛0.170；比例取整为整数百分比便于核对
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: rational
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.5
+          strategy.dynamic_floor.formula_lambda: 6.0
+      - key: exponential_510500
+        label: Exponential 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.4005，年化 +4.22%、回撤 -24.61%；邻域CV 0.080，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 5.0
-            ratio: 0.16
-          - upper: 6.0
-            ratio: 0.14
-          - upper: 7.0
-            ratio: 0.07
-          - upper: 8.0
-            ratio: 0.03
-          - *id001
-      - key: dyn_pyramid_20_05
-        label: 动态保证金率 20%→0%（衰减0.5）
-        role: sensitivity
-        note: 衰减率0.5，收益更高但回撤加倍；验证衰减率敏感性
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: exponential
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.75
+          strategy.dynamic_floor.formula_lambda: 2.5
+      - key: power_510500
+        label: Power 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.3960，年化 +4.14%、回撤 -24.61%；邻域CV 0.037，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 5.0
-            ratio: 0.2
-          - upper: 6.0
-            ratio: 0.16
-          - upper: 7.0
-            ratio: 0.07
-          - upper: 8.0
-            ratio: 0.025
-          - upper: 999
-            ratio: 0
-      - key: dyn_pyramid_12_05
-        label: 动态保证金率 12%→0%（衰减0.4）
-        role: sensitivity
-        note: 整体缩小的金字塔，回撤更小；验证底档比例敏感性
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: power
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.7
+          strategy.dynamic_floor.formula_alpha: 3.5
+      - key: logistic_510500
+        label: Logistic 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.4081，年化 +6.43%、回撤 -34.92%；邻域CV 0.052，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 5.0
-            ratio: 0.12
-          - upper: 6.0
-            ratio: 0.09
-          - upper: 7.0
-            ratio: 0.04
-          - upper: 8.0
-            ratio: 0.015
-          - upper: 999
-            ratio: 0
-      - key: dyn_step08
-        label: 动态保证金率 8%→0%（等差2%）
-        role: sensitivity
-        note: 等差递减、8.0以上0；作为金字塔结构的对照
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: logistic
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.2
+          strategy.dynamic_floor.formula_lambda: 7.5
+          strategy.dynamic_floor.formula_x0: 0.95
+      - key: gompertz_510500
+        label: Gompertz 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.4153，年化 +4.51%、回撤 -24.49%；邻域CV 0.038，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
-          strategy.dynamic_floor.mode: band
-          strategy.dynamic_floor.bands:
-          - upper: 5.0
-            ratio: 0.12
-          - upper: 6.0
-            ratio: 0.1
-          - upper: 7.0
-            ratio: 0.08
-          - upper: 8.0
-            ratio: 0.06
-          - upper: 999
-            ratio: 0
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: gompertz
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 6.409
+          strategy.dynamic_floor.formula_c: 0.3
+          strategy.dynamic_floor.formula_b: 1.75
+          strategy.dynamic_floor.formula_lambda: 4.0
+          strategy.dynamic_floor.formula_x0: 1.0
       - key: probit_510500
         label: Probit 薄尾对称衰减（全域调参）
         role: primary
-        note: 函数化调参(tune_function.py)新评分g×h下0.4260，高于离散dyn_500_tuned的0.3697；年化+6.00%、回撤-31.44%(离散-39.55%)；邻域CV=0.067平原；3参数probit比2参数组最优exponential(0.4005)高0.0255>0.02，值得多一参数；参数c=0.3,λ=5.0,x0=0.85
+        note: 函数化调参(tune_function.py)：新评分 0.4260，年化 +6.00%、回撤 -31.44%；邻域CV 0.067，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
@@ -630,107 +176,6 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.3
           strategy.dynamic_floor.formula_lambda: 5.0
           strategy.dynamic_floor.formula_x0: 0.85
-    - key: count_by_price
-      label: 倒金字塔分档
-      description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张
-      variants:
-      - key: count_pyramid_50
-        label: 倒金字塔分档 50→0
-        role: sensitivity
-        note: 绝对张数封顶，尾部风险低于比例方案；作为跨策略对照
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 5.5
-            count: 50
-          - upper: 6.5
-            count: 22
-          - upper: 7.5
-            count: 10
-          - upper: 8.5
-            count: 4
-          - upper: 999
-            count: 0
-      - key: count_pyramid_35
-        label: 倒金字塔分档 35→0
-        role: sensitivity
-        note: 底档缩小，验证张数尺度敏感性
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 5.5
-            count: 35
-          - upper: 6.5
-            count: 16
-          - upper: 7.5
-            count: 7
-          - upper: 8.5
-            count: 3
-          - upper: 999
-            count: 0
-      - key: count_linear_30
-        label: 等差分档 30→0
-        role: sensitivity
-        note: 等差递减对照，验证金字塔结构是否优于等差
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 5.5
-            count: 30
-          - upper: 6.5
-            count: 25
-          - upper: 7.5
-            count: 20
-          - upper: 8.5
-            count: 15
-          - upper: 999
-            count: 0
-      - key: count_500_35
-        label: 倒金字塔分档 35→0（调优）
-        role: sensitivity
-        note: 参数扫描：底档35张收益+40.71%/卡玛2.36，修正50张灾难
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 5.5
-            count: 35
-          - upper: 6.5
-            count: 15
-          - upper: 7.5
-            count: 7
-          - upper: 8.5
-            count: 3
-          - upper: 999.0
-            count: 0
-      - key: count_500_25
-        label: 倒金字塔分档 25→0
-        role: sensitivity
-        note: 参数扫描：底档25张，收益+33.45%/回撤-2.69%/卡玛2.65（全场最高）；50张档曾致-41.54%回撤，故降档；count_by_price 族为孤峰被过滤，不作主方案
-        params:
-          strategy.count_by_price.enabled: true
-          strategy.count_by_price.bands:
-          - upper: 5.5
-            count: 25
-          - upper: 6.5
-            count: 11
-          - upper: 7.5
-            count: 5
-          - upper: 8.5
-            count: 2
-          - upper: 999.0
-            count: 0
-    - key: fixed_ratio
-      label: 固定比例区间
-      description: 固定担保下限/上限，不随标的价格变化
-      variants:
-      - key: fixed_20_80
-        label: 固定比例 20%/80%
-        role: sensitivity
-        note: 最基础的静态方案，作为动态方案的基线对照
-        params:
-          strategy.collateral_ratio: 0.2
-          strategy.max_collateral_ratio: 0.8
-          strategy.dynamic_floor.enabled: false
     benchmarks:
     - key: atm_roll
       label: ATM 移仓（无净贷记）
@@ -739,4 +184,4 @@ symbols:
     - key: buy_hold
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
-benchmarks: *id002
+benchmarks: *id001

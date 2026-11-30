@@ -42,7 +42,9 @@ RANGES: dict[str, dict[str, tuple[float, float, float]]] = {
     "constant": {"c": (0.10, 0.80, 0.05)},
     "rational": {"c": (0.20, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5)},
     "exponential": {"c": (0.20, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5)},
-    "power": {"c": (0.20, 0.80, 0.05), "alpha": (0.5, 4.0, 0.25)},
+    # 2026-11-30 扩展：159915 在原网格 c≤0.8/α≤4 下无平原解，
+    # explore_functions.py 在 c=0.65/α=3.55 找到平原（CV=0.059），故上限放宽
+    "power": {"c": (0.20, 0.80, 0.05), "alpha": (0.5, 6.0, 0.25)},
     "logistic": {
         "c": (0.20, 0.80, 0.05),
         "lambda": (0.5, 12.0, 0.5),
@@ -65,6 +67,7 @@ STARTS = [
     {"c": 0.30, "lambda": 3.0},
     {"c": 0.50, "lambda": 6.0},
     {"c": 0.70, "lambda": 9.0},
+    {"c": 0.65, "lambda": 1.0},  # 159915 power 的平原区（低 λ）
 ]
 
 
@@ -127,7 +130,14 @@ def optimize_kind(sym, kind, pre, cache) -> dict:
     best: dict | None = None
     runs = []
 
-    for si, start in enumerate(STARTS):
+    lo_start = {k: params[k][0] for k in keys}
+    hi_start = {k: params[k][1] for k in keys}
+    starts = [*STARTS, lo_start, hi_start]  # 补全域两端起点，避免局部最优
+    if kind == "power":
+        # 159915 的 power 平原在 c≈0.65/α≈3.55，默认中点起点够不到
+        starts = [*STARTS, {"c": 0.65, "alpha": 3.5}, lo_start, hi_start]
+
+    for si, start in enumerate(starts):
         cur = {k: start.get(k, round((params[k][0] + params[k][1]) / 2, 4)) for k in keys}
         s, pf = eval_params(sym, kind, cur, pre, cache)
         if abs(pf["max_drawdown"] or 0.0) > DD_LIMIT or s <= 0:

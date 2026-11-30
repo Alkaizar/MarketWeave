@@ -11,9 +11,9 @@
     "159915": {
       "primary": "gompertz_159915",
       "trials": {
-        "tuning_grid_points": 238,
-        "registered_variants": 8,
-        "N_total": 246,
+        "tuning_grid_points": 285,
+        "registered_variants": 2,
+        "N_total": 287,
         "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
@@ -23,7 +23,7 @@
         "kurtosis": 63.259418
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.8325,
+        "expected_max_sharpe_noise": 2.8815,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
@@ -31,9 +31,9 @@
     "510300": {
       "primary": "logistic_510300",
       "trials": {
-        "tuning_grid_points": 578,
-        "registered_variants": 9,
-        "N_total": 587,
+        "tuning_grid_points": 1271,
+        "registered_variants": 2,
+        "N_total": 1273,
         "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
@@ -43,7 +43,7 @@
         "kurtosis": 41.126265
       },
       "dsr": {
-        "expected_max_sharpe_noise": 3.1004,
+        "expected_max_sharpe_noise": 3.3231,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
@@ -51,9 +51,9 @@
     "510500": {
       "primary": "probit_510500",
       "trials": {
-        "tuning_grid_points": 633,
-        "registered_variants": 9,
-        "N_total": 642,
+        "tuning_grid_points": 1242,
+        "registered_variants": 6,
+        "N_total": 1248,
         "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
@@ -63,7 +63,7 @@
         "kurtosis": 99.88447
       },
       "dsr": {
-        "expected_max_sharpe_noise": 3.1269,
+        "expected_max_sharpe_noise": 3.3176,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }

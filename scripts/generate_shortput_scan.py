@@ -200,7 +200,7 @@ def build_html() -> str:
         "510300 的离散档位方案分数更高（0.567 vs 0.536），但按"
         "「规范化优先于样本内最高分」的决定，仍选平原性最好的 logistic；"
         "510500 与 159915 的函数方案则同时改善分数与回撤。"
-        "离散方案全部降为对照保留。</p></div>"
+        "离散档位方案已从报告中全面移除，工程回溯见 git 历史。</p></div>"
     )
 
     # 函数化平原证据（2026-11-30 当前方案）：从 function_tuning_{symbol}.json
@@ -309,7 +309,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <div class="kicker">Short Put Model Specification · Function Fitting</div>
   <h1>卖沽 · 拟合</h1>
   <div class="lede">仓位函数怎么定、为什么这么定。先列函数库定义与当前拟合结果，再给验证证据——参数平原、多重检验校正（DSR）、方向性对照。</div>
-  <div class="takeaway"><strong>一句话</strong>：三标的各选一种函数（510300 logistic / 510500 probit / 159915 gompertz），均为平原、回撤约束内；离散档位方案降为对照。下方「拟合验证」节的 DSR 与离散历史复核仅供追溯，不影响当前方案的选择。</div>
+  <div class="takeaway"><strong>一句话</strong>：三标的各选一种函数（510300 logistic / 510500 probit / 159915 gompertz），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
 {library_html}
 {result_html}
   <div class="section"><h2>拟合验证 · 参数平原与稳健性</h2>
@@ -318,7 +318,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 {dir_html}
 {dsr_html}
   {''.join(sections)}
-  <div class="src">数据基础：函数化调参（function_tuning_*.json）+ 策略注册表 + 离散档位局部扰动（每族 25 点）+ 多重检验校正（trial_ledger.json）· 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：函数化调参（function_tuning_*.json）+ 策略注册表 + 多重检验校正（trial_ledger.json）· 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
 
