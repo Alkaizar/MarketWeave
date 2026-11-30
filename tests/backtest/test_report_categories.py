@@ -115,7 +115,7 @@ def test_all_strategy_categories_have_identical_structure() -> None:
     )
     cats = cfg["categories"]
     assert len(cats) >= 1  # 卖宽跨暂隐时只剩卖沽一类
-    # 每个现存大类 5 页（总览 + 三标的 + 专项扫描）；组合页已彻底删除
+    # 每个现存大类 5 页（总览 + 三标的 + 专项页：卖沽拟合/卖宽跨扫描）；组合页已彻底删除
     structures = []
     for cat in cats:
         pages = cat["pages"]
@@ -124,9 +124,10 @@ def test_all_strategy_categories_have_identical_structure() -> None:
         assert all(
             r in ("510300", "510500", "159915", "overview") for r in roles
         )
-        assert pages[-1]["key"].endswith("_scan")
+        # 第 5 页是专项页：卖沽已改为「拟合」(fit)，卖宽跨仍为扫描 (scan)
+        assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
         structures.append(tuple(
-            k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan")
+            k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")
             else "symbol" for k in (p["key"] for p in pages)
         ))
     assert len(set(structures)) == 1, f"策略大类页面结构不一致: {structures}"
