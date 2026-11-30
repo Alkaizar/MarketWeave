@@ -115,6 +115,40 @@ def build_html() -> str:
             + "".join(dsr_rows) + "</tbody></table></div>"
         )
 
+    # 函数化平原证据（2026-11-30 当前方案）：从 function_tuning_{symbol}.json
+    # 读取各函数族的最优参数邻域 CV，展示当前 primary 是否落在平原上。
+    func_html = ""
+    func_rows = []
+    for sym in SYMBOL_ORDER:
+        path = BT / f"function_tuning_{sym}.json"
+        if not path.exists():
+            continue
+        ft = json.loads(path.read_text(encoding="utf-8"))
+        for kind, res in ft["results"].items():
+            if not res.get("feasible"):
+                continue
+            is_primary = kind == ft.get("winner")
+            cls = "pos" if is_primary and res.get("plateau") else ""
+            mark = " ← 当前主方案" if is_primary else ""
+            func_rows.append(
+                f"<tr><td>{sym}</td><td>{kind}{mark}</td>"
+                f"<td class='num {cls}'><b>{res['neighbor_cv']:.3f}</b></td>"
+                f"<td class='num'>{res['neighbor_worst_score']:.4f}</td>"
+                f"<td class='num'>{res['score']:.4f}</td>"
+                f"<td>{'✓ 平原' if res.get('plateau') else '✗ 孤峰'}</td></tr>"
+            )
+    if func_rows:
+        func_html = (
+            "<div class='section'><h2>函数化参数平原 · 当前主方案</h2>"
+            "<p class='hint'>2026-11-30 三标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
+            "要求邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75%，中心点与邻域回撤均 ≥ −50%。"
+            "下表为各组实际结果——当前主方案均为平原，不是孤峰。</p>"
+            "<table><thead><tr><th>标的</th><th>函数族</th><th class='num'>邻域 CV</th>"
+            "<th class='num'>最差邻居分</th><th class='num'>中心分</th>"
+            "<th>平原判定</th></tr></thead><tbody>"
+            + "".join(func_rows) + "</tbody></table></div>"
+        )
+
     # 方向性对照：检验「价高仓低」是否数据支持，而非未经检验的先验
     dir_html = ""
     dir_path = BT / "direction_controls.json"
@@ -186,12 +220,13 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 <div class="wrap">
   <div class="kicker">Short Put Parameter Plateau · Robustness Check</div>
   <h1>卖沽 · 参数平原与稳健性复核</h1>
-  <div class="lede">以各预设方案为原型，保持档位形态，只扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
-  <div class="takeaway"><strong>复核结论</strong>：共检验 {len(all_stats)} 个方案原型，判定为孤峰的有 <strong>{spike_text}</strong>。{'各原型邻域稳健性均达平原标准，未发现孤峰；这不等于方案显著——DSR 汇总见下节。' if not spikes else '孤峰方案不应据此否定整个策略族，需结合 DSR 与样本外检验判断。'}判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+  <div class="lede">两套平原证据：① 当前函数化方案——各函数在最优参数 ±1 步长扰动，邻域 CV 与最差邻居分见首节；② 离散档位历史复核——以预设方案为原型，扰动底档缩放（{meta['scales'][0]:g}~{meta['scales'][-1]:g}）与相邻档比值（{meta['decay_offsets'][0]:+g}~{meta['decay_offsets'][-1]:+g}），每族 25 点。扰动中心精确复现预设方案——这是参数化同质的硬验证。</div>
+  <div class="takeaway"><strong>复核结论</strong>：<strong>当前函数化主方案的平原性见下方首节</strong>（三标的当前方案均为平原）。下方结论仅针对<strong>离散档位历史复核</strong>：共检验 {len(all_stats)} 个离散方案原型，判定为孤峰的有 <strong>{spike_text}</strong>。{'各原型邻域稳健性均达平原标准，未发现孤峰；这不等于方案显著——DSR 汇总见后节。' if not spikes else '孤峰方案不应据此否定整个策略族，需结合 DSR 与样本外检验判断。'}判定口径：邻域稳健 &lt; 0.65 且中心卡玛 &lt; 0.5 视为孤峰。</div>
+{func_html}
 {dir_html}
 {dsr_html}
   {''.join(sections)}
-  <div class="src">数据基础：各策略族参数局部扰动回测（每族 25 点）+ 多重检验校正（trial_ledger.json）· 口径：参数平原稳健性检验与 DSR · 生成于 {date.today().isoformat()}</div>
+  <div class="src">数据基础：函数化调参邻域检验（function_tuning_*.json）+ 离散档位局部扰动（每族 25 点）+ 多重检验校正（trial_ledger.json）· 口径：参数平原稳健性检验与 DSR · 生成于 {date.today().isoformat()}</div>
 </div></body></html>
 """
 

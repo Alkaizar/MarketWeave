@@ -1,69 +1,69 @@
 {
   "meta": {
-    "generated_at": "2026-11-29",
-    "n_definition": "每标的 N = tuning网格点数 + 注册表方案数；整数分档扫描已替换小数scale/offset扫描",
+    "generated_at": "2026-11-30",
+    "n_definition": "每标的 N = 函数化调参各族去重评估次数之和 + 注册方案数；2026-11-30 从离散档位网格口径切换",
     "dsr_source": "Bailey & López de Prado (2014)",
     "interpretation": "DSR>0.95显著;<0.05不显著",
     "robustness_note": "DSR对N口径不敏感：即使N=1仍为0,由夏普水平本身决定。",
-    "dsr_algorithm": "Bailey & López de Prado (2014) 公式5精确分位数 (2026-11-30修正SR*高估)"
+    "dsr_algorithm": "Bailey & López de Prado (2014) 公式5精确分位数"
   },
   "symbols": {
     "159915": {
-      "primary": "dyn_pyramid_24_04",
+      "primary": "gompertz_159915",
       "trials": {
-        "tuning_grid_points": 28,
-        "registered_variants": 10,
-        "N_total": 38,
-        "tuning_method": "scale/offset连续扰动"
+        "tuning_grid_points": 238,
+        "registered_variants": 8,
+        "N_total": 246,
+        "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
-        "annualized_sharpe": 0.3533,
+        "annualized_sharpe": 0.335552,
         "n_observations": 1014,
-        "skew": 2.148,
-        "kurtosis": 34.48
+        "skew": 3.311369,
+        "kurtosis": 63.259418
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.1691,
+        "expected_max_sharpe_noise": 2.8325,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
     },
     "510300": {
-      "primary": "dyn_300_boost2",
+      "primary": "logistic_510300",
       "trials": {
-        "tuning_grid_points": 252,
-        "registered_variants": 10,
-        "N_total": 262,
-        "tuning_method": "整数百分比档位扫描"
+        "tuning_grid_points": 578,
+        "registered_variants": 9,
+        "N_total": 587,
+        "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
-        "annualized_sharpe": 0.5427,
+        "annualized_sharpe": 0.511174,
         "n_observations": 1679,
-        "skew": 0.463,
-        "kurtosis": 27.23
+        "skew": 1.525897,
+        "kurtosis": 41.126265
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.8526,
+        "expected_max_sharpe_noise": 3.1004,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }
     },
     "510500": {
-      "primary": "dyn_500_tuned",
+      "primary": "probit_510500",
       "trials": {
-        "tuning_grid_points": 120,
-        "registered_variants": 11,
-        "N_total": 131,
-        "tuning_method": "整数百分比档位扫描"
+        "tuning_grid_points": 633,
+        "registered_variants": 9,
+        "N_total": 642,
+        "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
-        "annualized_sharpe": 0.37,
+        "annualized_sharpe": 0.373247,
         "n_observations": 1014,
-        "skew": 6.761,
-        "kurtosis": 162.0
+        "skew": 4.608651,
+        "kurtosis": 99.88447
       },
       "dsr": {
-        "expected_max_sharpe_noise": 2.6242,
+        "expected_max_sharpe_noise": 3.1269,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }

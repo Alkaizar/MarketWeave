@@ -6,91 +6,91 @@
   },
   "symbols": {
     "159915": {
-      "primary": "dyn_pyramid_24_04",
+      "primary": "gompertz_159915",
       "split_date": "2024-10-28",
       "full": {
-        "total_return": 0.282817,
-        "annualized_return": 0.061217,
-        "max_drawdown": -0.428715,
-        "calmar_ratio": 0.1428,
+        "total_return": 0.247678,
+        "annualized_return": 0.054208,
+        "max_drawdown": -0.367202,
+        "calmar_ratio": 0.1476,
         "total_trades": 51
       },
       "segments": {
         "first_half": {
-          "total_return": 0.165288,
-          "annualized_return": 0.075205,
-          "max_drawdown": -0.428715,
-          "calmar_ratio": 0.1754,
+          "total_return": 0.147122,
+          "annualized_return": 0.067226,
+          "max_drawdown": -0.367202,
+          "calmar_ratio": 0.1831,
           "total_trades": 26
         },
         "second_half": {
-          "total_return": 0.112016,
-          "annualized_return": 0.052314,
-          "max_drawdown": -0.156411,
-          "calmar_ratio": 0.3345,
+          "total_return": 0.088072,
+          "annualized_return": 0.041371,
+          "max_drawdown": -0.159679,
+          "calmar_ratio": 0.2591,
           "total_trades": 26
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.112016
+      "min_segment_return": 0.088072
     },
     "510300": {
-      "primary": "dyn_300_refined",
+      "primary": "logistic_510300",
       "split_date": "2023-06-12",
       "full": {
-        "total_return": 0.915459,
-        "annualized_return": 0.098265,
-        "max_drawdown": -0.262155,
-        "calmar_ratio": 0.3748,
+        "total_return": 0.675864,
+        "annualized_return": 0.077303,
+        "max_drawdown": -0.239669,
+        "calmar_ratio": 0.3225,
         "total_trades": 84
       },
       "segments": {
         "first_half": {
-          "total_return": 0.317626,
-          "annualized_return": 0.082704,
-          "max_drawdown": -0.261181,
-          "calmar_ratio": 0.3167,
+          "total_return": 0.214182,
+          "annualized_return": 0.057501,
+          "max_drawdown": -0.239669,
+          "calmar_ratio": 0.2399,
           "total_trades": 42
         },
         "second_half": {
-          "total_return": 0.397334,
-          "annualized_return": 0.101432,
-          "max_drawdown": -0.26492,
-          "calmar_ratio": 0.3829,
+          "total_return": 0.334368,
+          "annualized_return": 0.086864,
+          "max_drawdown": -0.23402,
+          "calmar_ratio": 0.3712,
           "total_trades": 43
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.317626
+      "min_segment_return": 0.214182
     },
     "510500": {
-      "primary": "dyn_500_tuned",
+      "primary": "probit_510500",
       "split_date": "2024-10-28",
       "full": {
-        "total_return": 0.312955,
-        "annualized_return": 0.067112,
-        "max_drawdown": -0.39545,
-        "calmar_ratio": 0.1697,
+        "total_return": 0.276637,
+        "annualized_return": 0.059995,
+        "max_drawdown": -0.314415,
+        "calmar_ratio": 0.1908,
         "total_trades": 51
       },
       "segments": {
         "first_half": {
-          "total_return": 0.169943,
-          "annualized_return": 0.077238,
-          "max_drawdown": -0.39545,
-          "calmar_ratio": 0.1953,
+          "total_return": 0.157045,
+          "annualized_return": 0.071592,
+          "max_drawdown": -0.314415,
+          "calmar_ratio": 0.2277,
           "total_trades": 26
         },
         "second_half": {
-          "total_return": 0.135832,
-          "annualized_return": 0.063078,
-          "max_drawdown": -0.080839,
-          "calmar_ratio": 0.7803,
+          "total_return": 0.105861,
+          "annualized_return": 0.049513,
+          "max_drawdown": -0.08297,
+          "calmar_ratio": 0.5968,
           "total_trades": 26
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.135832
+      "min_segment_return": 0.105861
     }
   }
 }
