@@ -138,8 +138,15 @@ def test_all_strategy_families_have_identical_structure() -> None:
     )
     reg_path = Path(__file__).resolve().parents[2] / "config" / "options" / "strategy_registry.yaml"
     reg = yaml.safe_load(reg_path.read_text(encoding="utf-8"))
-    n_symbols = len(reg["symbols"])
-    # 每个展示中的策略族：总览 + N 个标的页 + 专项页（fit/scan）
+    # 无策略说明页标的：已探索但无平原合格方案，只出说明页、不入注册表
+    import sys
+    scripts_dir = Path(__file__).resolve().parents[2] / "scripts" / "options"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    import generate_report
+    no_strategy = set(generate_report.NO_STRATEGY_SYMBOLS)
+    n_symbols = len(reg["symbols"]) + len(no_strategy)
+    # 每个展示中的策略族：总览 + N 个标的页（含无策略说明页）+ 专项页（fit/scan）
     for g in cfg["groups"]:
         if g.get("disabled", False):
             continue
@@ -148,7 +155,8 @@ def test_all_strategy_families_have_identical_structure() -> None:
             pages = f["pages"]
             assert len(pages) == n_symbols + 2, f"{f['key']} 页数与标的不匹配"
             roles = [p["key"].split("_")[-1] for p in pages[1:-1]]
-            assert all(r in reg["symbols"] for r in roles), f"未知标的页: {roles}"
+            known = set(reg["symbols"]) | no_strategy
+            assert all(r in known for r in roles), f"未知标的页: {roles}"
             assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
             structures.append(tuple(
                 k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")

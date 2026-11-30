@@ -49,6 +49,7 @@ def ref_for(sym: str) -> float:
     return round(float(pd.read_csv(path)["close"].median()), 4)
 WINDOW: dict[str, str | None] = {"start": None, "end": None}  # 调参区间，make_cfg 继承
 DD_LIMIT = 0.50  # 回撤硬约束
+SCORE_MODE = "gxh"  # gxh=统一口径；annual=仅收益（特殊标的，口径不可比）
 DD_BUFFER = 0.50  # 缓冲带：邻域最差点也不得超过
 
 # 目标函数参数
@@ -91,10 +92,15 @@ STARTS = [
 
 
 def new_score(perf) -> float:
-    """定稿目标函数：g(r) × h(dd)，Weibull 回撤分。"""
+    """目标函数：默认 g(r) × h(dd)；annual 模式仅取 g(r)（不含回撤惩罚）。
+
+    annual 模式仅供特殊标的探索，分数与默认口径不可横向比较。
+    """
     r = max(0.0, perf.annualized_return or 0.0)
-    dd = abs(perf.max_drawdown or 0.0)
     g = r / (r + RET_REF) if r > 0 else 0.0
+    if SCORE_MODE == "annual":
+        return g
+    dd = abs(perf.max_drawdown or 0.0)
     h = math.exp(-((dd / DD_SCALE) ** DD_SHAPE))
     return g * h
 
@@ -146,8 +152,12 @@ def eval_params(sym, kind, p, pre, cache: dict) -> tuple[float, dict]:
     return cache[key]
 
 
-def optimize_kind(sym, kind, pre, cache) -> dict:
-    """多起点坐标下降 + 回撤硬约束，返回最优参数。"""
+def optimize_kind(sym, kind, pre, cache, dd_limit: float | None = None) -> dict:
+    """多起点坐标下降 + 回撤约束，返回最优参数。
+
+    dd_limit 默认用全局 DD_LIMIT；--no-dd-limit 时放宽为 1.0（仍受 h(dd) 评分惩罚）。
+    """
+    limit = DD_LIMIT if dd_limit is None else dd_limit
     params = RANGES[kind]
     keys = list(params)
     best: dict | None = None
@@ -163,7 +173,7 @@ def optimize_kind(sym, kind, pre, cache) -> dict:
     for si, start in enumerate(starts):
         cur = {k: start.get(k, round((params[k][0] + params[k][1]) / 2, 4)) for k in keys}
         s, pf = eval_params(sym, kind, cur, pre, cache)
-        if abs(pf["max_drawdown"] or 0.0) > DD_LIMIT or s <= 0:
+        if abs(pf["max_drawdown"] or 0.0) > limit or s <= 0:
             continue  # 起点越界或无交易，该起点作废
         rounds = 0
         for _ in range(1, 21):
@@ -175,7 +185,7 @@ def optimize_kind(sym, kind, pre, cache) -> dict:
                     test = cur.copy()
                     test[k] = v
                     sc_i, pf_i = eval_params(sym, kind, test, pre, cache)
-                    if abs(pf_i["max_drawdown"] or 0.0) > DD_LIMIT:
+                    if abs(pf_i["max_drawdown"] or 0.0) > limit:
                         continue  # 硬约束：越界候选直接跳过
                     if sc_i > cand_s:
                         cand_s, cand_pf, cand_v = sc_i, pf_i, v
@@ -205,7 +215,7 @@ def optimize_kind(sym, kind, pre, cache) -> dict:
             sc, pf = eval_params(sym, kind, test, pre, cache)
             neighbors.append({
                 "param": k, "delta": d, "score": round(sc, 6),
-                "dd": pf["max_drawdown"], "over_limit": abs(pf["max_drawdown"] or 0.0) > DD_BUFFER,
+                "dd": pf["max_drawdown"], "over_limit": abs(pf["max_drawdown"] or 0.0) > limit,
             })
     vals = [n["score"] for n in neighbors]
     cv = (
@@ -238,7 +248,13 @@ def main() -> None:
     ap.add_argument("--symbols", nargs="+", default=["159915"])
     ap.add_argument("--start", default=None, help="回测起始日，格式 YYYYMMDD（默认全样本）")
     ap.add_argument("--end", default=None, help="回测结束日，格式 YYYYMMDD（默认全样本）")
+    ap.add_argument("--score-mode", choices=("gxh", "annual"), default="gxh",
+                    help="评分口径：gxh=全站统一（含回撤惩罚）；annual=仅收益（特殊标的，不可比）")
+    ap.add_argument("--no-dd-limit", action="store_true",
+                    help="放宽回撤硬约束（仅用于无可行解的标的；h(dd) 评分惩罚仍生效）")
     args = ap.parse_args()
+    global SCORE_MODE
+    SCORE_MODE = args.score_mode
 
     for sym in args.symbols:
         cfg = load_backtest_config()
@@ -268,7 +284,8 @@ def main() -> None:
         results = {}
         for kind in RANGES:
             cache: dict = {}
-            res = optimize_kind(sym, kind, pre, cache)
+            res = optimize_kind(sym, kind, pre, cache,
+                                dd_limit=1.0 if args.no_dd_limit else None)
             results[kind] = res
             if res["feasible"]:
                 print(
@@ -289,10 +306,15 @@ def main() -> None:
                 "generated_at": date.today().isoformat(),
                 "symbol": sym,
                 "objective": "score = g(r) × h(dd) = [r/(r+0.05)] × exp(−(dd/0.55)^2.5)",
-                "dd_limit": DD_LIMIT,
-                "dd_buffer": DD_BUFFER,
+                "dd_limit": 1.0 if args.no_dd_limit else DD_LIMIT,
+                "dd_buffer": 1.0 if args.no_dd_limit else DD_BUFFER,
+                "dd_limit_relaxed": bool(args.no_dd_limit),
+                "score_mode": args.score_mode,
+                "score_comparable": args.score_mode == "gxh",
                 "x0_range": RANGES["logistic"]["x0"],
-                "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
+                "method": "多起点坐标下降+"
+                          + ("放宽回撤约束" if args.no_dd_limit else "回撤硬约束")
+                          + "+邻域平原检验",
                 "caveat": "样本内优化；不改注册表；新旧分数不可比",
                 "window": {"start": WINDOW["start"], "end": WINDOW["end"]},
                 "formula_ref": ref_for(sym),

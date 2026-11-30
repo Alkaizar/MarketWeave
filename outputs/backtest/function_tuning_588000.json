@@ -5,6 +5,9 @@
     "objective": "score = g(r) × h(dd) = [r/(r+0.05)] × exp(−(dd/0.55)^2.5)",
     "dd_limit": 0.5,
     "dd_buffer": 0.5,
+    "dd_limit_relaxed": false,
+    "score_mode": "gxh",
+    "score_comparable": true,
     "x0_range": [
       0.8,
       1.2,

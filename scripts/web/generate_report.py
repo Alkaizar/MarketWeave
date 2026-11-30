@@ -28,6 +28,9 @@ from nav import FAVICON, NAV_CSS  # noqa: E402  全站导航唯一真相源
 from nav import build_nav as _build_nav  # noqa: E402
 
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
+# 已做过函数化调参但无平原合格方案的标的：生成"无合格策略"说明页，不入注册表。
+# 判定依据：function_tuning_{sym}.json 与 function_exploration_{sym}.json 全部 plateau=false。
+NO_STRATEGY_SYMBOLS = ("588000",)
 
 def build_nav(active: str, symbols: list[str] | None = None) -> str:
     """包装 nav.build_nav，注入本模块配置路径（便于测试 monkeypatch）。"""
@@ -938,6 +941,165 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 """
 
 
+def build_no_strategy_html(symbol: str) -> str:
+    """为"调参过但无平原合格方案"的标的生成说明页（不硬凑策略）。
+
+    内容来自三轮调参证据：默认网格 / 扩大网格 / 放宽回撤+特殊评分，逐族展示分数/CV/最差邻居，
+    明确给出"无满足平原检验要求的策略"结论与原因。
+    """
+    def load(fn: str) -> dict | None:
+        path = DATA_PATH.parent / fn
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    tuning = load(f"function_tuning_{symbol}.json")
+    explore = load(f"function_exploration_{symbol}.json")
+    annual = load(f"function_exploration_{symbol}_annual.json")
+    if not tuning and not explore:
+        return ""
+
+    # 数据范围（从本地 ETF 日线读，不编造）
+    etf_path = PROJECT_ROOT / "data" / symbol / "etf_daily.csv"
+    data_start = data_end = "—"
+    if etf_path.exists():
+        import pandas as pd
+        col = pd.read_csv(etf_path, usecols=["date"])["date"]
+        data_start, data_end = str(col.min()), str(col.max())
+
+    def evidence_table(d: dict | None, label: str) -> str:
+        if not d:
+            return ""
+        rows = []
+        for kind, v in d.get("results", {}).items():
+            if not v.get("feasible"):
+                rows.append(
+                    f"<tr><td>{kind}</td><td colspan='6' class='muted'>无可行解（回撤约束下）</td></tr>"
+                )
+                continue
+            perf = v.get("perf") or {}
+            cv = v.get("neighbor_cv")
+            worst = v.get("neighbor_worst_score")
+            cv_cell = f"{cv:.3f} <span class='fail'>✗</span>" if cv is not None else "—"
+            worst_cell = f"{worst:.3f}" if worst is not None else "—"
+            rows.append(
+                f"<tr><td>{kind}</td>"
+                f"<td class='num'>{v.get('score', 0):.4f}</td>"
+                f"<td class='num'>{perf.get('annualized_return', 0):+.2%}</td>"
+                f"<td class='num'>{perf.get('max_drawdown', 0):.2%}</td>"
+                f"<td class='num'>{cv_cell}</td>"
+                f"<td class='num'>{worst_cell}</td>"
+                "<td class='fail'>未通过</td></tr>"
+            )
+        return (
+            f"<h2>{label}</h2><div class='panel'><div class='table-wrap'>"
+            "<table class='compare'><tr><th>函数族</th><th class='num'>拟合分</th>"
+            "<th class='num'>年化</th><th class='num'>最大回撤</th>"
+            "<th class='num'>邻域CV</th><th class='num'>最差邻居分</th><th>平原检验</th></tr>"
+            + "".join(rows) + "</table></div></div>"
+        )
+
+    nav = build_nav(f"shortput_{symbol}")
+    today = date.today().isoformat()
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><link rel="icon" href="{FAVICON}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{symbol} · 卖沽策略评估</title>
+<style>
+:root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
+* {{ box-sizing:border-box; }}
+body {{ margin:0; padding:0; font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper); color:var(--ink); }}
+{NAV_CSS}
+.container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
+h1 {{ font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:36px;
+  line-height:1.2; font-weight:700; margin:0 0 10px; }}
+h1 .num {{ font-family:Arial,sans-serif; }}
+h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
+  font-weight:600; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
+h2 .en {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:8px; letter-spacing:.5px; }}
+.subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:28px; }}
+.verdict {{ border-left:4px solid var(--accent); background:rgba(184,39,45,.05);
+  padding:18px 22px; margin-bottom:28px; }}
+.verdict .tag {{ font-family:Arial,sans-serif; font-size:11px; font-weight:700;
+  letter-spacing:2px; color:var(--accent); }}
+.verdict .big {{ font-family:Georgia,"Songti SC",serif; font-size:24px; font-weight:700;
+  margin:8px 0; line-height:1.4; }}
+.verdict p {{ margin:6px 0; font-size:13px; line-height:1.75; }}
+.panel {{ margin-bottom:24px; }}
+.table-wrap {{ overflow-x:auto; }}
+table.compare {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12px; }}
+table.compare th {{ text-align:left; padding:8px 10px; border-bottom:2px solid var(--ink);
+  font-weight:600; white-space:nowrap; }}
+table.compare td {{ padding:8px 10px; border-bottom:1px solid var(--rule); }}
+table.compare td.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+.muted {{ color:var(--muted); }}
+.fail {{ color:var(--accent); font-weight:700; }}
+.note {{ font-size:12px; line-height:1.8; }}
+.note li {{ margin-bottom:8px; }}
+.hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:10px 0 0; line-height:1.7; }}
+.risk {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:10px 14px; font-family:Arial,sans-serif; font-size:12px; line-height:1.7; margin-top:12px; }}
+.footer {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
+  border-top:1px solid var(--rule); padding-top:14px; margin-top:32px; }}
+</style>
+</head>
+<body>
+{nav}
+<div class="container">
+<h1><span class="num">{symbol}</span> 卖沽策略评估</h1>
+<div class="subtitle">科创50ETF · 数据区间 {data_start} ~ {data_end} · 生成于 {today}</div>
+
+<div class="verdict">
+<div class="tag">ASSESSMENT RESULT</div>
+<div class="big">无满足平原检验要求的策略</div>
+<p>该标的已完成三轮调参探索（默认网格 / 扩大网格 / 放宽回撤并改用纯收益评分），
+7 个函数族均能拟合出方案，但<b>三轮均无一方案通过参数平原检验</b>——
+最优参数点是孤峰，参数稍作变动即失效，因此不设主方案、不纳入策略分析报告。</p>
+</div>
+
+<h2>判定标准<span class="en">Plateau Test · 三条同时满足</span></h2>
+<div class="panel"><ul class="note">
+<li>邻域 CV &lt; 0.15（参数邻域内的分数波动足够小）</li>
+<li>邻域最差分数 ≥ 最优分数的 75%（邻居不能断崖式下跌）</li>
+<li>无邻居触发回撤约束（−50% 缓冲带）</li>
+</ul>
+<p class="hint">这是防过拟合的硬性门槛：只有在参数邻域内稳定成立的策略才允许入网。</p></div>
+{evidence_table(tuning, "第一轮 · 默认参数网格")}
+{evidence_table(explore, "第二轮 · 扩大参数网格")}
+{evidence_table(annual, "第三轮 · 放宽回撤 + 纯收益评分（口径不可比）")}
+
+<h2>根因分析<span class="en">Why It Failed</span></h2>
+<div class="panel"><ul class="note">
+<li><b>不是"函数无效"</b>：扩大网格后 7 族全部有可行解，拟合分 0.356~0.391、回撤 −20%~−24%，
+函数形态本身能拟合出策略。</li>
+<li><b>是参数不稳健</b>：每个族的最差邻居分数都是 0.000——最优参数周围一挪动，
+最大回撤就从约 −20% 跳到 −50%，触发回撤约束成为无可行解。</li>
+<li><b>放宽回撤 + 纯收益评分也无效</b>：第三轮去掉回撤硬门槛、评分仅取收益项后，最优方案回撤反而达 −47%~−70%，平原检验仍全部失败（CV 1.0~1.73）。且该轮口径与全站 g(r)×h(dd) 不可比，分数不可横向对照。</li>
+<li><b>扩大网格无法修复</b>：问题不在"找不到好参数"，而在"好参数周围没有平坦区域"。
+这是科创50ETF 的波动特性与样本期（2023-06 起，含 2024 年极端行情）共同决定的。</li>
+</ul>
+<div class="risk">⚠ 若强行采用这些孤峰方案，样本外表现极可能大幅偏离回测结果。
+按方法论约定，宁可留空也不编造稳健性不达标的策略。</div>
+</div>
+
+<h2>处理决定<span class="en">Decision</span></h2>
+<div class="panel"><ul class="note">
+<li><b>不写注册表、不设 primary、不生成策略回测页</b>——避免误导决策。</li>
+<li>两份调参证据保留在仓库（<code>function_tuning_{symbol}.json</code>、
+<code>function_exploration_{symbol}.json</code>），供复现与追溯，避免重复尝试。</li>
+<li>该标的继续作为取数标的保留在 <code>etf_universe.yaml</code>；
+首页保留行情展示位，但不显示开仓建议与回测结论。</li>
+</ul></div>
+
+<div class="footer">口径：平原检验阈值 CV&lt;0.15 / 最差邻居≥75% / 无回撤超限 ·
+数据来源：本地 Tushare 行情（不入库）与三轮函数化调参证据（入库，第三轮为特殊口径） ·
+仅供研究，非投资建议。</div>
+</div>
+</body>
+</html>"""
+
+
 def build_overview_html(kind: str) -> str:
     """生成 Economist 数据新闻风格的封面汇总页（研报语言：暖纸面/衬线/砖红/hairline）。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
@@ -1256,6 +1418,17 @@ def main(argv: list[str] | None = None) -> int:
             check_path = out.parent / f"_check_{symbol}.js"
             check_path.write_text(html[start + len("<script>") : end], encoding="utf-8")
         print(f"HTML 报告已生成: {out}")
+
+    # 无平原合格方案的标的：生成说明页（不硬凑策略入网）
+    for symbol in NO_STRATEGY_SYMBOLS:
+        if args.symbols and symbol not in args.symbols:
+            continue
+        html = build_no_strategy_html(symbol)
+        if not html:
+            continue
+        out = OUTPUT_PATH.with_name(f"report_{symbol}.html")
+        out.write_text(html, encoding="utf-8")
+        print(f"HTML 报告已生成: {out}（无合格方案说明页）")
 
     # 卖沽总览页（无内联 JS）；跨策略总览由 generate_home.py 产出 report.html
     overview_path = OUTPUT_PATH.with_name("report_shortput.html")

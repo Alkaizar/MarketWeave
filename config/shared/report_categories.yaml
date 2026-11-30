@@ -33,6 +33,8 @@ groups:
           - {key: shortput_510300, label: "510300", file: report_510300.html}
           - {key: shortput_510500, label: "510500", file: report_510500.html}
           - {key: shortput_159915, label: "159915", file: report_159915.html}
+          # 588000：三轮调参均无平原合格方案，此页为"无满足要求的策略"说明页
+          - {key: shortput_588000, label: "588000", file: report_588000.html}
           - {key: fit, label: Specification, file: report_fit.html}
 
       # 卖宽跨（Short Strangle）暂隐：回测口径尚未逐项复核，避免未经验证的结论被引用。
