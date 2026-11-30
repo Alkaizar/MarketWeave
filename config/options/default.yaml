@@ -19,6 +19,7 @@ underlyings:
   - symbol: "510300"
   - symbol: "510500"
   - symbol: "159915"
+  - symbol: "510050"
 
 analysis:
   # 无风险利率与分红率：不随数据提供。留空时 IV/Greeks 不计算，指标留空。

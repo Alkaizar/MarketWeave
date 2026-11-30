@@ -1,6 +1,6 @@
 """生成首页 report.html（全站默认页）。
 
-内容主线：**基于行情的开仓建议**——按当前点位给出三标的的推荐方案与建议张数，
+内容主线：**基于行情的开仓建议**——按当前点位给出各标的的推荐方案与建议张数，
 并展示方案的具体档位规则。回测证据与策略入口下移作为依据。
 
 风格沿用研究首页：米色纸底、红色强调、Georgia 衬线标题、四栏 KPI、边框卡片、结论条。
@@ -243,7 +243,7 @@ def build_html() -> str:
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，三标的各自函数化拟合、独立回测互证。平原检验过滤孤峰，按拟合分选定主方案。",
+            "desc": "现金担保卖出认沽，各标的分别函数化拟合、独立回测互证。平原检验过滤孤峰，按拟合分选定主方案。",
             "hero": f"{absolute_score(put_perfs[best_sym]):.4f}",
             "hero_label": f"最优拟合分 · {best_sym}",
             "sub": f"平均收益 {avg_ret:+.1%}",
@@ -277,7 +277,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
-.decision-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:6px 0 8px; }}
+.decision-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin:6px 0 8px; }}
 .dec-cell {{ border:1px solid var(--rule); padding:14px 16px 16px; background:rgba(255,255,255,.35); }}
 .dec-head {{ padding-bottom:10px; border-bottom:1px solid var(--rule); }}
 .dec-title {{ display:flex; align-items:baseline; gap:8px; }}
@@ -298,7 +298,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .dec-metrics b {{ display:block; font-size:14px; font-weight:700; margin-top:2px;
   font-variant-numeric:tabular-nums; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
-@media (max-width:900px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
+@media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}
 @media (max-width:640px) {{ .dec-main {{ grid-template-columns:100px 1fr; }} }}
 .asof {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .advice-head {{ display:flex; align-items:baseline; justify-content:space-between;
@@ -306,7 +306,7 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .advice-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   text-transform:uppercase; margin:0; font-weight:700; }}
 .advice-head span {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
-.advice-grid {{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:8px; }}
+.advice-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-bottom:8px; }}
 .adv-card {{ border:1px solid var(--rule); padding:16px 18px; background:rgba(255,255,255,.35); }}
 .adv-sym {{ font-family:Arial,sans-serif; font-size:18px; font-weight:700; color:var(--ink); }}
 .adv-sym span {{ font-size:11px; font-weight:400; color:var(--muted); margin-left:6px; }}
@@ -334,8 +334,8 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; m
 .plan-table {{ font-family:Arial,sans-serif; font-size:12px; margin-bottom:8px; }}
 .plan-table th {{ font-size:10px; }}
 .plan-table td {{ padding:9px 4px; }}
-@media (max-width:900px) {{ .advice-grid {{ grid-template-columns:1fr; }}
-  .plan-table {{ font-size:11px; }} }}
+@media (max-width:640px) {{ .advice-grid {{ grid-template-columns:1fr; }} }}
+@media (max-width:900px) {{ .plan-table {{ font-size:11px; }} }}
 .entries-head {{ display:flex; align-items:baseline; justify-content:space-between;
   margin:52px 0 0; border-bottom:1px solid var(--ink); padding-bottom:10px; }}
 .entries-head h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
@@ -413,7 +413,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 <div class="wrap">
   <div class="kicker">ETF Options · Market-Driven Position Planning · {date.today().isoformat()}</div>
   <h1>ETF 期权卖沽：开仓方案与仓位测算</h1>
-  <div class="lede">以最新行情为输入，给出三标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。<br><span class="asof">行情基准日 {snap_display} · 公开源快照</span></div>
+  <div class="lede">以最新行情为输入，给出各标的的推荐方案与建议张数。各标的采用回测定稿的主方案，按当前价格所处的仓位区间测算；策略依据与回测证据附后。<br><span class="asof">行情基准日 {snap_display} · 公开源快照</span></div>
 
   <div class="rule"></div>
 {decision_html}

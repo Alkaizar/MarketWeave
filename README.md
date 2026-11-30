@@ -66,7 +66,7 @@ pip install -e ".[dev]"
 ```bash
 export TUSHARE_TOKEN="你的令牌"          # 从 tushare.pro 注册获取
 python scripts/options/fetch_all_etf_options.py --end 20261127
-python scripts/options/audit_data.py --symbols 510300 510500 159915
+python scripts/options/audit_data.py --symbols 510300 510500 159915 510050
 ```
 
 `--end` 按需改为目标日期；标的清单在 `config/options/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。

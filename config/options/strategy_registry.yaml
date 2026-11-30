@@ -7,7 +7,7 @@ symbols:
     families:
     - key: dynamic_floor
       label: 动态保证金率（函数化）
-      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/参考价（口径见各方案 formula_ref_source），函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: power_159915
         label: Power 函数化拟合
@@ -53,7 +53,7 @@ symbols:
     families:
     - key: dynamic_floor
       label: 动态保证金率（函数化）
-      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/参考价（口径见各方案 formula_ref_source），函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: constant_510300
         label: Constant 函数化拟合
@@ -124,7 +124,7 @@ symbols:
     families:
     - key: dynamic_floor
       label: 动态保证金率（函数化）
-      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/参考价（口径见各方案 formula_ref_source），函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: rational_510500
         label: Rational 函数化拟合
@@ -223,7 +223,7 @@ symbols:
     families:
     - key: dynamic_floor
       label: 动态保证金率（函数化）
-      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/参考价（口径见各方案 formula_ref_source），函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: constant_510050
         label: Constant 函数化拟合

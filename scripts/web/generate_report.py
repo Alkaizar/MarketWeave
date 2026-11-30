@@ -402,7 +402,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
 
     # 风险收益表入选规则（2026-11-30 标准化）：
     #   注册表 report_variants 的全部函数方案（按 score 降序）+ 2 个基准。
-    #   注册表是唯一真相源——新增/删除方案只改注册表，三标的表自动一致。
+    #   注册表是唯一真相源——新增/删除方案只改注册表，各标的表自动一致。
     #   旧的 calmar/return/族代表隐式挑选是离散时代多族并存的产物，已废弃。
     main_keys = sorted(
         variants,
@@ -894,7 +894,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </ul>
 </div>
 
-<div class="footer">术语对照见术语表 · 数据基础：三标的期权日行情与合约数据 · 方案来自策略登记</div>
+<div class="footer">术语对照见术语表 · 数据基础：各标的期权日行情与合约数据 · 方案来自策略登记</div>
 </div>
 <script>
 {script}
@@ -937,7 +937,7 @@ def build_overview_html(kind: str) -> str:
             f"<td class='go'><a href='report_{sym}.html'>详情 →</a></td></tr>"
         )
 
-    # 函数横向矩阵：同一函数在三个标的上的收益（检验"哪个函数普适"）。
+    # 函数横向矩阵：同一函数在各标的上的收益（检验"哪个函数普适"）。
     # 变体 key 带标的后缀（如 logistic_510300），按函数类型归一化后横向对比；
     # 某标的未拟合该函数则留「—」，不编造数字。
     by_kind: dict[str, dict[str, str | None]] = {}
@@ -982,7 +982,7 @@ def build_overview_html(kind: str) -> str:
         f"<span class='flayer'>结论</span>回撤最深：{worst_dd} "
         f"{_fmt_pct(primaries[worst_dd]['perf']['max_drawdown'])}；{dd_text}"
     )
-    # 证据层：三标的选出三种不同函数 + 同一函数跨标的收益差——参数不可套用
+    # 证据层：各标的选出不同函数 + 同一函数跨标的收益差——参数不可套用
     kinds = [
         data["symbols"][s]["variants"][data["symbols"][s]["primary"]]
         .get("params", {}).get("strategy.dynamic_floor.formula_type", "—")
@@ -990,7 +990,7 @@ def build_overview_html(kind: str) -> str:
     ]
     unique_kinds = sorted(set(kinds))
     findings.append(
-        f"<span class='flayer'>证据</span>三标的分别拟合出 "
+        f"<span class='flayer'>证据</span>各标的分别拟合出 "
         f"<strong>{'、'.join(unique_kinds)}</strong> 等不同函数（见拟合页），"
         "印证<strong>函数与参数不可跨标的套用</strong>；下方横向矩阵给出逐函数对比。"
     )
@@ -1086,7 +1086,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 <div class="wrap">
   <div class="kicker">Short Put Rolling Backtest · Research Summary</div>
   <h1>ETF 期权卖沽移仓 · 多标的回测</h1>
-  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的各自做连续函数拟合，平原检验复核稳健性。</div>
+  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。各标的分别做连续函数拟合，平原检验复核稳健性。</div>
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
@@ -1113,7 +1113,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   <section class="section mobile-hide" id="matrix">
     <h2>函数横向矩阵</h2>
-    <p class="hint">同一函数在三个标的上的收益——检验"哪个函数形态普适"。★ 表示三标的均选它为主方案；「—」表示该标的未拟合此函数（回撤约束下无可行解或平原检验淘汰），不编造数字。</p>
+    <p class="hint">同一函数在各标的上的收益——检验"哪个函数形态普适"。★ 表示有标的选它为主方案；「—」表示该标的未拟合此函数（回撤约束下无可行解或平原检验淘汰），不编造数字。</p>
     <table>
       <thead><tr><th>函数</th>{matrix_head}</tr></thead>
       <tbody>{''.join(matrix_rows)}</tbody>
@@ -1122,7 +1122,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 
   <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">函数横向矩阵</a>
     <a href="report_fit.html">拟合 · 函数定义与选择 →</a></div>
-  <div class="src">数据基础：三标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
+  <div class="src">数据基础：各标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
 </body></html>
 """

@@ -73,8 +73,11 @@ def main() -> None:
         # 注意：不能用 preloaded——引擎在 preloaded 分支会忽略 cfg.start/end，
         # 导致两段都跑全样本。分段检验必须让引擎自己按日期过滤（慢但正确）。
         segments = {}
+        # 首段必须从展示区间首日（双区间标的即共同区间起点）起算；
+        # start=None 会让引擎从全样本起点跑，与 second_half/full 口径失衡。
+        window_start = dates[0].replace("-", "")
         for label, end, start in (
-            ("first_half", split_date, None),
+            ("first_half", split_date, window_start),
             ("second_half", None, split_date),
         ):
             seg_cfg = apply_params(variant)

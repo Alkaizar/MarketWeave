@@ -1,7 +1,7 @@
 """生成卖沽「拟合」页 report_fit.html。
 
 主题：仓位函数怎么定、为什么选它（模型设定 / Model Specification）。
-页面结构：① 拟合函数库（8 函数定义与选择理由）② 当前拟合结果（三标的参数）
+页面结构：① 拟合函数库（8 函数定义与选择理由）② 当前拟合结果（各标的参数）
 ③ 拟合验证（参数平原、DSR、方向对照）——前两节回答"是什么/为什么"，
 第三节回答"选得稳不稳"。
 """
@@ -160,7 +160,7 @@ def build_html() -> str:
         "详见 docs/options/tuning_system.md。</p></div>"
     )
 
-    # ── 节 2：当前拟合结果（三标的选了什么、为什么）────────────────
+    # ── 节 2：当前拟合结果（各标的选了什么、为什么）────────────────
     import yaml
 
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
@@ -196,19 +196,17 @@ def build_html() -> str:
             f"<td>{ft_res['neighbor_cv']:.3f}</td></tr>"
         )
     result_html = (
-        "<div class='section'><h2>当前拟合结果 · 三标的</h2>"
-        "<p class='hint'>三个标的选出三种不同函数——印证参数不可跨标的套用。"
+        "<div class='section'><h2>当前拟合结果 · 各标的</h2>"
+        "<p class='hint'>各标的选出不同函数——印证参数不可跨标的套用。"
         "分数为定稿评分 score = g(r)×h(dd)，各标的仅在自己的函数族内比较；"
         "邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75% 判为平原，"
-        "三标的当前方案均通过。</p>"
+        "各标的当前方案均通过。</p>"
         "<table><thead><tr><th>标的</th><th>函数</th><th>公式</th><th>参数</th>"
         "<th class='num'>年化</th><th class='num'>回撤</th>"
         "<th class='num'>分数</th><th class='num'>邻域 CV</th></tr></thead><tbody>"
         + "".join(fit_rows) + "</tbody></table>"
         "<p class='hint' style='margin-top:14px'><b>取舍说明</b>："
-        "510300 的离散档位方案分数更高（0.567 vs 0.536），但按"
-        "「规范化优先于样本内最高分」的决定，仍选平原性最好的 logistic；"
-        "510500 与 159915 的函数方案则同时改善分数与回撤。"
+        "按「规范化优先于样本内最高分」的决定，各标的均从平原合格的连续函数中选主，"
         "离散档位方案已从报告中全面移除，工程回溯见 git 历史。</p></div>"
     )
 
@@ -237,7 +235,7 @@ def build_html() -> str:
     if func_rows:
         func_html = (
             "<div class='section'><h2>函数化参数平原 · 当前主方案</h2>"
-            "<p class='hint'>2026-11-30 三标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
+            "<p class='hint'>2026-11-30 四标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
             "要求邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75%，中心点与邻域回撤均 ≥ −50%。"
             "下表为各组实际结果——当前主方案均为平原，不是孤峰。</p>"
             "<table><thead><tr><th>标的</th><th>函数族</th><th class='num'>邻域 CV</th>"
@@ -276,7 +274,7 @@ def build_html() -> str:
             "<th class='num'>综合分</th></tr></thead><tbody>"
             + "".join(dir_rows) + "</tbody></table>"
             "<p class='hint'>结论："
-            + ("三标的均由「价高仓低」胜出——该方向是本样本数据支持的结论，而非未检验的先验。"
+            + ("各标的均由「价高仓低」胜出——该方向是本样本数据支持的结论，而非未检验的先验。"
                if all_pyramid else
                f"胜出方向：{'、'.join(f'{s}={v}' for s, v in winners.items())}；"
                "需重新审视「价高仓低」这一预设。")
@@ -319,7 +317,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <div class="kicker">Short Put Model Specification · Function Fitting</div>
   <h1>卖沽 · 拟合</h1>
   <div class="lede">仓位函数怎么定、为什么这么定。先列函数库定义与当前拟合结果，再给验证证据——参数平原、多重检验校正（DSR）、方向性对照。</div>
-  <div class="takeaway"><strong>一句话</strong>：三标的各选一种函数（510300 logistic / 510500 probit / 159915 gompertz），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
+  <div class="takeaway"><strong>一句话</strong>：四标的均以平原合格的连续函数为方案（159915/510050 gompertz、510300 logistic、510500 probit），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
 {library_html}
 {result_html}
   <div class="section"><h2>拟合验证 · 参数平原与稳健性</h2>

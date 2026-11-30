@@ -1,5 +1,7 @@
 # 卖沽移仓回测配置 (Short Put Rolling Backtest)
-# 所有路径相对于项目根目录；术语见 docs/glossary.md
+# 所有路径相对于项目根目录；术语见 docs/options/glossary.md
+# 注意：本文件是引擎默认模板；实际主方案参数从 config/options/strategy_registry.yaml 覆盖，
+# 当前四标的均为 mode: formula（连续函数），下方 band 配置仅为 dynamic_floor.enabled=false 时的兜底。
 
 backtest:
   capital: 1000000.0            # 初始资金 (CNY)
@@ -15,7 +17,7 @@ strategy:
 
   # 动态下限 (Dynamic Floor): 标的价格越高，下限越低
   dynamic_floor:
-    enabled: true               # 主方案：动态比例区间（金字塔式，见下方 bands）
+    enabled: true               # 默认模板值；实际主方案由注册表覆盖为 formula 模式
     mode: band                  # band=价格区间映射 | formula=常数/价格
     # mode=band: 每 0.5 一档，含冗余档位（1.5 以下、4.0 以上）
     # 优化后参数（2026-11-28）：金字塔式比例，低价区 20%、快速衰减、4.0 以上 0

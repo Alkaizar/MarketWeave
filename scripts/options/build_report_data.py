@@ -262,7 +262,8 @@ def build_symbol(symbol: str, registry: dict) -> dict:
         print(f"  [{symbol}] 两套区间：默认共同区间 + 全区间备选")
         common = _run_window(symbol, registry, start=COMMON_START, end=COMMON_END)
         full = _run_window(symbol, registry)
-        full["label"] = "全区间（2019-12 起）"
+        # 起点按实际数据算（510300 是 2019-12，510050 是 2015-02），不硬编码
+        full["label"] = f"全区间（{full['equity']['dates'][0][:7]} 起）"
         full["window"] = "full"
         common["label"] = "共同区间（2022-09 起）"
         common["window"] = "common"
