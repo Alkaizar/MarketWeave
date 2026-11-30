@@ -36,7 +36,9 @@ class DynamicFloorParams(BaseModel):
     """动态下限参数：标的价格越高，下限越低。
 
     band 模式：按价格区间查表（含冗余档位）。
-    formula 模式：floor(K / price × 100) / 100。
+    formula 模式：单一表达式函数，x = 现价 / 参考价（归一化后跨标的可比）。
+      支持 constant / reciprocal / rational / exponential / power / logistic，
+      全部单调递减、无分段、无截断。默认 reciprocal 保持旧 formula_k 行为。
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -45,7 +47,18 @@ class DynamicFloorParams(BaseModel):
     mode: str = Field(default="band", pattern=r"^(band|formula)$")
     bands: list[BandParams] = Field(default_factory=list)
     bands_step10: list[BandParams] = Field(default_factory=list)  # 对照用备选档位
+    # 旧反比例参数（formula_type=reciprocal 时使用）
     formula_k: float = Field(default=0.5, gt=0)
+    # 函数族参数（mode=formula 时按 formula_type 选用）
+    formula_type: str = Field(
+        default="reciprocal",
+        pattern=r"^(reciprocal|constant|rational|exponential|power|logistic)$",
+    )
+    formula_ref: float = Field(default=1.0, gt=0)  # 参考价：x = spot / formula_ref
+    formula_c: float = Field(default=0.2, gt=0)  # 上限/尺度
+    formula_lambda: float = Field(default=1.0, gt=0)  # 衰减率
+    formula_alpha: float = Field(default=1.0, gt=0)  # 幂指数
+    formula_x0: float = Field(default=1.0, gt=0)  # logistic 拐点
 
     @field_validator("bands")
     @classmethod

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-29",
+    "generated_at": "2026-11-30",
     "method": "前后两段独立回测（相同参数），非严格Walk-Forward；参数来自全样本，后段非真OOS",
     "caveat": "后段行情间接参与了全样本调参，结论仅作分段稳定性参考，不替代样本外验证"
   },
@@ -35,33 +35,33 @@
       "min_segment_return": 0.112016
     },
     "510300": {
-      "primary": "dyn_300_boost2",
+      "primary": "dyn_300_refined",
       "split_date": "2023-06-12",
       "full": {
-        "total_return": 0.944391,
-        "annualized_return": 0.100642,
-        "max_drawdown": -0.285343,
-        "calmar_ratio": 0.3527,
+        "total_return": 0.915459,
+        "annualized_return": 0.098265,
+        "max_drawdown": -0.262155,
+        "calmar_ratio": 0.3748,
         "total_trades": 84
       },
       "segments": {
         "first_half": {
-          "total_return": 0.348153,
-          "annualized_return": 0.089872,
-          "max_drawdown": -0.267606,
-          "calmar_ratio": 0.3358,
+          "total_return": 0.317626,
+          "annualized_return": 0.082704,
+          "max_drawdown": -0.261181,
+          "calmar_ratio": 0.3167,
           "total_trades": 42
         },
         "second_half": {
-          "total_return": 0.396242,
-          "annualized_return": 0.101183,
-          "max_drawdown": -0.285139,
-          "calmar_ratio": 0.3549,
+          "total_return": 0.397334,
+          "annualized_return": 0.101432,
+          "max_drawdown": -0.26492,
+          "calmar_ratio": 0.3829,
           "total_trades": 43
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.348153
+      "min_segment_return": 0.317626
     },
     "510500": {
       "primary": "dyn_500_tuned",

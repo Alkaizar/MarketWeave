@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "generated_at": "2026-11-30",
+    "method": "logistic 三参数多轮坐标下降，每轮全域扫描至收敛",
+    "objective": "√[年化/(年化+5%) × 卡玛/(卡玛+1)]",
+    "ranges": {
+      "c": [
+        0.2,
+        0.8,
+        0.02
+      ],
+      "lambda": [
+        1.0,
+        14.0,
+        0.25
+      ],
+      "x0": [
+        0.5,
+        1.5,
+        0.05
+      ]
+    },
+    "reference_prices": {
+      "510300": 3.834,
+      "510500": 6.409,
+      "159915": 2.38
+    }
+  },
+  "symbols": {
+    "510500": {
+      "optimal_params": {
+        "c": 0.74,
+        "lambda": 6.25,
+        "x0": 1.5
+      },
+      "optimal_score": 0.365004,
+      "optimal_perf": {
+        "annualized_return": 0.151638,
+        "max_drawdown": -0.704373,
+        "calmar_ratio": 0.2153
+      },
+      "at_boundary": true,
+      "converged": true,
+      "rounds": 3,
+      "trace": [
+        {
+          "round": 0,
+          "params": {
+            "c": 0.45,
+            "lambda": 6.0,
+            "x0": 0.9
+          },
+          "score": 0.162787
+        },
+        {
+          "round": 1,
+          "params": {
+            "c": 0.74,
+            "lambda": 6.0,
+            "x0": 1.5
+          },
+          "score": 0.363074
+        },
+        {
+          "round": 2,
+          "params": {
+            "c": 0.74,
+            "lambda": 6.25,
+            "x0": 1.5
+          },
+          "score": 0.365004
+        },
+        {
+          "round": 3,
+          "params": {
+            "c": 0.74,
+            "lambda": 6.25,
+            "x0": 1.5
+          },
+          "score": 0.365004
+        }
+      ]
+    },
+    "159915": {
+      "optimal_params": {
+        "c": 0.26,
+        "lambda": 10.5,
+        "x0": 0.9
+      },
+      "optimal_score": 0.288434,
+      "optimal_perf": {
+        "annualized_return": 0.067295,
+        "max_drawdown": -0.396818,
+        "calmar_ratio": 0.1696
+      },
+      "at_boundary": false,
+      "converged": true,
+      "rounds": 2,
+      "trace": [
+        {
+          "round": 0,
+          "params": {
+            "c": 0.45,
+            "lambda": 6.0,
+            "x0": 0.9
+          },
+          "score": 0.0
+        },
+        {
+          "round": 1,
+          "params": {
+            "c": 0.26,
+            "lambda": 10.5,
+            "x0": 0.9
+          },
+          "score": 0.288434
+        },
+        {
+          "round": 2,
+          "params": {
+            "c": 0.26,
+            "lambda": 10.5,
+            "x0": 0.9
+          },
+          "score": 0.288434
+        }
+      ]
+    }
+  }
+}

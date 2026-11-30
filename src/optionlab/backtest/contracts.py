@@ -55,7 +55,27 @@ def resolve_floor(spot: float, config: DynamicFloorParams) -> float:
     if config.mode == "formula":
         if spot <= 0:
             raise ValueError("标的价格必须为正")
-        return math.floor(config.formula_k / spot * 100) / 100.0
+        if config.formula_type == "reciprocal":
+            # 旧行为：floor(K / price × 100) / 100，保持历史回测可复现
+            return math.floor(config.formula_k / spot * 100) / 100.0
+        x = spot / config.formula_ref
+        c = config.formula_c
+        lam = config.formula_lambda
+        if config.formula_type == "constant":
+            return c
+        if config.formula_type == "rational":
+            # c / (1 + λx)：双曲线衰减，介于线性与幂律之间
+            return c / (1 + lam * x)
+        if config.formula_type == "exponential":
+            # c·exp(−λx)：等比衰减，无分段无截断
+            return c * math.exp(-lam * x)
+        if config.formula_type == "power":
+            # c/(1+x)^α：幂律长尾，x=0 时为 c，天然有界（纯 x^(−α) 在 x<1 会爆）
+            return c / (1 + x) ** config.formula_alpha
+        if config.formula_type == "logistic":
+            # c / (1 + exp(λ(x−x₀)))：S 型，前缓后陡
+            return c / (1 + math.exp(lam * (x - config.formula_x0)))
+        raise ValueError(f"未知 formula_type: {config.formula_type}")
     raise ValueError(f"未知动态下限模式: {config.mode}")
 
 
