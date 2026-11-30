@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import itertools
 import json
 import re
 from datetime import date
@@ -196,38 +195,6 @@ def _perf_cells(perf: dict) -> str:
         + _num_td(_fmt_money(perf["realized_pnl"]), _sign_class(perf["realized_pnl"]))
         + _num_td(_fmt_money(perf["net_roll_cash_flow"]), _sign_class(perf["net_roll_cash_flow"]))
     )
-
-
-def _param_cells(variant: dict, edges: list[tuple[float, float]]) -> tuple[list[str], str]:
-    """把一个参数组展开成各价格区间的单元格值，返回 (cells, unit)。
-
-    edges 是 (lower, upper) 区间列表；按 variant.family 决定读哪组参数。
-    """
-    family = variant["family"]
-    bands = variant.get("params", {}).get(f"strategy.{family}.bands")
-    if not bands:
-        # 固定比例族：无价格区间，返回空占位
-        return (["—"] * len(edges), "static")
-    unit = "张" if family == "count_by_price" else "%"
-    value_key = "count" if family == "count_by_price" else "ratio"
-    cells: list[str] = []
-    for low, _high in edges:
-        # 找该区间对应的 band：bands 按 upper 升序，取第一个 upper > low 的档
-        matched = None
-        for b in bands:
-            if b["upper"] > low:
-                matched = b
-                break
-        if matched is None:
-            matched = bands[-1]
-        val = matched[value_key]
-        if unit == "%":
-            val = round(val * 100, 4)
-            cells.append(f"{val:g}%")
-        else:
-            cells.append(f"{val:g}张")
-    return (cells, unit)
-
 
 
 NAV_CSS = """
@@ -507,77 +474,40 @@ def build_html(symbol: str) -> str:
         )
     perf_table = "\n".join(perf_rows)
 
-    # 参数敏感 / 函数对照：
-    # 全部函数化后没有 band 区间，改出"函数对照表"（公式+参数+分数）；
-    # 若仍有离散方案（历史回溯）则保留原区间矩阵。
-    uppers: set[float] = set()
-    for v in variants.values():
-        for b in v.get("params", {}).get(f"strategy.{v['family']}.bands", []):
-            if b["upper"] < 999:
-                uppers.add(b["upper"])
-    upper_list = sorted(uppers)
+    # 函数对照表（2026-11-30 全面函数化后唯一分支）：
+    # 行=函数方案，列=函数类型/公式/参数/角色。原离散档位区间矩阵已删除。
+    FUNCTION_FORMS = {
+        "constant": "c", "reciprocal": "K/x", "rational": "c/(1+λx)",
+        "exponential": "c·exp(−λx)", "power": "c/(1+x)^α",
+        "logistic": "c/(1+exp(λ(x−x₀)))",
+        "gompertz": "c·exp(−b·exp(λ(x−x₀)))",
+        "probit": "c·(1−Φ(λ(x−x₀)))",
+    }
+    sens_rows = []
+    for key, v in variants.items():
+        p = v.get("params", {})
+        ftype = p.get("strategy.dynamic_floor.formula_type", "—")
+        pars = ", ".join(
+            f"{k.replace('formula_', '')}={val}"
+            for k, val in p.items()
+            if k.startswith("formula_") and k != "formula_ref_source"
+        )
+        marker = " ★" if key == primary_key else ""
+        role = "主方案" if key == primary_key else "族内对照"
+        sens_rows.append(
+            "<tr>"
+            f"<td><strong>{v['label']}{marker}</strong></td>"
+            f"<td class='code'>{ftype}</td>"
+            f"<td class='code'>{FUNCTION_FORMS.get(ftype, '—')}</td>"
+            f"<td>{pars}</td><td>{role}</td></tr>"
+        )
+    sens_table = "\n".join(sens_rows)
+    sens_header = "<th>函数类型</th><th>公式</th><th>参数</th><th>角色</th>"
+    sens_hint = (
+        "族内对照为不同连续函数形态，自变量 x = 现价 / 全样本中位数。"
+        "★ 为主方案。函数定义与选择理由见「拟合」页。"
+    )
 
-    if not upper_list:
-        # 纯函数化：行=函数方案，列=函数类型/公式/参数/角色
-        FUNCTION_FORMS = {
-            "constant": "c", "reciprocal": "K/x", "rational": "c/(1+λx)",
-            "exponential": "c·exp(−λx)", "power": "c/(1+x)^α",
-            "logistic": "c/(1+exp(λ(x−x₀)))",
-            "gompertz": "c·exp(−b·exp(λ(x−x₀)))",
-            "probit": "c·(1−Φ(λ(x−x₀)))",
-        }
-        sens_rows = []
-        for key, v in variants.items():
-            p = v.get("params", {})
-            ftype = p.get("strategy.dynamic_floor.formula_type", "—")
-            pars = ", ".join(
-                f"{k.replace('formula_', '')}={val}"
-                for k, val in p.items()
-                if k.startswith("formula_") and k != "formula_ref_source"
-            )
-            marker = " ★" if key == primary_key else ""
-            role = "主方案" if key == primary_key else "族内对照"
-            sens_rows.append(
-                "<tr>"
-                f"<td><strong>{v['label']}{marker}</strong></td>"
-                f"<td class='code'>{ftype}</td>"
-                f"<td class='code'>{FUNCTION_FORMS.get(ftype, '—')}</td>"
-                f"<td>{pars}</td><td>{role}</td></tr>"
-            )
-        sens_table = "\n".join(sens_rows)
-        sens_header = "<th>函数类型</th><th>公式</th><th>参数</th><th>角色</th>"
-        sens_hint = (
-            "族内对照为不同连续函数形态，自变量 x = 现价 / 全样本中位数。"
-            "★ 为主方案。函数定义与选择理由见「拟合」页。"
-        )
-    else:
-        edges: list[tuple[float, float]] = [(0.0, upper_list[0])]
-        for lo, hi in itertools.pairwise(upper_list):
-            edges.append((lo, hi))
-        edges.append((upper_list[-1], 999.0))
-
-        sens_rows = []
-        for key, v in variants.items():
-            cells, unit = _param_cells(v, edges)
-            if unit == "static":
-                continue
-            marker = " ★" if key == primary_key else ""
-            sens_rows.append(
-                "<tr>"
-                f"<td><strong>{v['label']}{marker}</strong></td>"
-                + "".join(f"<td class='num'>{c}</td>" for c in cells)
-                + "</tr>"
-            )
-        sens_table = "\n".join(sens_rows)
-        sens_header = "".join(
-            (f"<th class='num'>&lt;{hi:g}</th>" if lo == 0 else f"<th class='num'>{lo:g}–{hi:g}</th>")
-            if hi < 999 else f"<th class='num'>≥{lo:g}</th>"
-            for lo, hi in edges
-        )
-        sens_hint = (
-            "单元格为该价格区间内的参数值（动态保证金率为占用比例 %，"
-            "倒金字塔分档为保底张数）；固定比例不分区间。★ 为主方案。"
-        )
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
         (_legend_name(primary["label"]), "primary", "#c0392b", 2),
