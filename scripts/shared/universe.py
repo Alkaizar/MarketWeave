@@ -115,3 +115,29 @@ def require_option_cache(symbol: str) -> Path:
             f"先跑：python scripts/options/preprocess_option_data.py --symbols {symbol}"
         )
     return path
+
+
+def ref_full_sample(symbol: str) -> float:
+    """参考价：ETF 日线收盘价中位数（全样本），供历史扫描脚本复用。
+
+    与 tune_function.ref_for 的无区间分支同源；集中在这里避免各脚本硬编码 REF 表。
+    """
+    import pandas as pd
+
+    path = require_data(symbol)
+    return round(float(pd.read_csv(path)["close"].median()), 4)
+
+
+def etf_code(symbol: str) -> str:
+    """Tushare ETF 代码（如 510300.SH），从 universe 读。"""
+    return entry(symbol)["etf_code"]
+
+
+def exchange(symbol: str) -> str:
+    """期权交易所（SSE/SZSE），从 universe 读。"""
+    return entry(symbol)["exchange"]
+
+
+def opt_code(symbol: str) -> str:
+    """期权标的代码（如 OP510300.SH），从 universe 读。"""
+    return entry(symbol)["opt_code"]

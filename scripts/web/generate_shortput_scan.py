@@ -13,6 +13,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import yaml
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
@@ -26,7 +28,10 @@ BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
 LEDGER = BT / "trial_ledger.json"
 OUTPUT = BT / "report_fit.html"
-SYMBOL_ORDER = ("510300", "510500", "159915")
+# 标的顺序从注册表读（新增标的无需改脚本）
+SYMBOL_ORDER = tuple(yaml.safe_load(
+    (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
+)["symbols"])
 
 # 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
 # 公式与 docs/options/tuning_system.md 6.4 一致。

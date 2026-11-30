@@ -15,23 +15,24 @@ from datetime import date
 from pathlib import Path
 
 import yaml
-from generate_report import FAVICON, NAV_CSS, build_nav
-from select_primary import absolute_score  # 选主口径的唯一真相源：g(r)×h(dd)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+# 跨目录 import 前先注入所有脚本目录（不依赖其他模块的副作用）
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
+
+from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
+from select_primary import absolute_score  # noqa: E402  选主口径的唯一真相源：g(r)×h(dd)
+from universe import name as _symbol_name  # noqa: E402
+from universe import symbols as _universe_symbols  # noqa: E402
+
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "report.html"
 REGISTRY = PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml"
 
 # 展示名与标的顺序统一从 universe 读（参数化，新增标的无需改脚本）
-if str(Path(__file__).parent / "shared") not in sys.path:
-    sys.path.insert(0, str(Path(__file__).parent / "shared"))
-from universe import name as _symbol_name  # noqa: E402
-from universe import symbols as _universe_symbols  # noqa: E402
 
 SYMBOL_NAMES = {s: _symbol_name(s) for s in _universe_symbols()}
 

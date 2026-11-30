@@ -11,13 +11,13 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from generate_report import FAVICON, NAV_CSS, build_nav  # 全站统一报头与导航样式
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
+from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402  全站统一报头与导航样式
+
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "multileg_data.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_multileg.html"
 

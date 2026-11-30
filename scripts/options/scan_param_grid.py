@@ -41,12 +41,11 @@ FIXED_RATIOS = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40, 0.50]
 
 
 def _bounds_for(symbol: str) -> list[float]:
-    """按标的价格带生成档位上界。"""
-    return {
-        "159915": [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0],
-        "510300": [3.0, 3.5, 4.0, 4.5, 5.0],
-        "510500": [5.0, 6.0, 7.0, 8.0],
-    }[symbol]
+    """按标的价格带生成档位上界（参考价 0.7~1.6 倍五档，参数化不硬编码）。"""
+    from universe import ref_full_sample
+
+    ref = ref_full_sample(symbol)
+    return [round(ref * m, 2) for m in (0.7, 0.9, 1.1, 1.3, 1.6)]
 
 
 def scan_symbol(symbol: str, preloaded=None) -> dict:

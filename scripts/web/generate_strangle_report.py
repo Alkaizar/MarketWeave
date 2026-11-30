@@ -7,13 +7,13 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from generate_report import FAVICON, NAV_CSS  # 全站共享导航样式
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
+from generate_report import FAVICON, NAV_CSS  # noqa: E402  全站共享导航样式
+
 DATA = PROJECT_ROOT / "outputs" / "backtest" / "strangle_scan.json"
 DYNAMIC_DATA = PROJECT_ROOT / "outputs" / "backtest" / "dynamic_ratio.json"
 OUTPUT = PROJECT_ROOT / "outputs" / "backtest" / "report_strangle_scan.html"

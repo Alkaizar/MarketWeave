@@ -5,7 +5,7 @@
 ## 流程
 
 1. 在 `scripts/experiments/strategy_experiments.py` 写实验函数，用 monkey-patch 临时替换策略方法。
-2. 跑对照，记录绩效与逐笔。效果超越基准才考虑固化进 `config/strategy_registry.yaml`。
+2. 跑对照，记录绩效与逐笔。效果超越基准才考虑固化进 `config/options/strategy_registry.yaml`。
 3.  results 由 `collect_experiments()` 输出，进 `report_data.json`，报告折叠区自动展示。
 4. 本目录写一篇记录，文件名 `YYYY-MM-DD_主题.md`，并追加到下方索引。
 

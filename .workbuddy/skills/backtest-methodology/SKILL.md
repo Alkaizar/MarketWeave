@@ -104,7 +104,7 @@ agent_created: true
 
 - `docs/tuning_system.md` —— **现状快照**：当前主方案、已验证结论、各检验覆盖范围与耗时、讨论中未落地的规范化框架（自变量/因变量/函数族/对照矩阵）
 - `docs/backtest_report.md` —— **权威流程**（怎么做）：目标函数、选主流程、方案注册规范、实验管理
-- `config/strategy_registry.yaml` —— 方案注册的唯一来源，primary 字段为准
+- `config/options/strategy_registry.yaml` —— 方案注册的唯一来源，primary 字段为准
 - `outputs/backtest/trial_ledger.json` —— 试验次数 N 的记账台账
 
 **先读现状再动手**：Skill 的流程是"应该怎么做"，项目文档是"已经做到哪、哪些坑踩过"。跳过现状直接按通用流程调，会重复已淘汰的方案（如 510500 的孤峰档位、超 50% 回撤的 logistic 参数）。

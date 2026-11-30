@@ -29,12 +29,12 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 DATA_ROOT = PROJECT_ROOT / "data"
 
-# 标的配置：ETF 代码、交易所、期权标的代码
-SYMBOL_CONFIG = {
-    "159915": {"etf": "159915.SZ", "exchange": "SZSE", "opt_code": "OP159915.SZ"},
-    "510300": {"etf": "510300.SH", "exchange": "SSE", "opt_code": "OP510300.SH"},
-    "510500": {"etf": "510500.SH", "exchange": "SSE", "opt_code": "OP510500.SH"},
-}
+# 标的配置从 universe 读（消除硬编码，新增标的不改脚本）
+from universe import etf_code, exchange, opt_code  # noqa: E402
+
+
+def symbol_config(sym: str) -> dict:
+    return {"etf": etf_code(sym), "exchange": exchange(sym), "opt_code": opt_code(sym)}
 
 try:
     import tushare as ts
@@ -94,7 +94,7 @@ def fetch_symbol_incremental(
     symbol: str, end: str, overlap_days: int, pro: object
 ) -> dict:
     """增量补充单个标的，返回校对与行数报告。"""
-    cfg = SYMBOL_CONFIG[symbol]
+    cfg = symbol_config(symbol)
     target = DATA_ROOT / symbol
     etf_path = target / "etf_daily.csv"
     contracts_path = target / "option_contracts.csv"

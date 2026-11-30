@@ -26,7 +26,8 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "logistic_optimized.json"
-REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
+from universe import option_symbols, ref_full_sample  # noqa: E402
+
 # 坐标下降的扫描范围与步长
 RANGES = {
     "c": (0.20, 0.80, 0.02),
@@ -49,7 +50,7 @@ def make_cfg(sym: str, p: dict, pre):
     cfg.strategy.dynamic_floor.enabled = True
     cfg.strategy.dynamic_floor.mode = "formula"
     cfg.strategy.dynamic_floor.formula_type = "logistic"
-    cfg.strategy.dynamic_floor.formula_ref = REF[sym]
+    cfg.strategy.dynamic_floor.formula_ref = ref_full_sample(sym)
     cfg.strategy.dynamic_floor.formula_c = p["c"]
     cfg.strategy.dynamic_floor.formula_lambda = p["lambda"]
     cfg.strategy.dynamic_floor.formula_x0 = p["x0"]
@@ -64,7 +65,7 @@ def grid_values(key: str) -> list[float]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--symbols", nargs="+", default=list(REF))
+    ap.add_argument("--symbols", nargs="+", default=option_symbols())
     args = ap.parse_args()
 
     out = {
@@ -73,7 +74,7 @@ def main() -> None:
             "method": "logistic 三参数多轮坐标下降，每轮全域扫描至收敛",
             "objective": "√[年化/(年化+5%) × 卡玛/(卡玛+1)]",
             "ranges": RANGES,
-            "reference_prices": REF,
+            "reference_prices": {s: ref_full_sample(s) for s in option_symbols()},
         },
         "symbols": {},
     }

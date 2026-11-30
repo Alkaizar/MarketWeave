@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import yaml
 from paths import CATEGORIES_YAML as CATEGORY_CONFIG
@@ -86,9 +87,17 @@ def load_categories() -> list[dict]:
     return categories
 
 
-def build_nav(active: str, symbols: list[str] | None = None) -> str:
-    """生成配置驱动的导航：总览入口 + 策略大类（多页自动带 hover/点击下拉）。"""
-    cfg = yaml.safe_load(CATEGORY_CONFIG.read_text(encoding="utf-8")) or {}
+def build_nav(
+    active: str,
+    symbols: list[str] | None = None,
+    config_path: Path | None = None,
+) -> str:
+    """生成配置驱动的导航：总览入口 + 策略大类（多页自动带 hover/点击下拉）。
+
+    config_path 可覆盖默认配置（测试用它注入临时配置）。
+    """
+    path = config_path or CATEGORY_CONFIG
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     home = cfg["home"]
     categories = sorted(cfg["categories"], key=lambda c: c.get("order", 999))
 

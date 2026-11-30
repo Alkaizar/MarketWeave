@@ -40,10 +40,12 @@ def score(perf) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--symbols", nargs="+", default=["510300", "510500"])
+    ap.add_argument("--symbols", nargs="+", default=["510300", "510500"],
+                    help="离散档位方案标的（函数化标的无 bands，跳过）")
     args = ap.parse_args()
 
     registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+    symbols = args.symbols
     out = {
         "meta": {
             "generated_at": date.today().isoformat(),
@@ -53,9 +55,13 @@ def main() -> None:
         "symbols": {},
     }
 
-    for sym in args.symbols:
+    for sym in symbols:
         reg = registry["symbols"][sym]
         pk = reg["primary"]
+        first_variant = reg["families"][0]["variants"][0]
+        if "strategy.dynamic_floor.bands" not in first_variant.get("params", {}):
+            print(f"[{sym}] 无离散 bands（已函数化），跳过")
+            continue
         proto = next(
             v for f in reg["families"] for v in f["variants"] if v["key"] == pk
         )

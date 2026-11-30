@@ -36,8 +36,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 BT = PROJECT_ROOT / "outputs" / "backtest"
 OUTPUT = BT / "function_forms.json"
 # 参考价 = 各标的全样本中位数（与现有档位口径一致：档位边界由全样本定）
-REF = {"510300": 3.834, "510500": 6.409, "159915": 2.380}
-SYMBOLS = ("510300", "510500", "159915")
+from universe import option_symbols, ref_full_sample  # noqa: E402
 
 # 每类函数的参数网格：2~3 参数，每参数 4~8 档值
 GRIDS = {
@@ -76,7 +75,7 @@ def make_cfg(sym: str, kind: str, params: dict, pre):
     cfg.strategy.dynamic_floor.enabled = True
     cfg.strategy.dynamic_floor.mode = "formula"
     cfg.strategy.dynamic_floor.formula_type = kind
-    cfg.strategy.dynamic_floor.formula_ref = REF[sym]
+    cfg.strategy.dynamic_floor.formula_ref = ref_full_sample(sym)
     cfg.strategy.dynamic_floor.formula_c = params["c"]
     cfg.strategy.dynamic_floor.formula_lambda = params.get("lambda", 1.0)
     cfg.strategy.dynamic_floor.formula_alpha = params.get("alpha", 1.0)
@@ -95,7 +94,7 @@ def param_combos(kind: str) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--symbols", nargs="+", default=list(SYMBOLS))
+    ap.add_argument("--symbols", nargs="+", default=option_symbols())
     args = ap.parse_args()
 
     out = {
@@ -103,7 +102,7 @@ def main() -> None:
             "generated_at": date.today().isoformat(),
             "method": "单一表达式函数族横向对比；x=现价/参考价；同数据同目标函数",
             "objective": "√[年化/(年化+5%) × 卡玛/(卡玛+1)]",
-            "reference_prices": REF,
+            "reference_prices": {s: ref_full_sample(s) for s in option_symbols()},
             "note": "参考价取全样本中位数（固定值），与现有离散档位口径一致；"
                     "本实验不改注册表/报告，仅验证函数化思路。",
         },
