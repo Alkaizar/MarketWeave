@@ -406,7 +406,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 .wrap {{ max-width:1180px; margin:0 auto; padding:52px 32px 76px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:16px; }}
-h1 {{ font-family:Georgia,"Songti SC",serif; font-size:50px; line-height:1.14; margin:0 0 14px; font-weight:700; letter-spacing:-1px; }}
+h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2; margin:0 0 14px; font-weight:700; }}
 .lede {{ font-size:18px; line-height:1.75; max-width:720px; color:#333; margin:0 0 40px; }}
 .rule {{ height:2px; background:var(--ink); }}
 .decision-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:6px 0 8px; }}

@@ -293,7 +293,7 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 {NAV_CSS}
 .wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 64px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }}
-h1 {{ font-family:Georgia,"Songti SC",serif; font-size:42px; line-height:1.16; margin:0 0 18px; font-weight:700; }}
+h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2; margin:0 0 18px; font-weight:700; }}
 .lede {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; }}
 .takeaway {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
   padding:14px 18px; margin:30px 0; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}

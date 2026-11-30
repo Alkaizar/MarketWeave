@@ -735,6 +735,8 @@ body {{ margin:0; padding:0; font-family:Arial,"PingFang SC","Microsoft YaHei",s
   background:var(--paper); color:var(--ink); }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
+.kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px;
+  color:var(--accent); text-transform:uppercase; margin-bottom:12px; }}
 h1 {{ font-family:Georgia,"Songti SC","Times New Roman",serif;
   font-size:36px; line-height:1.2; font-weight:700; margin:0 0 10px; }}
 /* 标题里的标的数字用无衬线，与正文/表格数字统一 */
@@ -828,8 +830,9 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <body>
 {nav}
 <div class="container">
+<div class="kicker">Short Put Rolling Backtest · Symbol Report</div>
 <h1>{page_title}</h1>
-<div class="subtitle">Short Put Rolling Backtest · 初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
+<div class="subtitle">初始资金 ¥1,000,000 · {first_day} ~ {last_day}（{n_days} 个交易日）· 生成于 {today}</div>
 
 <h2>回测结论<span class="en">Backtest Conclusion</span></h2>
 <div class="tldr">
@@ -1012,6 +1015,8 @@ body {{ margin:0; padding:0; font-family:Arial,"PingFang SC","Microsoft YaHei",s
   background:var(--paper); color:var(--ink); }}
 {NAV_CSS}
 .container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
+.kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px;
+  color:var(--accent); text-transform:uppercase; margin-bottom:12px; }}
 h1 {{ font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:36px;
   line-height:1.2; font-weight:700; margin:0 0 10px; }}
 h1 .num {{ font-family:Arial,sans-serif; }}
@@ -1047,8 +1052,9 @@ table.compare td.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 <body>
 {nav}
 <div class="container">
+<div class="kicker">Short Put · Specification Assessment</div>
 <h1><span class="num">{symbol}</span> 卖沽策略评估</h1>
-<div class="subtitle">科创50ETF · 数据区间 {data_start} ~ {data_end} · 生成于 {today}</div>
+<div class="subtitle">数据区间 {data_start} ~ {data_end} · 生成于 {today}</div>
 
 <div class="verdict">
 <div class="tag">ASSESSMENT RESULT</div>
@@ -1208,7 +1214,7 @@ body { margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"P
 .wrap { max-width:1180px; margin:0 auto; padding:48px 32px 72px; }
 .kicker { font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent);
   text-transform:uppercase; margin-bottom:18px; }
-h1 { font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:48px; line-height:1.16; margin:0 0 20px; font-weight:700; }
+h1 { font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:36px; line-height:1.2; margin:0 0 20px; font-weight:700; }
 .deck { font-size:18px; line-height:1.75; max-width:730px; color:#333; margin:0 0 18px; }
 .meta { font-family:Arial,sans-serif; font-size:11px; color:var(--muted); letter-spacing:.5px; margin-bottom:36px; }
 .kpis { display:grid; grid-template-columns:repeat(4,1fr); border-top:2px solid var(--ink);
