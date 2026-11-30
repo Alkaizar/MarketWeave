@@ -299,7 +299,8 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 .spike {{ color:#16705a; font-weight:700; }}
 .src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
-  h1 {{ font-size:26px; }} table {{ font-size:11px; }} }}
+  h1 {{ font-size:26px; }} table {{ font-size:11px; }}
+  .lede, .hint, .takeaway {{ overflow-wrap:anywhere; }} }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">

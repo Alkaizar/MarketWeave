@@ -234,7 +234,7 @@ def build_html() -> str:
     sections = [
         {
             "no": "01", "name": "卖沽", "en": "Short Put · Cash-Secured",
-            "desc": "现金担保卖出认沽，按价格带独立选参；参数平原法过滤孤峰，三标的独立回测互证。主方案按几何平均综合分选出。",
+            "desc": "现金担保卖出认沽，三标的各自函数化拟合、独立回测互证。平原检验过滤孤峰，按拟合分选定主方案。",
             "hero": _ratio(put_perfs[best_sym]["calmar_ratio"]),
             "hero_label": f"最优卡玛 · {best_sym}",
             "sub": f"平均收益 {avg_ret:+.1%}",
@@ -413,7 +413,7 @@ tr.total td {{ border-top:1px solid var(--ink); font-weight:700; }}
 
   <div class="verdict">
     <div class="verdict-kicker">依据 · The Evidence</div>
-    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，最优卡玛 {_ratio(put_perfs[best_sym]['calmar_ratio'])}（{best_sym}）。<strong>各标的独立选参、不可跨标的套用区间——参数平原法过滤孤峰后，主方案按收益与卡玛的几何平均综合分选出。</strong>{"三标的卡玛均低于 1，仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
+    <p>以上建议来自各标的回测定稿的主方案：三标的平均收益 {_pct(avg_ret)}、平均最大回撤 {_pct(avg_dd)}，最优卡玛 {_ratio(put_perfs[best_sym]['calmar_ratio'])}（{best_sym}）。<strong>各标的独立函数化拟合、参数不可跨标的套用——平原检验过滤孤峰后，按拟合分 g(r)×h(dd) 选定主方案。</strong>{"三标的卡玛均低于 1，仓位需保守。" if all(v['calmar_ratio'] < 1 for v in put_perfs.values()) else "部分标的卡玛达到或超过 1，仍需警惕尾部风险。"}</p>
   </div>
 
   <div class="entries-head"><h2>回测证据 · 卖沽研究入口</h2><span>点击卡片查看完整回测与参数扫描</span></div>

@@ -761,7 +761,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   h1 {{ font-size:24px; line-height:1.3; overflow-wrap:break-word; }}
   h2 {{ font-size:12px; margin:24px 0 10px; }}
   .subtitle {{ font-size:10px; line-height:1.6; overflow-wrap:anywhere; }}
-  .tldr p {{ font-size:13px; }}
+  .tldr p {{ font-size:13px; overflow-wrap:anywhere; }}
+  .note, .hint {{ overflow-wrap:anywhere; }}
   .cards {{ grid-template-columns:repeat(2,1fr); }}
   .card {{ padding:12px 10px 14px 0; }}
   .card:not(:first-child) {{ padding-left:10px; }}
@@ -927,17 +928,23 @@ def build_overview_html(kind: str) -> str:
             f"<td class='go'><a href='report_{sym}.html'>详情 →</a></td></tr>"
         )
 
-    # 策略族稳健性矩阵
-    common_keys = set.intersection(*(set(data["symbols"][s]["variants"]) for s in symbols))
+    # 函数横向矩阵：同一函数在三个标的上的收益（检验"哪个函数普适"）。
+    # 变体 key 带标的后缀（如 logistic_510300），按函数类型归一化后横向对比；
+    # 某标的未拟合该函数则留「—」，不编造数字。
+    by_kind: dict[str, dict[str, str | None]] = {}
+    for s in symbols:
+        for v in data["symbols"][s]["variants"].values():
+            kind = v.get("params", {}).get("strategy.dynamic_floor.formula_type", "—")
+            by_kind.setdefault(kind, {})[s] = _fmt_pct(v["perf"]["total_return"])
     matrix_rows = []
-    for key in sorted(common_keys):
+    for kind in sorted(by_kind):
         cells = "".join(
-            f"<td class='num {'pos' if data['symbols'][s]['variants'][key]['perf']['total_return'] >= 0 else 'neg'}'>"
-            f"{_fmt_pct(data['symbols'][s]['variants'][key]['perf']['total_return'])}</td>"
-            for s in symbols
+            f"<td class='num'>{by_kind[kind].get(s) or '—'}</td>" for s in symbols
         )
-        label = data["symbols"][symbols[0]]["variants"][key]["label"]
-        matrix_rows.append(f"<tr><td>{label}</td>{cells}</tr>")
+        marker = " ★" if all(
+            data["symbols"][s]["primary"].startswith(f"{kind}_") for s in symbols
+        ) else ""
+        matrix_rows.append(f"<tr><td>{kind}{marker}</td>{cells}</tr>")
     matrix_head = "".join(f"<th class='num'>{s}</th>" for s in symbols)
 
     # 关键发现
@@ -1070,7 +1077,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
 <div class="wrap">
   <div class="kicker">Short Put Rolling Backtest · Research Summary</div>
   <h1>ETF 期权卖沽移仓 · 多标的回测</h1>
-  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的按各自价格带独立设计档位，参数平原法复核稳健性。</div>
+  <div class="deck">现金担保卖出平值认沽，临近到期滚动移仓赚取时间价值。三个标的各自做连续函数拟合，平原检验复核稳健性。</div>
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
@@ -1096,10 +1103,10 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   </section>
 
   <section class="section mobile-hide" id="matrix">
-    <h2>稳健性矩阵</h2>
-    <p class="hint">同一参数组在各标的上的收益——检验"哪个策略族普适"</p>
+    <h2>函数横向矩阵</h2>
+    <p class="hint">同一函数在三个标的上的收益——检验"哪个函数形态普适"。★ 表示三标的均选它为主方案；「—」表示该标的未拟合此函数（回撤约束下无可行解或平原检验淘汰），不编造数字。</p>
     <table>
-      <thead><tr><th>参数组</th>{matrix_head}</tr></thead>
+      <thead><tr><th>函数</th>{matrix_head}</tr></thead>
       <tbody>{''.join(matrix_rows)}</tbody>
     </table>
   </section>
