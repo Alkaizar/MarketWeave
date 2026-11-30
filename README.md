@@ -74,22 +74,22 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 增量补全、新增标的与重建流程见 `docs/data_maintenance.md`；标的清单在 `config/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
 
-回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`，调参只改配置。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——绝对价格档位不可跨标的直接套用。探索性实验走 `scripts/experiments/strategy_experiments.py`，记录见 `research/experiments/`。
+回测报告的方案注册、参数调参与生成流程见 `docs/backtest_report.md`；策略族与参数组集中在 `config/strategy_registry.yaml`。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——函数化是标准化的必经之路，新标的直接走连续函数调参，不再设计离散档位。探索性研究资产在 `scripts/experiments/` 与 `research/experiments/`。
 
-**主方案选优方法**（2026-11-29 定稿，`scripts/select_primary.py`）：先用参数平原法过滤孤峰防过拟合——优先用调参局部 CV（`outputs/backtest/tuning_{symbol}.json`，真正衡量参数邻域稳定性），无调参证据时退回族内方案间 CV（代理指标）；再在最稳定族内按**绝对综合分**选主方案：
+**主方案选优方法**（2026-11-30 定稿，`scripts/select_primary.py`）：先用平原检验过滤孤峰防过拟合——优先用函数邻域 CV（证据在 `outputs/backtest/function_tuning_{symbol}.json`），再按**绝对综合分**在函数方案内选主；离散档位方案已全面移除，函数化优先于样本内最高分。评分：
 
 ```
-g(r) = max(0, 年化收益) / (max(0, 年化收益) + 0.05)
-f(c) = 卡玛 / (卡玛 + 1)
-score = √[ g(r) × f(c) ]                     几何平均
+g(r)  = max(0, 年化收益) / (max(0, 年化收益) + 0.05)
+h(dd) = exp(−(dd / 0.55)^2.5)              dd = |最大回撤|，Weibull 型
+score = g(r) × h(dd)                       乘法，无根号
 ```
 
-两个 Hill 函数把收益与卡玛映射到 [0,1]，**无归一化**——分数是绝对水平，可跨标的/跨时间比较。参考点：年化 5% 为合格线（得 0.5 分）、卡玛 1（收益覆盖最大回撤）得 0.5 分。**几何平均让短板自动获更高边际权重**：卡玛低时（如 0.14）卡玛的边际权重约为收益的 4 倍，自动偏向控风险；卡玛 >1 后收益变短板、权重反超——连续、无需分段。任一项为 0（负收益或负卡玛）总分 0。首页 KPI 也用同一公式选取最优标的。
+收益与回撤各进一次，消除旧公式 `√[g(r)×f(c)]`（`c=r/|dd|`）中"收益拿两票、回撤可以买"的耦合。参考点：年化 5% 得 0.5 分；0~10% 回撤几乎不扣分、40% 后加速重罚。**乘法让任一项趋 0 时总分趋 0**（两项都是必要条件），短板自动获高权重，无需人为定权重魔数。任一项为 0 总分 0。首页 KPI 也用同一公式选取最优标的。
 
 ### 工程能力
 
 - **数据分析**：期权链构建、定价与 Greeks、隐含波动率曲面、统计检验；缺数据时指标留空，不用估计值填充。
-- **策略回测**：卖沽三标的独立回测、参数平原复核与动态保证金档位；卖宽跨暂隐（口径待复核，脚本与数据保留，恢复见 `config/report_categories.yaml`）。引擎支持任意多腿组合。
+- **策略回测**：卖沽三标的独立回测、连续函数拟合（8 函数族）与平原检验；卖宽跨暂隐（口径待复核，脚本与数据保留，恢复见 `config/report_categories.yaml`）。引擎支持任意多腿组合。
 - **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。结构与扩展流程见 `docs/report_structure.md`。
 - **研究登记**：每条发现记录数据指纹、参数、假设与结果，登记入 `research/registry.csv`。
 
@@ -99,7 +99,7 @@ score = √[ g(r) × f(c) ]                     几何平均
 
 **https://zetaursae.github.io/MarketWeave/**
 
-回测结果 JSON 入库（约 3.6 MB，含暂隐的卖宽跨数据），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token；卖宽跨页面暂不生成（口径待复核）。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
+回测结果 JSON 入库（含暂隐的卖宽跨数据），HTML 报告由 GitHub Actions 用这些 JSON 重新生成并发布到 Pages——不接触原始数据或 API token；卖宽跨页面暂不生成（口径待复核）。仓库根目录 `index.html` 跳转到报告首页；数据或代码更新后 push 即自动重建报告。`outputs/backtest/report.md` 为过期文本版，勿引用。
 
 ### 每日自动更新
 
