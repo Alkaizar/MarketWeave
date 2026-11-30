@@ -118,16 +118,19 @@ def test_all_strategy_categories_have_identical_structure() -> None:
     )
     cats = cfg["categories"]
     assert len(cats) >= 1  # 卖宽跨暂隐时只剩卖沽一类
-    # 每个现存大类 5 页（总览 + 三标的 + 专项页：卖沽拟合/卖宽跨扫描）；组合页已彻底删除
+    # 每个现存大类结构：总览 + N 个标的页 + 专项页（卖沽拟合/卖宽跨扫描）
+    # 标的数从注册表读，新增标的（如 510050）自动适配，不硬编码页数
+    import yaml
+    reg_path = Path(__file__).resolve().parents[2] / "config" / "options" / "strategy_registry.yaml"
+    reg = yaml.safe_load(reg_path.read_text(encoding="utf-8"))
+    n_symbols = len(reg["symbols"])
     structures = []
     for cat in cats:
         pages = cat["pages"]
-        assert len(pages) == 5
-        roles = [p["key"].split("_")[-1] for p in pages[:4]]
-        assert all(
-            r in ("510300", "510500", "159915", "overview") for r in roles
-        )
-        # 第 5 页是专项页：卖沽已改为「拟合」(fit)，卖宽跨仍为扫描 (scan)
+        assert len(pages) == n_symbols + 2, f"{cat['key']} 页数与标的不匹配"
+        roles = [p["key"].split("_")[-1] for p in pages[1:-1]]
+        assert all(r in reg["symbols"] for r in roles), f"未知标的页: {roles}"
+        # 末页是专项页：卖沽已改为「拟合」(fit)，卖宽跨仍为扫描 (scan)
         assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
         structures.append(tuple(
             k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")
@@ -144,7 +147,10 @@ def test_detail_pages_have_same_chapter_structure() -> None:
     import re
     bt = Path(__file__).resolve().parents[2] / "outputs" / "backtest"
     expected = ["回测结论", "风险收益", "函数对照", "权益曲线", "策略规则", "方法边界"]
-    for symbol in ("510300", "510500", "159915"):
+    import yaml
+    reg_path = Path(__file__).resolve().parents[2] / "config" / "options" / "strategy_registry.yaml"
+    reg = yaml.safe_load(reg_path.read_text(encoding="utf-8"))
+    for symbol in reg["symbols"]:
         filename = f"report_{symbol}.html"
         html = (bt / filename).read_text(encoding="utf-8")
         chapters = re.findall(r"<h2[^>]*>(.*?)</h2>", html, re.S)

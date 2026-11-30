@@ -125,13 +125,13 @@ def _run_window(
 
     # 函数化评分：从调参证据读取 score/CV，供报告按 score 排序展示。
     # 数据链标准化：score 的真相源是 function_tuning_{symbol}.json，不在报告里重算。
-    # 510300 全区间视图用备份的全样本调参证据（默认共同区间用新证据）
-    tuning_name = (
-        f"function_tuning_{symbol}_full.json"
-        if symbol == ALT_SYMBOL and start is None
-        else f"function_tuning_{symbol}.json"
+    # 双区间标的的全区间视图：优先用全样本调参证据备份；未做全样本调参时
+    # 退回主证据（分数仅供参考，口径差异在页面注明）。
+    default_tuning = OUTPUT.parent / f"function_tuning_{symbol}.json"
+    full_tuning = OUTPUT.parent / f"function_tuning_{symbol}_full.json"
+    tuning_path = (
+        full_tuning if start is None and full_tuning.exists() else default_tuning
     )
-    tuning_path = OUTPUT.parent / tuning_name
     tuning_scores: dict[str, dict] = {}
     # 全族调参摘要：供详情页「拟合说明」展示选中 vs 落选的分数与平原对比。
     # 落选函数不在注册表里，但它们是"为什么选这个"的关键证据。
@@ -244,11 +244,21 @@ def _run_window(
 # 全区间数据存 alt_window 供详情页切换查看（默认共同区间）。
 COMMON_START = "20220919"
 COMMON_END = "20261127"
-ALT_SYMBOL = "510300"
+def is_tuning_window(reg: dict) -> bool:
+    """按调参区间定标的标的（ref_source=median_tuning_window）需双区间视图。
+
+    不硬编码标的：新增标的只要按区间调参，自动纳入共同区间口径。
+    """
+    variants = reg["families"][0]["variants"]
+    return any(
+        v.get("params", {}).get("strategy.dynamic_floor.formula_ref_source")
+        == "median_tuning_window"
+        for v in variants
+    )
 
 
 def build_symbol(symbol: str, registry: dict) -> dict:
-    if symbol == ALT_SYMBOL:
+    if is_tuning_window(registry):
         print(f"  [{symbol}] 两套区间：默认共同区间 + 全区间备选")
         common = _run_window(symbol, registry, start=COMMON_START, end=COMMON_END)
         full = _run_window(symbol, registry)
@@ -270,13 +280,15 @@ def main(argv: list[str] | None = None) -> int:
     registry = load_registry()
     symbols = args.symbols or list(registry["symbols"].keys())
 
-    data = {
-        "meta": {
-            "generated_at": date.today().isoformat(),
-            "registry": "config/options/strategy_registry.yaml",
-            "margin_basis": "上交所ETF期权公式 + 券商上浮20%",
-        },
-        "symbols": {},
+    # 指定 --symbols 且用默认输出时，保留已有其他标的，避免单标的覆盖全表
+    data = {"meta": {}, "symbols": {}}
+    if args.symbols and args.output == OUTPUT and OUTPUT.exists():
+        existing = json.loads(OUTPUT.read_text(encoding="utf-8"))
+        data["symbols"] = existing.get("symbols", {})
+    data["meta"] = {
+        "generated_at": date.today().isoformat(),
+        "registry": "config/options/strategy_registry.yaml",
+        "margin_basis": "上交所ETF期权公式 + 券商上浮20%",
     }
     for symbol in symbols:
         print(f"\n=== {symbol} ===")

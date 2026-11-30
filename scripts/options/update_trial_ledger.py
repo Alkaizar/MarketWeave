@@ -27,11 +27,11 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
     if str(_d) not in sys.path:
         sys.path.insert(0, str(_d))
 BT = PROJECT_ROOT / "outputs" / "backtest"
-SYMBOLS = ("159915", "510300", "510500")
 
 
 def main() -> None:
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
+    symbols = list(report["symbols"])  # 从报告数据读，新增标的自动纳入
     out = {
         "meta": {
             "generated_at": date.today().isoformat(),
@@ -49,7 +49,7 @@ def main() -> None:
         "symbols": {},
     }
 
-    for sym in SYMBOLS:
+    for sym in symbols:
         s = report["symbols"][sym]
         primary = s["primary"]
 

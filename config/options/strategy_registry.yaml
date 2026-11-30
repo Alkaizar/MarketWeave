@@ -35,7 +35,7 @@ symbols:
           strategy.dynamic_floor.formula_b: 2.25
           strategy.dynamic_floor.formula_lambda: 3.0
           strategy.dynamic_floor.formula_x0: 1.0
-    benchmarks: &id001
+    benchmarks: &id002
     - key: atm_roll
       label: ATM 移仓（无净贷记）
       description: 与主方案相同张数规则，但关闭净贷记约束
@@ -104,7 +104,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.45
           strategy.dynamic_floor.formula_lambda: 1.1
           strategy.dynamic_floor.formula_x0: 1.05
-    benchmarks:
+    benchmarks: &id001
     - key: atm_roll
       label: ATM 移仓（无净贷记）
       description: 与主方案相同张数规则，但关闭净贷记约束
@@ -210,4 +210,107 @@ symbols:
     - key: buy_hold
       label: ETF 买入持有
       description: 从期权首日起，按首日收盘价买入 ETF 持有至末日
-benchmarks: *id001
+  '510050':
+    primary: gompertz_510050
+    report_variants:
+    - gompertz_510050
+    - constant_510050
+    - rational_510050
+    - exponential_510050
+    - power_510050
+    - logistic_510050
+    - probit_510050
+    families:
+    - key: dynamic_floor
+      label: 动态保证金率（函数化）
+      description: 以连续函数按标的价格设定保证金占用率：x=现价/全样本中位数，函数单调递减（价高仓低），80% 保证金为硬顶。族内对照为不同函数形态。
+      variants:
+      - key: constant_510050
+        label: Constant 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6237，年化 +13.69%、回撤 -26.47%；邻域CV 0.027，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: constant
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.2
+      - key: rational_510050
+        label: Rational 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6249，年化 +11.65%、回撤 -23.00%；邻域CV 0.011，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: rational
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.35
+          strategy.dynamic_floor.formula_lambda: 1.0
+      - key: exponential_510050
+        label: Exponential 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6234，年化 +12.18%、回撤 -24.21%；邻域CV 0.038，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: exponential
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.3
+          strategy.dynamic_floor.formula_lambda: 0.5
+      - key: power_510050
+        label: Power 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6284，年化 +11.88%、回撤 -23.01%；邻域CV 0.007，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: power
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.25
+          strategy.dynamic_floor.formula_alpha: 0.5
+      - key: logistic_510050
+        label: Logistic 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6289，年化 +11.91%、回撤 -23.01%；邻域CV 0.006，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: logistic
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.35
+          strategy.dynamic_floor.formula_lambda: 0.5
+          strategy.dynamic_floor.formula_x0: 1.05
+      - key: gompertz_510050
+        label: Gompertz 函数化拟合
+        role: primary
+        note: 函数化调参(tune_function.py)：新评分 0.6291，年化 +11.92%、回撤 -23.01%；邻域CV 0.013，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: gompertz
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.3
+          strategy.dynamic_floor.formula_b: 0.5
+          strategy.dynamic_floor.formula_lambda: 0.5
+          strategy.dynamic_floor.formula_x0: 0.9
+      - key: probit_510050
+        label: Probit 函数化拟合
+        role: peer
+        note: 函数化调参(tune_function.py)：新评分 0.6276，年化 +12.47%、回撤 -24.22%；邻域CV 0.003，已通过平原检验
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: probit
+          strategy.dynamic_floor.formula_ref_source: median_tuning_window
+          strategy.dynamic_floor.formula_ref: 2.716
+          strategy.dynamic_floor.formula_c: 0.35
+          strategy.dynamic_floor.formula_lambda: 0.5
+          strategy.dynamic_floor.formula_x0: 1.15
+    benchmarks: *id001
+benchmarks: *id002

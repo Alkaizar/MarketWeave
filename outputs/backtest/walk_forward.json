@@ -91,6 +91,35 @@
       },
       "both_positive": true,
       "min_segment_return": 0.105861
+    },
+    "510050": {
+      "primary": "gompertz_510050",
+      "split_date": "2024-10-28",
+      "full": {
+        "total_return": 0.603543,
+        "annualized_return": 0.119243,
+        "max_drawdown": -0.230128,
+        "calmar_ratio": 0.5182,
+        "total_trades": 52
+      },
+      "segments": {
+        "first_half": {
+          "total_return": 0.426757,
+          "annualized_return": 0.037228,
+          "max_drawdown": -0.601919,
+          "calmar_ratio": 0.0618,
+          "total_trades": 115
+        },
+        "second_half": {
+          "total_return": 0.331367,
+          "annualized_return": 0.147349,
+          "max_drawdown": -0.169895,
+          "calmar_ratio": 0.8673,
+          "total_trades": 26
+        }
+      },
+      "both_positive": true,
+      "min_segment_return": 0.331367
     }
   }
 }

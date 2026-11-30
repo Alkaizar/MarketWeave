@@ -26,6 +26,7 @@ categories:
       - {key: shortput_overview, label: 总览, file: report_shortput.html}
       - {key: shortput_510300, label: "510300", file: report_510300.html}
       - {key: shortput_510500, label: "510500", file: report_510500.html}
+      - {key: shortput_510050, label: "510050", file: report_510050.html}
       - {key: shortput_159915, label: "159915", file: report_159915.html}
       - {key: fit, label: 拟合, file: report_fit.html}
 

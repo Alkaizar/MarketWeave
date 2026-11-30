@@ -57,7 +57,7 @@ def main() -> None:
         "symbols": {},
     }
 
-    for symbol in ("159915", "510300", "510500"):
+    for symbol in report["symbols"]:  # 从报告数据读，新增标的自动纳入
         s = report["symbols"][symbol]
         primary = s["primary"]
         variant = next(
