@@ -47,14 +47,27 @@ def floor_params_from_registry(registry: dict, sym: str, primary: str) -> Dynami
     fam = registry["symbols"][sym]["families"][0]
     variant = next(v for v in fam["variants"] if v["key"] == primary)
     p = variant["params"]
-    # 复刻 build_report_data.apply_params 对 bands 的反序列化
-    bands = p["strategy.dynamic_floor.bands"]
+    # 复刻 build_report_data.apply_params：band 模式反序列化 bands，
+    # formula 模式带全部函数参数（Gompertz/Logistic 等主方案需要）
     from optionlab.backtest.config import BandParams
-    return DynamicFloorParams(
-        enabled=p["strategy.dynamic_floor.enabled"],
-        mode=p["strategy.dynamic_floor.mode"],
-        bands=[BandParams(upper=b["upper"], ratio=b["ratio"]) for b in bands],
-    )
+
+    kwargs = {
+        "enabled": p["strategy.dynamic_floor.enabled"],
+        "mode": p["strategy.dynamic_floor.mode"],
+    }
+    if "strategy.dynamic_floor.bands" in p:
+        kwargs["bands"] = [
+            BandParams(upper=b["upper"], ratio=b["ratio"])
+            for b in p["strategy.dynamic_floor.bands"]
+        ]
+    for key in (
+        "formula_type", "formula_ref", "formula_ref_source", "formula_c",
+        "formula_lambda", "formula_alpha", "formula_x0", "formula_b", "formula_k",
+    ):
+        fk = f"strategy.dynamic_floor.{key}"
+        if fk in p:
+            kwargs[key] = p[fk]
+    return DynamicFloorParams(**kwargs)
 
 
 def pick_atm_put(snap: pd.DataFrame, contracts: pd.DataFrame, spot: float, asof: int):

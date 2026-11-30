@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30T06:42:24+08:00",
+    "generated_at": "2026-11-30T11:25:44+08:00",
     "snapshot_date": "20261127",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
     "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
@@ -66,15 +66,15 @@
     "159915": {
       "spot": 2.471,
       "change_pct": 0.11456923770861516,
-      "primary": "dyn_pyramid_24_04",
-      "primary_label": "动态保证金率 24%→0%（衰减0.4）",
+      "primary": "gompertz_159915",
+      "primary_label": "Gompertz 非对称衰减（全域调参）",
       "performance": {
-        "annualized_return": 0.061217,
-        "max_drawdown": -0.428715,
-        "calmar_ratio": 0.1428
+        "annualized_return": 0.054208,
+        "max_drawdown": -0.367202,
+        "calmar_ratio": 0.1476
       },
-      "equity": 1282817.0,
-      "floor_ratio": 0.096,
+      "equity": 1247678.0,
+      "floor_ratio": 0.0441,
       "atm": {
         "ts_code": "90008322.SZ",
         "name": "创业板ETF沽12月2450",
@@ -84,11 +84,11 @@
         "pre_settle": 0.2858
       },
       "collateral_per_contract": 6622.08,
-      "floor_count": 18,
-      "cap_count": 154,
-      "recommended_min_count": 18,
+      "floor_count": 8,
+      "cap_count": 150,
+      "recommended_min_count": 8,
       "premium_per_contract": 1190.0,
-      "premium_total": 21420.0,
+      "premium_total": 9520.0,
       "status": "ok"
     }
   }

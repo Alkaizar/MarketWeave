@@ -52,13 +52,19 @@ class DynamicFloorParams(BaseModel):
     # 函数族参数（mode=formula 时按 formula_type 选用）
     formula_type: str = Field(
         default="reciprocal",
-        pattern=r"^(reciprocal|constant|rational|exponential|power|logistic)$",
+        pattern=(
+            r"^(reciprocal|constant|rational|exponential|power|logistic|"
+            r"gompertz|probit)$"
+        ),
     )
     formula_ref: float = Field(default=1.0, gt=0)  # 参考价：x = spot / formula_ref
+    formula_ref_source: str = Field(default="")  # 来源声明，如 median_full_sample；
+                                                  # 仅审计用，不参与计算
     formula_c: float = Field(default=0.2, gt=0)  # 上限/尺度
     formula_lambda: float = Field(default=1.0, gt=0)  # 衰减率
     formula_alpha: float = Field(default=1.0, gt=0)  # 幂指数
-    formula_x0: float = Field(default=1.0, gt=0)  # logistic 拐点
+    formula_x0: float = Field(default=1.0, gt=0)  # logistic/gompertz/probit 拐点
+    formula_b: float = Field(default=1.0, gt=0)  # gompertz 内层尺度
 
     @field_validator("bands")
     @classmethod

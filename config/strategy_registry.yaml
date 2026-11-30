@@ -11,11 +11,12 @@
 
 symbols:
   '159915':
-    primary: dyn_pyramid_24_04
+    primary: gompertz_159915
     report_variants:
     - dyn_pyramid_20_04
     - dyn_pyramid_23_04
     - dyn_pyramid_24_04
+    - gompertz_159915
     - dyn_pyramid_20_05
     - count_pyramid_50
     - count_linear_30
@@ -75,7 +76,7 @@ symbols:
             ratio: 0.0
       - key: dyn_pyramid_24_04
         label: 动态保证金率 24%→0%（衰减0.4）
-        role: primary
+        role: sensitivity
         note: 精细调参(加密扫描+综合分)最优稳定点：底档24%，位于23.25~24%连续高原顶点；综合分0.3377、年化+6.12%、回撤-42.87%、卡玛0.1428，收益与回撤同时改善
         params:
           strategy.dynamic_floor.enabled: true
@@ -169,6 +170,20 @@ symbols:
             ratio: 0.0
           - upper: 999.0
             ratio: 0.0
+      - key: gompertz_159915
+        label: Gompertz 非对称衰减（全域调参）
+        role: primary
+        note: 函数化调参(tune_function.py)定稿方案：c=0.55, b=2.25, λ=3.0, x0=1.0；新评分score=g(r)×h(dd)下0.3614（离散方案0.3219），年化+5.42%、回撤-36.72%（离散-42.87%）；回撤缓冲带内、邻域CV=0.101平原(75%阈值)；参数量4
+        params:
+          strategy.dynamic_floor.enabled: true
+          strategy.dynamic_floor.mode: formula
+          strategy.dynamic_floor.formula_type: gompertz
+          strategy.dynamic_floor.formula_ref_source: median_full_sample
+          strategy.dynamic_floor.formula_ref: 2.380
+          strategy.dynamic_floor.formula_c: 0.55
+          strategy.dynamic_floor.formula_b: 2.25
+          strategy.dynamic_floor.formula_lambda: 3.0
+          strategy.dynamic_floor.formula_x0: 1.0
     - key: count_by_price
       label: 倒金字塔分档
       description: 按标的价格区间指定保底张数，价格越低张数越多（越跌越加），4.0以上0张

@@ -41,6 +41,37 @@ def _load(name: str) -> dict:
     return json.loads((BT / name).read_text(encoding="utf-8"))
 
 
+def display_bands(variant: dict, spot: float) -> list[dict]:
+    """取方案展示用价格档位。
+
+    band 模式直接用注册表档位；formula 模式在标的价格范围采样函数值，
+    生成等价的展示区间表（当前比例与 advice 一致）。
+    """
+    params = variant["params"]
+    if "strategy.dynamic_floor.bands" in params:
+        return params["strategy.dynamic_floor.bands"]
+    from optionlab.backtest.config import DynamicFloorParams
+    from optionlab.backtest.contracts import resolve_floor
+
+    kwargs = {
+        "enabled": True,
+        "mode": "formula",
+        "formula_type": params["strategy.dynamic_floor.formula_type"],
+        "formula_ref": params["strategy.dynamic_floor.formula_ref"],
+    }
+    for key in ("formula_c", "formula_lambda", "formula_alpha", "formula_x0", "formula_b"):
+        fk = f"strategy.dynamic_floor.{key}"
+        if fk in params:
+            kwargs[key] = params[fk]
+    cfg = DynamicFloorParams(**kwargs)
+    ref = cfg.formula_ref
+    # 覆盖标的常见价格范围：0.5~1.8 倍参考价，8 档
+    points = [round(ref * x, 3) for x in (0.5, 0.7, 0.85, 1.0, 1.15, 1.3, 1.5, 1.8)]
+    return [{"upper": p, "ratio": round(resolve_floor(p - 1e-6, cfg), 4)} for p in points] + [
+        {"upper": 999.0, "ratio": 0.0}
+    ]
+
+
 def band_table(bands: list[dict], spot: float) -> str:
     """渲染方案的价格区间→比例表，当前点位所在档高亮。"""
     rows = []
@@ -102,7 +133,7 @@ def build_html() -> str:
             primary = a["primary"]
             fam = registry["symbols"][sym]["families"][0]
             variant = next(v for v in fam["variants"] if v["key"] == primary)
-            bands = variant["params"]["strategy.dynamic_floor.bands"]
+            bands = display_bands(variant, a["spot"])
 
             if a.get("status") != "ok":
                 decision_cells.append(

@@ -230,7 +230,7 @@ def test_resolve_floor_function_forms() -> None:
     common = dict(enabled=True, mode="formula", formula_ref=2.0, formula_c=0.4,
                   formula_lambda=1.0, formula_alpha=1.5, formula_x0=1.0)
     xs = [0.5, 1.0, 2.0, 4.0, 8.0]
-    for kind in ("rational", "exponential", "power", "logistic"):
+    for kind in ("rational", "exponential", "power", "logistic", "gompertz", "probit"):
         cfg = DynamicFloorParams(formula_type=kind, **common)
         vals = [resolve_floor(x, cfg) for x in xs]
         assert all(a >= b for a, b in itertools.pairwise(vals)), kind
@@ -245,6 +245,10 @@ def test_resolve_floor_function_forms() -> None:
     assert resolve_floor(2.0, cfg) == pytest.approx(0.4 / (1 + math.exp(0)))
     cfg = DynamicFloorParams(formula_type="constant", **common)
     assert resolve_floor(6.0, cfg) == 0.4
+    cfg = DynamicFloorParams(formula_type="gompertz", **common)
+    assert resolve_floor(2.0, cfg) == pytest.approx(0.4 * math.exp(-1.0))
+    cfg = DynamicFloorParams(formula_type="probit", **common)
+    assert resolve_floor(2.0, cfg) == pytest.approx(0.4 * 0.5)
 
 
 def test_resolve_count() -> None:

@@ -75,6 +75,13 @@ def resolve_floor(spot: float, config: DynamicFloorParams) -> float:
         if config.formula_type == "logistic":
             # c / (1 + exp(λ(x−x₀)))：S 型，前缓后陡
             return c / (1 + math.exp(lam * (x - config.formula_x0)))
+        if config.formula_type == "gompertz":
+            # c·exp(−b·exp(λ(x−x₀)))：非对称 S 型，下降快尾部慢
+            return c * math.exp(-config.formula_b * math.exp(lam * (x - config.formula_x0)))
+        if config.formula_type == "probit":
+            # c·(1−Φ(λ(x−x₀)))：薄尾对称 S 型
+            z = lam * (x - config.formula_x0)
+            return c * 0.5 * math.erfc(z / math.sqrt(2))
         raise ValueError(f"未知 formula_type: {config.formula_type}")
     raise ValueError(f"未知动态下限模式: {config.mode}")
 
