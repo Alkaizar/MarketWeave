@@ -68,7 +68,9 @@ def _sigma_series(df: pd.DataFrame, window: int) -> pd.Series:
     return df["close"].rolling(window, min_periods=window).std()
 
 
-def _grid_lines(center: float, step: float, upper: float, lower: float, n: int) -> tuple[float, float]:
+def _grid_lines(
+    center: float, step: float, upper: float, lower: float, n: int
+) -> tuple[float, float]:
     """可触发的最高/最低格线（以 center 为 0 格）。"""
     up = min(int(np.floor((upper - center) / step)), n)
     down = min(int(np.floor((center - lower) / step)), n)

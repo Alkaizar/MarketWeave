@@ -16,8 +16,12 @@ import itertools
 import json
 import math
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas as pd
 from statistics import NormalDist
 
 import numpy as np
@@ -47,7 +51,7 @@ def build_trials(cfg: dict) -> list[tuple[str, SignalParams]]:
     keys = ["center", "step_type", "bands", "sizing", "init_position"]
     trials = []
     for combo in itertools.product(*[s[k] for k in keys]):
-        spec = dict(zip(keys, combo))
+        spec = dict(zip(keys, combo, strict=True))
         # boll_mid 与 ma20 中心线相同 → 强制 sigma_2 带以形成真实差异，并去重
         dedup = dict(spec)
         if dedup["center"] == "boll_mid":
@@ -154,7 +158,10 @@ def main() -> None:
                 r2 = run_one(is_df, p2, setup, f"neighbor_{k}_{vals[j]}")
                 neighbor_metrics.append(r2["metrics"]["calmar"])
     cv = float(np.std(neighbor_metrics) / np.mean(neighbor_metrics)) if neighbor_metrics else 0.0
-    worst_ratio = float(min(neighbor_metrics) / primary["metrics"]["calmar"]) if neighbor_metrics else 1.0
+    worst_ratio = (
+        float(min(neighbor_metrics) / primary["metrics"]["calmar"])
+        if neighbor_metrics else 1.0
+    )
     plat = cfg["selection"]["plateau"]
     plateau_pass = bool(cv <= plat["cv_max"] and worst_ratio >= plat["worst_neighbor_ratio"])
 
@@ -171,7 +178,7 @@ def main() -> None:
 
     payload = {
         "meta": {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "generated_by": "scripts/etf/etf_grid_study.py",
             "family": cfg["family"],
             "symbol": setup.symbol,
