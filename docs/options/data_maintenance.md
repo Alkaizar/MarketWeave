@@ -67,6 +67,8 @@ python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510310 
 rm data/_exchange_cache/SSE_opt_daily.csv   # 或 SZSE
 # 2. 带 --full 重跑
 python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 --full
+# 3. 重建期权回测缓存（必须，否则回测走全表扫描慢约 15 倍）
+python scripts/options/preprocess_option_data.py --symbols 510300 --force
 ```
 
 重建会覆盖对应标的的三张表；操作前建议先备份 `data/{symbol}/` 目录。
@@ -79,6 +81,7 @@ python scripts/options/fetch_all_etf_options.py --end 20261127 --symbols 510300 
 | `scripts/options/audit_data.py` | 完整性审计，支持 `--symbols` 覆盖标的 | 维护中 |
 | `scripts/options/fetch_incremental.py` | 旧版增量补数（重叠校对） | 兼容保留，优先用主入口 |
 | `scripts/options/fetch_data.py` | 旧版单标的全量重建 | 兼容保留，优先用主入口 |
+| `scripts/options/preprocess_option_data.py` | 生成回测预处理缓存 `derived/put_prepared_{symbol}.parquet` | 维护中，回测前必跑 |
 
 ## 六、已知接口陷阱
 

@@ -11,25 +11,42 @@
 ```text
 MarketWeave/
 ├─ pyproject.toml            # 依赖、ruff、pytest 配置
-├─ config/options/default.yaml       # 标的、分析参数、路径配置
+├─ config/
+│  ├─ options/               # 期权配置（标的清单、回测参数、策略注册表）
+│  ├─ shared/                # 跨窗口配置（报告导航 report_categories.yaml）
+│  └─ etf/                   # ETF 现货策略配置（预留）
 ├─ data/                     # 原始数据（不入库，README 与审计摘要入库）
-├─ derived/                  # 清洗缓存 parquet（不入库）
+├─ derived/                  # 期权预处理缓存 parquet（不入库）
 ├─ src/optionlab/
 │  ├─ config.py              # 配置加载与校验
 │  ├─ io/                    # CSV 读取、日期归一、缓存读写
 │  ├─ schema/                # 字段定义与数据校验
 │  ├─ analytics/             # 期权链、定价、IV、Greeks、曲面、统计
 │  ├─ strategy/              # 组合构建与收益风险
+│  ├─ backtest/              # 期权回测引擎与策略
 │  ├─ pipeline.py            # load → validate → analyze → export
 │  └─ cli.py                 # 命令行入口
 ├─ research/
 │  ├─ registry.csv           # 研究发现索引
-│  └─ findings/              # 逐条发现记录（假设、数据指纹、参数、结果）
-├─ outputs/paper_ready/      # 导出素材：矢量图、统计 JSON
+│  ├─ findings/              # 逐条发现记录
+│  └─ experiments/           # 探索性研究记录
+├─ outputs/
+│  ├─ backtest/              # 期权回测 JSON 与报告 HTML
+│  ├─ etf/                   # ETF 现货策略产物（预留）
+│  └─ paper_ready/           # 导出素材：矢量图、统计 JSON
 ├─ notebooks/                # 探索性分析，稳定后迁入 src
-├─ scripts/                  # fetch_data.py、audit_data.py
-├─ tests/                    # 单测，使用合成数据，不依赖原始 CSV
-└─ docs/                     # 数据字典、模型假设、账户口径与工程缺陷记录
+├─ scripts/                  # 按窗口分层
+│  ├─ options/               # 期权取数/调参/回测/扫描脚本
+│  ├─ web/                   # 页面生成器
+│  ├─ shared/                # 共享内核（标的清单、路径、导航样式）
+│  └─ etf/                   # ETF 现货策略脚本（预留）
+├─ tests/
+│  ├─ options/               # 期权测试
+│  ├─ etf/                   # ETF 现货测试（预留）
+│  └─ shared/                # 共用测试
+└─ docs/
+   ├─ options/               # 期权方法、口径、工程笔记
+   └─ etf_spot/              # ETF 现货策略文档（预留）
 ```
 
 ## 环境

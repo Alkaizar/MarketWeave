@@ -91,7 +91,7 @@ python scripts/options/generate_advice.py                 # 生成开仓建议
 
 - **方案**：`report_data.json` 的 primary（已定稿主方案）
 - **权益**：该方案回测末日权益（策略运行到今天的应有资金）
-- **策略比例**：`resolve_floor(spot, dynamic_floor.bands)`，与回测同源
+- **策略比例**：`resolve_floor(spot, floor_cfg)`，与回测同源；`floor_cfg` 由注册表 primary 参数构造，含 band/formula 两种模式（当前三标的均为 formula，如 510300 的 ref=4.004、λ=1.6）。见 `scripts/options/generate_advice.py`。
 - **ATM 认沽**：feed 的 `option_contracts.csv` 中最近到期月、|K−spot| 最小的认沽合约
 - **保证金/张**：`Contract.collateral_per_contract`（上交所公式 + margin_buffer），与回测同源
 - **建议张数**：`min(int(equity × floor_ratio ÷ collateral), 80%权益可担保张数)`

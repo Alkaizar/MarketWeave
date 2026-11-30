@@ -5,7 +5,9 @@
 命名：`etf_<strategy>_*.py`，例如 `etf_grid_backtest.py`、`etf_trend_backtest.py`。
 
 共用内核从 `scripts/shared/` 读：
-- `universe.py` — 标的清单（用 `symbols("spot")` 或 `symbols()` 取现货标的）
+- `universe.py` — 标的清单。ETF 现货标的需在 `config/options/etf_universe.yaml`
+  中给条目加 `strategy: spot`（或 `both`），然后用 `symbols("spot")` 取；
+  当前 9 个标的均为默认 options，新增现货标的后再调该接口
 - `paths.py` — 输出目录 `ETF_OUT`
 
 约定：

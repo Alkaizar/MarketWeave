@@ -124,15 +124,15 @@ data/
 
 ## 取数与补数脚本
 
-- `scripts/fetch_all_etf_options.py`：一次拉取全部 9 个 ETF 期权标的。按交易所拉全量期权日线并缓存到 `data/_exchange_cache/`，按 `opt_code` 拆分给各标的；合约表按 `opt_code` 逐个拉取（`opt_basic` 按 exchange 拉有行数上限，会漏掉早期合约）；ETF 日线按标的拉取，510300 补到 ETF 上市日。
+- `scripts/options/fetch_all_etf_options.py`：一次拉取全部 9 个 ETF 期权标的。按交易所拉全量期权日线并缓存到 `data/_exchange_cache/`，按 `opt_code` 拆分给各标的；合约表按 `opt_code` 逐个拉取（`opt_basic` 按 exchange 拉有行数上限，会漏掉早期合约）；ETF 日线按标的拉取，510300 补到 ETF 上市日。
 
 ```bash
-python scripts/fetch_all_etf_options.py --end 20261127
+python scripts/options/fetch_all_etf_options.py --end 20261127
 ```
 
-- `scripts/fetch_incremental.py`：对已有标的做增量补充，重叠 N 天校对。
-- `scripts/fetch_data.py`：单标的全量重建（会覆盖原文件）。
+- `scripts/options/fetch_incremental.py`：对已有标的做增量补充，重叠 N 天校对。
+- `scripts/options/fetch_data.py`：单标的全量重建（会覆盖原文件）。
 
-审计用 `python scripts/audit_data.py --symbols ...`；不带 `--symbols` 时只审计配置中的标的。令牌只从 `TUSHARE_TOKEN` 环境变量读取，不写入任何文件。
+审计用 `python scripts/options/audit_data.py --symbols ...`；不带 `--symbols` 时只审计配置中的标的。令牌只从 `TUSHARE_TOKEN` 环境变量读取，不写入任何文件。
 
-完整的增量补全、新增标的与重建流程见 `docs/data_maintenance.md`。
+完整的增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。
