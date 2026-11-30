@@ -252,19 +252,20 @@ score = √[ g(r) × f(c) ]
 
 **已放弃的方案**：乖离率（讨论后认为复杂，改选简单趋势过滤）；线性函数（依赖样本价格范围的人为约束，破坏"无外加约束"的优雅）；比值型/减法型评分（重蹈收益回撤耦合或引入魔数）。
 
-**择时对照标准化**：用现有趋势过滤实验（实验 D），纳入标准化体系——尚未执行。趋势过滤是二值开关（跌破均线离场），对照的是"要不要择时"，与"仓位函数长什么样"是不同维度
+**择时对照标准化**：原计划用趋势过滤实验（实验 D）纳入标准化体系，但**已作废**——该实验以 `fixed_20_80` 离散方案为基准，全面函数化后口径失效，实验数据已从报告层移除（研究资产保留在 `scripts/experiments/`）。择时是二值开关（跌破均线离场），与"仓位函数长什么样"是不同维度；若未来要恢复，须基于当前函数方案重跑实验，不能复用旧结果。
 
-### 6.7 其他待办
+### 6.7 其他状态
 
 - 首页联动：已验证自动跟随 primary，无需改前端
-- 推送：本地提交 `ab4e643` 曾因代理 502 未推，后续已恢复推送
+- 推送：曾因代理 502 多次失败（`ab4e643` 等）；用用户指定的 7897 端口代理后成功。默认不用该端口，仅在用户明确指定时使用（见项目记忆）
+- 报告页：稳健性复核页已改名「拟合」（`report_fit.html`），展示函数定义、三标的拟合结果与验证证据
 
 ## 七、关键文件
 
 - 方案注册：`config/strategy_registry.yaml`
 - 选主：`scripts/select_primary.py`
 - 数据生成：`scripts/build_report_data.py`（已优化，复用 prepare_data，300s→89s）
-- 报告渲染：`scripts/generate_report.py` / `generate_shortput_scan.py` / `generate_home.py`
+- 报告渲染：`scripts/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_fit.html`）/ `generate_home.py`
 - 稳健性证据：`outputs/backtest/{trial_ledger, direction_controls, band_optimization, function_forms, logistic_optimized, walk_forward}.json`
 - 方法论文档：`docs/backtest_report.md`
 - Skill（项目内、已入库）：`.workbuddy/skills/backtest-methodology/SKILL.md`（唯一副本，用户层不保留）

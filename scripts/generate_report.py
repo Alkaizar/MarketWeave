@@ -508,6 +508,46 @@ def build_html(symbol: str) -> str:
         "★ 为主方案。函数定义与选择理由见「拟合」页。"
     )
 
+    # 拟合说明：回答"为什么选这个函数"——从全族调参摘要中找出
+    # ① 被平原检验淘汰的高分函数 ② 回撤约束下无可行解的函数。
+    fit_summary = data["symbols"][symbol].get("fit_summary", {})
+    primary_kind = primary.get("params", {}).get("strategy.dynamic_floor.formula_type")
+    primary_fit = fit_summary.get(primary_kind, {})
+    feasible = {k: v for k, v in fit_summary.items() if v["feasible"] and k != primary_kind}
+    higher_spikes = sorted(
+        (k for k, v in feasible.items()
+         if v["score"] > primary_fit.get("score", 0) and v["plateau"] is False),
+        key=lambda k: fit_summary[k]["score"], reverse=True,
+    )
+    no_solution = [k for k, v in fit_summary.items() if not v["feasible"]]
+
+    fit_note_parts = [
+        f"本标的以 <b>{primary_kind}</b> 函数为拟合结果："
+        f"自变量 x = 现价 / 全样本中位数（参考价 {primary.get('params', {}).get('strategy.dynamic_floor.formula_ref', '—')}），"
+        f"拟合分 <b>{primary_fit.get('score', 0):.4f}</b>，"
+        f"邻域 CV {primary_fit.get('neighbor_cv', 0):.3f}（平原检验通过）。"
+    ]
+    if higher_spikes:
+        detail = "、".join(
+            f"{k} {fit_summary[k]['score']:.4f}（CV {fit_summary[k]['neighbor_cv']:.3f}）"
+            for k in higher_spikes
+        )
+        fit_note_parts.append(
+            f"<b>为何不是更高分的函数</b>：{detail} 虽分数更高，"
+            "但邻域不稳定被判为孤峰，按平原法淘汰。"
+        )
+    if no_solution:
+        fit_note_parts.append(
+            f"<b>无可行解的函数</b>：{'、'.join(no_solution)} —— "
+            "在回撤 ≤ −50% 约束下找不到合格参数，非调参不足。"
+        )
+    fit_note = (
+        "<div class='panel' style='margin-top:14px;'>"
+        "<p class='hint' style='margin:0;'>"
+        + " ".join(fit_note_parts)
+        + "</p></div>"
+    )
+
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
         (_legend_name(primary["label"]), "primary", "#c0392b", 2),
@@ -763,7 +803,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 {perf_table}
 </table>
 </div>
-<p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"参数怎么设"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
+<p class="hint">卡玛比率 = 年化收益 ÷ |最大回撤|（简化口径，Rf=0）；大于 1 表示一年收益可填平历史最大回撤。此表回答"做哪种策略"，下表回答"用什么函数"。买入持有为一次性投资，无逐笔交易与滚仓，故胜率/滚仓现金流不适用（—）；其已实现损益按期末市值相对初始资金计算。</p>
 <div class="risk">⚠ 风险提示：主方案在低价档可能开出 {min_count}~{max_count} 张，{risk_text}。</div>
 </div>
 
@@ -776,6 +816,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 </table>
 </div>
 <p class="hint">{sens_hint}</p>
+{fit_note}
 </div>
 
 <h2>权益曲线<span class="en">Equity Curve</span></h2>

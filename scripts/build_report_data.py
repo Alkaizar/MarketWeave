@@ -119,9 +119,18 @@ def build_symbol(symbol: str, registry: dict) -> dict:
     # 数据链标准化：score 的真相源是 function_tuning_{symbol}.json，不在报告里重算。
     tuning_path = OUTPUT.parent / f"function_tuning_{symbol}.json"
     tuning_scores: dict[str, dict] = {}
+    # 全族调参摘要：供详情页「拟合说明」展示选中 vs 落选的分数与平原对比。
+    # 落选函数不在注册表里，但它们是"为什么选这个"的关键证据。
+    fit_summary: dict[str, dict] = {}
     if tuning_path.exists():
         tuning = json.loads(tuning_path.read_text(encoding="utf-8"))
         for kind, res in tuning.get("results", {}).items():
+            fit_summary[kind] = {
+                "feasible": bool(res.get("feasible")),
+                "score": round(res.get("score") or 0, 4),
+                "neighbor_cv": res.get("neighbor_cv"),
+                "plateau": res.get("plateau"),
+            }
             if res.get("feasible"):
                 tuning_scores[f"{kind}_{symbol}"] = {
                     "score": res["score"],
@@ -181,6 +190,7 @@ def build_symbol(symbol: str, registry: dict) -> dict:
 
     return {
         "primary": primary_key,
+        "fit_summary": fit_summary,
         "benchmarks": {
             "atm_roll": {
                 "label": "ATM 移仓（无净贷记）",
