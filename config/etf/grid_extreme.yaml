@@ -1,0 +1,42 @@
+# 1000 日极值网格：510300 / 510050 后两段对齐区间对比
+#
+# 边界：每月首日取前 1000 个交易日的 high 最大值 / low 最小值，月内固定。
+# 中枢：上下界中点。15 格均分。收盘价穿越格线触发、按收盘价成交。
+
+family: grid
+specification: grid_extreme
+
+setup:
+  symbols: ["510300", "510050"]
+  capital: 1000000          # 每个标的各自独立，不混算
+  commission: 0.0001
+  min_commission: 0
+  slippage: 0.0
+  stamp_tax: 0.0
+
+fixed:
+  lookback: 1000            # 覆盖约一个牛熊周期
+  grids: 15                 # 1000 日极值宽度约 52~57%，每格 3.5~3.8%
+  boundary_update: monthly
+  trigger: close_cross
+  fill: close
+  on_breakout: hold         # 越界：持仓不补不卖
+  init_position: 0.50
+
+search:
+  sizing: ["equal_amount", "equal_shares", "pyramid"]
+
+sizing_params:
+  share_per_grid: 1000
+  amount_per_grid: 20000
+  pyramid_base: 10000
+  pyramid_factor: 1.2
+
+# 后两段对齐区间：两标的 1000 日预热均可用；基准方向互补
+intervals:
+  - {start: "2018-12-10", end: "2024-02-06"}
+  - {start: "2022-09-15", end: "2026-11-25"}
+
+criteria:
+  acceptable_max_drawdown: -0.20
+  require_nonnegative_return: true
