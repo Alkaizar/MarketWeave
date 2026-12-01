@@ -1,7 +1,26 @@
 # 数据维护手册
 
-本工程的数据来自 Tushare Pro 官方 REST API。本文说明如何增量补全数据、新增标的、审计完整性。
+本工程的数据来自 Tushare Pro 官方 REST API。本文说明如何准备本地环境、增量补全数据、新增标的、审计完整性。
 令牌只从环境变量 `TUSHARE_TOKEN` 读取，不写入任何文件、日志或提交信息。
+
+## 〇、本地环境与分析 CLI
+
+```bash
+python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
+pip install -e ".[dev]"
+export TUSHARE_TOKEN="你的令牌"
+```
+
+完成下方数据补全后，可用引擎 CLI 做单日分析：
+
+```bash
+optionlab validate                       # 校验 data/ 下原始数据的主键与覆盖
+optionlab chain --symbol 159915 --date 20260924   # 构建某日期权链
+optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
+optionlab backtest --help                         # 卖沽移仓回测
+```
+
+`run` 默认不计算 IV 与 Greeks：无风险利率与分红率在 `config/options/default.yaml` 中默认为空，缺数据时指标留空，不用估计值填充。若已取得可信的利率与分红数据，可通过配置或命令行显式提供。
 
 ## 一、日常增量补全（最常见）
 

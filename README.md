@@ -4,23 +4,17 @@
 
 **[在线报告 · GitHub Pages](https://zetaursae.github.io/MarketWeave/)** —— 无需 clone 或准备数据，直接查看最新回测结果。
 
-## 快速开始
+## 在线报告有什么
 
-**看结论**：直接打开上面的在线报告，无需本地环境。
+报告无需 clone 或数据即可浏览，五条主线：
 
-**本地跑**（需 Tushare 令牌）：
+- **首页 · 开仓测算**：以最新公开行情为输入，按各标的回测定稿方案给出建议张数、当前仓位比例与 ATM 合约，附仓位函数曲线。行情基准日随每日自动更新推进。
+- **多标的回测总览**：核心发现、五标的绩效对比、函数横向矩阵——结论前置，证据在后。
+- **标的详情（五页）**：每个标的的回测结论、风险收益画像、仓位函数、权益曲线、策略规则与逐日明细，并标明方法边界。
+- **方法页**：仓位函数的定义与调参方法、各标的当前方案，以及参数平原、多重检验校正（DSR）、方向对照等稳健性证据。
+- **Alpha 页**：受控对照实验——把四标的放到同一起跑线（价格首尾差 ≤±2% 的区间）重新调参，剔除标的净涨跌后比较策略本身的表现。
 
-```bash
-python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
-pip install -e ".[dev]"
-export TUSHARE_TOKEN="你的令牌"
-python scripts/options/fetch_all_etf_options.py --end 20261127
-optionlab validate
-optionlab chain --symbol 159915 --date 20260924
-optionlab run --symbol 159915 --date 20260924
-```
-
-令牌只从环境变量读取，不写入任何文件、日志或提交信息。
+所有页面数字从回测数据自动生成，导航与标的顺序由配置统一驱动。
 
 ## 核心口径
 
@@ -32,7 +26,7 @@ optionlab run --symbol 159915 --date 20260924
 |---|---|
 | 报告怎么生成、新增标的做回测的流程 | `docs/options/backtest_report.md` |
 | 当前主方案、调参现状、DSR 与分段检验 | `docs/options/tuning_system.md` |
-| 取数、增量补全、数据审计 | `docs/options/data_maintenance.md` |
+| 本地环境、取数、增量补全、数据审计 | `docs/options/data_maintenance.md` |
 | 公开源每日自动更新与建议链 | `docs/options/public_data_update.md` |
 | 页面结构、怎么新增页面 | `docs/options/report_structure.md` |
 | 模型假设、保证金公式、术语口径 | `docs/options/assumptions.md`、`glossary.md`、`data_dictionary.md` |
