@@ -416,7 +416,7 @@ b {{ font-weight:700; }}
 
     return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-{FAVICON}
+<link rel="icon" href="{FAVICON}">
 <title>Short Put · Alpha</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
