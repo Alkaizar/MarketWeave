@@ -1,0 +1,896 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01",
+    "symbol": "510300",
+    "objective": "目标函数：默认 g(r) × h(dd)；annual 模式仅取 g(r)（不含回撤惩罚）。\n\nannual 模式仅供特殊标的探索，分数与默认口径不可横向比较。\n",
+    "wide_ranges": {
+      "constant": {
+        "c": [
+          0.05,
+          1.0,
+          0.05
+        ]
+      },
+      "rational": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "lambda": [
+          0.1,
+          20.0,
+          0.5
+        ]
+      },
+      "exponential": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "lambda": [
+          0.1,
+          20.0,
+          0.5
+        ]
+      },
+      "power": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "alpha": [
+          0.3,
+          6.0,
+          0.25
+        ]
+      },
+      "logistic": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "lambda": [
+          0.1,
+          20.0,
+          0.5
+        ],
+        "x0": [
+          0.6,
+          1.5,
+          0.05
+        ]
+      },
+      "gompertz": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "b": [
+          0.25,
+          6.0,
+          0.25
+        ],
+        "lambda": [
+          0.1,
+          20.0,
+          0.5
+        ],
+        "x0": [
+          0.6,
+          1.5,
+          0.05
+        ]
+      },
+      "probit": {
+        "c": [
+          0.1,
+          1.0,
+          0.05
+        ],
+        "lambda": [
+          0.1,
+          20.0,
+          0.5
+        ],
+        "x0": [
+          0.6,
+          1.5,
+          0.05
+        ]
+      }
+    },
+    "grid": "wide",
+    "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
+    "window": {
+      "start": "20230201",
+      "end": "20261029"
+    },
+    "formula_ref": 4.011
+  },
+  "results": {
+    "logistic": {
+      "kind": "logistic",
+      "feasible": true,
+      "params": {
+        "c": 0.5,
+        "lambda": 0.1,
+        "x0": 0.6
+      },
+      "score": 0.565337,
+      "perf": {
+        "annualized_return": 0.100457,
+        "max_drawdown": -0.268416,
+        "calmar_ratio": 0.3743,
+        "total_trades": 46
+      },
+      "n_params": 3,
+      "plateau": true,
+      "neighbor_cv": 0.0165,
+      "neighbor_worst_score": 0.541476,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.542278,
+          "dd": -0.270247,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.555443,
+          "dd": -0.284352,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.541476,
+          "dd": -0.270247,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": 0.05,
+          "score": 0.563032,
+          "dd": -0.268385,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.5,
+            "lambda": 0.1,
+            "x0": 0.6
+          },
+          "score": 0.565337,
+          "rounds": 2,
+          "neighbor_cv": 0.01651,
+          "neighbor_worst_score": 0.541476,
+          "plateau": true
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.45,
+            "lambda": 1.6,
+            "x0": 1.1
+          },
+          "score": 0.56371,
+          "rounds": 2,
+          "neighbor_cv": 0.325903,
+          "neighbor_worst_score": 0.130626,
+          "plateau": false
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 0.4,
+            "lambda": 6.1,
+            "x0": 1.05
+          },
+          "score": 0.552282,
+          "rounds": 2,
+          "neighbor_cv": 0.495221,
+          "neighbor_worst_score": 0.115871,
+          "plateau": false
+        },
+        {
+          "start": 3,
+          "params": {
+            "c": 0.35,
+            "lambda": 10.1,
+            "x0": 1.05
+          },
+          "score": 0.54679,
+          "rounds": 2,
+          "neighbor_cv": 0.52788,
+          "neighbor_worst_score": 0.092831,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.5,
+            "lambda": 0.1,
+            "x0": 0.6
+          },
+          "score": 0.565337,
+          "rounds": 2,
+          "neighbor_cv": 0.01651,
+          "neighbor_worst_score": 0.541476,
+          "plateau": true
+        }
+      ],
+      "selection_reason": "plateau_first",
+      "n_evaluations": 459
+    },
+    "gompertz": {
+      "kind": "gompertz",
+      "feasible": true,
+      "params": {
+        "c": 0.35,
+        "b": 0.25,
+        "lambda": 1.1,
+        "x0": 0.6
+      },
+      "score": 0.562065,
+      "perf": {
+        "annualized_return": 0.096891,
+        "max_drawdown": -0.264269,
+        "calmar_ratio": 0.3666,
+        "total_trades": 46
+      },
+      "n_params": 4,
+      "plateau": false,
+      "neighbor_cv": 0.3412,
+      "neighbor_worst_score": 0.111947,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.532438,
+          "dd": -0.256419,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.111947,
+          "dd": -0.368138,
+          "over_limit": false
+        },
+        {
+          "param": "b",
+          "delta": 0.25,
+          "score": 0.503081,
+          "dd": -0.229973,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": -0.5,
+          "score": 0.545066,
+          "dd": -0.283937,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.515481,
+          "dd": -0.270644,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": 0.05,
+          "score": 0.561521,
+          "dd": -0.268337,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.95,
+            "b": 1.5,
+            "lambda": 1.1,
+            "x0": 1.05
+          },
+          "score": 0.554915,
+          "rounds": 2,
+          "neighbor_cv": 0.378648,
+          "neighbor_worst_score": 0.0,
+          "plateau": false
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.95,
+            "b": 2.25,
+            "lambda": 6.1,
+            "x0": 1.05
+          },
+          "score": 0.545466,
+          "rounds": 3,
+          "neighbor_cv": 0.454567,
+          "neighbor_worst_score": 0.0,
+          "plateau": false
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 0.95,
+            "b": 2.5,
+            "lambda": 7.6,
+            "x0": 1.05
+          },
+          "score": 0.554858,
+          "rounds": 2,
+          "neighbor_cv": 0.315158,
+          "neighbor_worst_score": 0.189508,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.35,
+            "b": 0.25,
+            "lambda": 1.1,
+            "x0": 0.6
+          },
+          "score": 0.562065,
+          "rounds": 2,
+          "neighbor_cv": 0.341227,
+          "neighbor_worst_score": 0.111947,
+          "plateau": false
+        }
+      ],
+      "selection_reason": "all_spikes_fallback",
+      "n_evaluations": 624
+    },
+    "probit": {
+      "kind": "probit",
+      "feasible": true,
+      "params": {
+        "c": 0.5,
+        "lambda": 0.1,
+        "x0": 0.8
+      },
+      "score": 0.565394,
+      "perf": {
+        "annualized_return": 0.100473,
+        "max_drawdown": -0.268385,
+        "calmar_ratio": 0.3744,
+        "total_trades": 46
+      },
+      "n_params": 3,
+      "plateau": true,
+      "neighbor_cv": 0.0243,
+      "neighbor_worst_score": 0.529072,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.542005,
+          "dd": -0.270247,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.556001,
+          "dd": -0.284352,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.529072,
+          "dd": -0.279358,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": -0.05,
+          "score": 0.56364,
+          "dd": -0.268416,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": 0.05,
+          "score": 0.56321,
+          "dd": -0.268585,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.45,
+            "lambda": 1.1,
+            "x0": 1.05
+          },
+          "score": 0.559816,
+          "rounds": 2,
+          "neighbor_cv": 0.025475,
+          "neighbor_worst_score": 0.520235,
+          "plateau": true
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.4,
+            "lambda": 3.1,
+            "x0": 1.05
+          },
+          "score": 0.549934,
+          "rounds": 2,
+          "neighbor_cv": 0.020746,
+          "neighbor_worst_score": 0.514793,
+          "plateau": true
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 0.35,
+            "lambda": 6.1,
+            "x0": 1.05
+          },
+          "score": 0.546529,
+          "rounds": 2,
+          "neighbor_cv": 0.538254,
+          "neighbor_worst_score": 0.075388,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.5,
+            "lambda": 0.1,
+            "x0": 0.8
+          },
+          "score": 0.565394,
+          "rounds": 2,
+          "neighbor_cv": 0.024296,
+          "neighbor_worst_score": 0.529072,
+          "plateau": true
+        }
+      ],
+      "selection_reason": "plateau_first",
+      "n_evaluations": 419
+    },
+    "power": {
+      "kind": "power",
+      "feasible": true,
+      "params": {
+        "c": 0.3,
+        "alpha": 0.3
+      },
+      "score": 0.559123,
+      "perf": {
+        "annualized_return": 0.097206,
+        "max_drawdown": -0.268416,
+        "calmar_ratio": 0.3621,
+        "total_trades": 46
+      },
+      "n_params": 2,
+      "plateau": false,
+      "neighbor_cv": 0.4949,
+      "neighbor_worst_score": 0.118488,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.533122,
+          "dd": -0.256371,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.118488,
+          "dd": -0.382136,
+          "over_limit": false
+        },
+        {
+          "param": "alpha",
+          "delta": 0.25,
+          "score": 0.532619,
+          "dd": -0.256371,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        },
+        {
+          "start": 3,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        },
+        {
+          "start": 5,
+          "params": {
+            "c": 0.3,
+            "alpha": 0.3
+          },
+          "score": 0.559123,
+          "rounds": 2,
+          "neighbor_cv": 0.494858,
+          "neighbor_worst_score": 0.118488,
+          "plateau": false
+        },
+        {
+          "start": 6,
+          "params": {
+            "c": 1.0,
+            "alpha": 2.05
+          },
+          "score": 0.549041,
+          "rounds": 2,
+          "neighbor_cv": 0.492626,
+          "neighbor_worst_score": 0.118575,
+          "plateau": false
+        }
+      ],
+      "selection_reason": "all_spikes_fallback",
+      "n_evaluations": 139
+    },
+    "exponential": {
+      "kind": "exponential",
+      "feasible": true,
+      "params": {
+        "c": 0.65,
+        "lambda": 1.0
+      },
+      "score": 0.561782,
+      "perf": {
+        "annualized_return": 0.09884,
+        "max_drawdown": -0.268987,
+        "calmar_ratio": 0.3675,
+        "total_trades": 46
+      },
+      "n_params": 2,
+      "plateau": false,
+      "neighbor_cv": 0.1573,
+      "neighbor_worst_score": 0.35204,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.515688,
+          "dd": -0.279522,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.548952,
+          "dd": -0.280453,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": -0.5,
+          "score": 0.35204,
+          "dd": -0.403057,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.495946,
+          "dd": -0.212758,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.65,
+            "lambda": 1.0
+          },
+          "score": 0.561782,
+          "rounds": 2,
+          "neighbor_cv": 0.157348,
+          "neighbor_worst_score": 0.35204,
+          "plateau": false
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 1.0,
+            "lambda": 1.6
+          },
+          "score": 0.530541,
+          "rounds": 2,
+          "neighbor_cv": 0.507422,
+          "neighbor_worst_score": 0.106051,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.25,
+            "lambda": 0.1
+          },
+          "score": 0.525702,
+          "rounds": 2,
+          "neighbor_cv": 0.489745,
+          "neighbor_worst_score": 0.115969,
+          "plateau": false
+        }
+      ],
+      "selection_reason": "all_spikes_fallback",
+      "n_evaluations": 198
+    },
+    "rational": {
+      "kind": "rational",
+      "feasible": true,
+      "params": {
+        "c": 0.95,
+        "lambda": 3.1
+      },
+      "score": 0.557482,
+      "perf": {
+        "annualized_return": 0.094627,
+        "max_drawdown": -0.26432,
+        "calmar_ratio": 0.358,
+        "total_trades": 46
+      },
+      "n_params": 2,
+      "plateau": true,
+      "neighbor_cv": 0.0221,
+      "neighbor_worst_score": 0.521817,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.521817,
+          "dd": -0.270644,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.549493,
+          "dd": -0.273024,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": -0.5,
+          "score": 0.549323,
+          "dd": -0.284664,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.531599,
+          "dd": -0.265867,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.5,
+            "lambda": 1.1
+          },
+          "score": 0.561535,
+          "rounds": 2,
+          "neighbor_cv": 0.502029,
+          "neighbor_worst_score": 0.054746,
+          "plateau": false
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.95,
+            "lambda": 3.1
+          },
+          "score": 0.557482,
+          "rounds": 2,
+          "neighbor_cv": 0.022052,
+          "neighbor_worst_score": 0.521817,
+          "plateau": true
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 0.95,
+            "lambda": 3.1
+          },
+          "score": 0.557482,
+          "rounds": 3,
+          "neighbor_cv": 0.022052,
+          "neighbor_worst_score": 0.521817,
+          "plateau": true
+        },
+        {
+          "start": 3,
+          "params": {
+            "c": 0.95,
+            "lambda": 3.1
+          },
+          "score": 0.557482,
+          "rounds": 3,
+          "neighbor_cv": 0.022052,
+          "neighbor_worst_score": 0.521817,
+          "plateau": true
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.25,
+            "lambda": 0.1
+          },
+          "score": 0.528098,
+          "rounds": 2,
+          "neighbor_cv": 0.468118,
+          "neighbor_worst_score": 0.129357,
+          "plateau": false
+        },
+        {
+          "start": 5,
+          "params": {
+            "c": 0.95,
+            "lambda": 3.1
+          },
+          "score": 0.557482,
+          "rounds": 3,
+          "neighbor_cv": 0.022052,
+          "neighbor_worst_score": 0.521817,
+          "plateau": true
+        }
+      ],
+      "selection_reason": "plateau_first",
+      "n_evaluations": 304
+    },
+    "constant": {
+      "kind": "constant",
+      "feasible": true,
+      "params": {
+        "c": 0.25
+      },
+      "score": 0.550643,
+      "perf": {
+        "annualized_return": 0.094902,
+        "max_drawdown": -0.272922,
+        "calmar_ratio": 0.3477,
+        "total_trades": 46
+      },
+      "n_params": 1,
+      "plateau": false,
+      "neighbor_cv": 0.6033,
+      "neighbor_worst_score": 0.134501,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.543596,
+          "dd": -0.247197,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.134501,
+          "dd": -0.399716,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.25
+          },
+          "score": 0.550643,
+          "rounds": 2,
+          "neighbor_cv": 0.603299,
+          "neighbor_worst_score": 0.134501,
+          "plateau": false
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.25
+          },
+          "score": 0.550643,
+          "rounds": 2,
+          "neighbor_cv": 0.603299,
+          "neighbor_worst_score": 0.134501,
+          "plateau": false
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.25
+          },
+          "score": 0.550643,
+          "rounds": 2,
+          "neighbor_cv": 0.603299,
+          "neighbor_worst_score": 0.134501,
+          "plateau": false
+        }
+      ],
+      "selection_reason": "all_spikes_fallback",
+      "n_evaluations": 20
+    }
+  }
+}
