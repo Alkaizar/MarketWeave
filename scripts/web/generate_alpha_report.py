@@ -1,10 +1,11 @@
-"""生成卖沽「Alpha（同归）」页 report_alpha.html。
+"""生成卖沽「Alpha · 超额」页 report_alpha.html。
 
 一次性实验：在期权数据共同区间内，选四标的 ETF 价格首尾差 ≤±2% 的最长区间
 （2023-02-01 ~ 2026-10-29，907 交易日），各标的用同一流程重新调参
 （v2 平原优先、参考价按区间中位数重算），排除标的净涨跌后比较策略表现。
 
-证据：function_tuning_{symbol}_alpha_p2.json（独立文件，不覆盖正式证据）。
+证据：function_tuning_{sym}_alpha_p2.json（独立文件，不覆盖正式证据）；
+可视化数据：alpha_equity.json / alpha_positions.json / alpha_sharpe.json / alpha_roll_stats.json。
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+
+import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -30,34 +33,250 @@ TAG = "alpha_p2"
 WINDOW = "2023-02-01 ~ 2026-10-29"
 DAYS = 907
 TOL = "±2%"
+COLORS = {"510050": "#b8272d", "510300": "#185fa5", "510500": "#0f6e56", "159915": "#854f0b"}
+YEARS = 907 / 244
 
 
 def _pct(v: float) -> str:
     return f"{v:+.2%}"
 
 
+def _load(name: str) -> dict:
+    return json.loads((BT / name).read_text(encoding="utf-8"))
+
+
+def _svg_equity(equity: dict, colors: dict) -> str:
+    """权益曲线（归一化 100），纯 SVG。"""
+    w, h, left, right, top, bottom = 680, 250, 48, 16, 18, 34
+    pw, ph = w - left - right, h - top - bottom
+    allv = [v for s in SYMBOLS for v in equity[s]]
+    vmin, vmax = min(allv) - 3, max(allv) + 3
+
+    def X(i: int, n: int) -> float:
+        return left + i / (n - 1) * pw
+
+    def Y(v: float) -> float:
+        return top + (vmax - v) / (vmax - vmin) * ph
+
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
+        'aria-label="四标的权益曲线对比">',
+        "<title>权益曲线</title><desc>归一化到100的四标的权益走势</desc>",
+    ]
+    for gv in range(int(vmin // 25 * 25), int(vmax) + 25, 25):
+        if vmin <= gv <= vmax:
+            y = Y(gv)
+            parts.append(
+                f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+                f'stroke="#ddd8cc" stroke-width="0.5"/>'
+                f'<text x="{left-6}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
+                f'text-anchor="end">{gv}</text>'
+            )
+    parts.append(
+        f'<line x1="{left}" y1="{Y(100):.1f}" x2="{w-right}" y2="{Y(100):.1f}" '
+        'stroke="#999" stroke-width="0.5" stroke-dasharray="3 3"/>'
+    )
+    for s in SYMBOLS:
+        vals = equity[s]
+        pts = " ".join(f"{X(i,len(vals)):.1f},{Y(v):.1f}" for i, v in enumerate(vals))
+        parts.append(
+            f'<polyline points="{pts}" fill="none" stroke="{colors[s]}" '
+            'stroke-width="1.8" stroke-linejoin="round"/>'
+        )
+    parts.append(
+        f'<text x="{left}" y="{h-8}" font-size="10" fill="#6b6659">2023-02</text>'
+        f'<text x="{w-right}" y="{h-8}" font-size="10" fill="#6b6659" '
+        'text-anchor="end">2026-10</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _svg_positions(pos: dict, colors: dict) -> str:
+    """仓位形态曲线：x=现价/参考价 从 0.7 到 1.3。"""
+    w, h, left, right, top, bottom = 680, 250, 48, 16, 18, 34
+    pw, ph = w - left - right, h - top - bottom
+    xs = pos[SYMBOLS[0]]["xs"]
+    vmax = 0.35
+
+    def X(i: int) -> float:
+        return left + i / (len(xs) - 1) * pw
+
+    def Y(v: float) -> float:
+        return top + (vmax - v) / vmax * ph
+
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
+        'aria-label="四标的仓位形态曲线">',
+        "<title>仓位形态</title><desc>价格相对参考价与仓位比例的关系</desc>",
+    ]
+    for gv in [0, 0.1, 0.2, 0.3]:
+        y = Y(gv)
+        parts.append(
+            f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+            f'stroke="#ddd8cc" stroke-width="0.5"/>'
+            f'<text x="{left-6}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
+            f'text-anchor="end">{gv:.0%}</text>'
+        )
+    x1 = X(xs.index(min(xs, key=lambda x: abs(x - 1.0))))
+    parts.append(
+        f'<line x1="{x1:.1f}" y1="{top}" x2="{x1:.1f}" y2="{h-bottom}" '
+        'stroke="#999" stroke-width="0.5" stroke-dasharray="3 3"/>'
+        f'<text x="{x1+4:.1f}" y="{top+10}" font-size="10" fill="#6b6659">x=1</text>'
+    )
+    for s in SYMBOLS:
+        pts = " ".join(f"{X(i):.1f},{Y(v):.1f}" for i, v in enumerate(pos[s]["curve"]))
+        parts.append(
+            f'<polyline points="{pts}" fill="none" stroke="{colors[s]}" '
+            'stroke-width="1.8" stroke-linejoin="round"/>'
+        )
+    parts.append(
+        f'<text x="{left}" y="{h-8}" font-size="10" fill="#6b6659">x=0.7（低价）</text>'
+        f'<text x="{w-right}" y="{h-8}" font-size="10" fill="#6b6659" '
+        'text-anchor="end">x=1.3（高价）</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _svg_scatter(pos: dict, colors: dict) -> str:
+    """波动率 vs 平均仓位散点。"""
+    w, h, left, right, top, bottom = 680, 260, 56, 24, 20, 42
+    pw, ph = w - left - right, h - top - bottom
+    vols = [pos[s]["vol"] for s in SYMBOLS]
+    avgs = [pos[s]["avg"] for s in SYMBOLS]
+    xmin, xmax = 0.12, 0.36
+    ymin, ymax = 0.0, 0.34
+
+    def X(v: float) -> float:
+        return left + (v - xmin) / (xmax - xmin) * pw
+
+    def Y(v: float) -> float:
+        return top + (ymax - v) / (ymax - ymin) * ph
+
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
+        'aria-label="波动率与平均仓位散点图">',
+        "<title>波动率与仓位</title><desc>波动率越低平均仓位越高</desc>",
+    ]
+    for gv in [0.0, 0.1, 0.2, 0.3]:
+        y = Y(gv)
+        parts.append(
+            f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+            f'stroke="#ddd8cc" stroke-width="0.5"/>'
+            f'<text x="{left-6}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
+            f'text-anchor="end">{gv:.0%}</text>'
+        )
+    for gv in [0.15, 0.20, 0.25, 0.30, 0.35]:
+        x = X(gv)
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{h-bottom}" '
+            f'stroke="#eeeade" stroke-width="0.5"/>'
+            f'<text x="{x:.1f}" y="{h-bottom+16}" font-size="10" fill="#6b6659" '
+            f'text-anchor="middle">{gv:.0%}</text>'
+        )
+    mx, my = sum(vols) / 4, sum(avgs) / 4
+    num = sum((v-mx)*(a-my) for v, a in zip(vols, avgs, strict=True))
+    den = sum((v-mx)**2 for v in vols)
+    if den > 0:
+        slope = num / den
+        x0, x1 = min(vols) - 0.01, max(vols) + 0.01
+        y0, y1 = my + slope*(x0-mx), my + slope*(x1-mx)
+        parts.append(
+            f'<line x1="{X(x0):.1f}" y1="{Y(y0):.1f}" x2="{X(x1):.1f}" '
+            f'y2="{Y(y1):.1f}" stroke="#6b6659" stroke-width="1" '
+            'stroke-dasharray="4 3"/>'
+        )
+    for s in SYMBOLS:
+        x, y = X(pos[s]["vol"]), Y(pos[s]["avg"])
+        parts.append(
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="7" fill="{colors[s]}" '
+            'stroke="#fff" stroke-width="1.5"/>'
+            f'<text x="{x:.1f}" y="{y-13:.1f}" font-size="11" fill="{colors[s]}" '
+            f'text-anchor="middle" font-weight="700">{s}</text>'
+        )
+    parts.append(
+        f'<text x="{left+pw/2:.0f}" y="{h-6}" font-size="10" fill="#6b6659" '
+        'text-anchor="middle">ETF 年化波动率 →</text>'
+        f'<text x="12" y="{top+12}" font-size="10" fill="#6b6659">平均仓位</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _svg_bars(labels: list[str], series: list[tuple[str, list[float], str]],
+              title: str, ymax: float, fmt: str = "{:.1f}") -> str:
+    """分组柱状图。series = [(名称, [值...], 颜色)...]"""
+    w, h = 680, 230
+    left, right, top, bottom = 46, 14, 18, 44
+    pw, ph = w - left - right, h - top - bottom
+    n = len(labels)
+    gw = pw / n
+    bw = gw / (len(series) + 1)
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="{title}">',
+        f"<title>{title}</title><desc>{title}</desc>",
+    ]
+    for gv in [0, ymax / 2, ymax]:
+        y = top + (ymax - gv) / ymax * ph
+        parts.append(
+            f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+            f'stroke="#ddd8cc" stroke-width="0.5"/>'
+            f'<text x="{left-5}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
+            f'text-anchor="end">{gv:.2f}</text>'
+        )
+    for i, lab in enumerate(labels):
+        for j, (_, vals, color) in enumerate(series):
+            v = vals[i]
+            bh = v / ymax * ph
+            x = left + i * gw + j * bw + 4
+            y = top + ph - bh
+            parts.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw-6:.1f}" '
+                f'height="{bh:.1f}" fill="{color}" rx="2"/>'
+                f'<text x="{x+(bw-6)/2:.1f}" y="{y-4:.1f}" font-size="9" '
+                f'fill="{color}" text-anchor="middle">{fmt.format(v)}</text>'
+            )
+        parts.append(
+            f'<text x="{left+i*gw+gw/2:.1f}" y="{h-bottom+18}" font-size="11" '
+            f'fill="#1c1c1c" text-anchor="middle">{lab}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _legend(items: list[tuple[str, str]]) -> str:
+    parts = ['<div class="legend">']
+    for label, color in items:
+        parts.append(f'<span><i style="background:{color}"></i>{label}</span>')
+    parts.append("</div>")
+    return "".join(parts)
+
+
 def build_html(nav: str) -> str:
-    sharpe_data = json.loads((BT / "alpha_sharpe.json").read_text(encoding="utf-8"))["symbols"]
-    # ETF 前复权年化：区间首尾价 + 907 交易日 / 244 每年
-    import pandas as pd
-    years = 907 / 244
-    rows = []
-    summary = {}
+    sharpe = _load("alpha_sharpe.json")["symbols"]
+    equity = _load("alpha_equity.json")["symbols"]
+    pos = _load("alpha_positions.json")["symbols"]
+    rolls = _load("alpha_roll_stats.json")["symbols"]
+
+    rows, summary, const_rows = [], {}, []
     for sym in SYMBOLS:
-        path = BT / f"function_tuning_{sym}_{TAG}.json"
-        d = json.loads(path.read_text(encoding="utf-8"))
+        d = _load(f"function_tuning_{sym}_{TAG}.json")
         w = d["winner"]
         v = d["results"][w]
         p = v["perf"]
         en, zh, _ = FUNCTION_NAMES.get(w, (w.capitalize(), "", ""))
         plateau_fams = [k for k, r in d["results"].items()
                         if r.get("feasible") and r.get("plateau")]
-        etf = pd.read_csv(PROJECT_ROOT / "data" / sym / "etf_daily.csv", usecols=["date", "close"])
+
+        etf = pd.read_csv(PROJECT_ROOT / "data" / sym / "etf_daily.csv",
+                          usecols=["date", "close"])
         etf["date"] = pd.to_datetime(etf["date"])
         p0 = float(etf.loc[etf.date == "2023-02-01", "close"].iloc[0])
         p1 = float(etf.loc[etf.date == "2026-10-29", "close"].iloc[0])
-        etf_ann = (p1 / p0) ** (1 / years) - 1
+        etf_ann = (p1 / p0) ** (1 / YEARS) - 1
         summary[sym] = v["score"]
+
         rows.append(
             "<tr>"
             f"<td><b>{sym}</b></td>"
@@ -66,23 +285,63 @@ def build_html(nav: str) -> str:
             f"<td class='num up'>{_pct(p['annualized_return'])}</td>"
             f"<td class='num'>{_pct(p['max_drawdown'])}</td>"
             f"<td class='num'>{p['calmar_ratio']:.2f}</td>"
-            f"<td class='num'>{v['neighbor_cv']:.3f}</td>"
-            f"<td class='num'>{len(plateau_fams)}/7</td>"
+            f"<td class='num'>{sharpe[sym]['sharpe']:.2f}</td>"
             f"<td class='num'>{_pct(etf_ann)}</td>"
             f"<td class='num up'>{_pct(p['annualized_return'] - etf_ann)}</td>"
-            f"<td class='num'>{sharpe_data[sym]['sharpe']:.2f}</td>"
+            f"<td class='num'>{pos[sym]['avg']:.2%}</td>"
+            f"<td class='num'>{pos[sym]['vol']:.2%}</td>"
+            f"<td class='num'>{len(plateau_fams)}/7</td>"
             "</tr>"
         )
+
+        c = d["results"]["constant"]
+        if c.get("feasible"):
+            const_rows.append(
+                "<tr>"
+                f"<td><b>{sym}</b></td>"
+                f"<td class='num'>{c['params']['c']:.2f}</td>"
+                f"<td class='num'>{c['score']:.4f}</td>"
+                f"<td class='num'>{_pct(c['perf']['annualized_return'])}</td>"
+                f"<td class='num'>{_pct(c['perf']['max_drawdown'])}</td>"
+                f"<td>{en}（{zh}）</td>"
+                f"<td class='num'><b>{v['score']:.4f}</b></td>"
+                f"<td class='num'>{_pct(p['annualized_return'])}</td>"
+                f"<td class='num'>{_pct(p['max_drawdown'])}</td>"
+                "</tr>"
+            )
+        else:
+            const_rows.append(
+                "<tr>"
+                f"<td><b>{sym}</b></td>"
+                "<td class='num muted' colspan='4'>无可行解（回撤约束下）</td>"
+                f"<td>{en}（{zh}）</td>"
+                f"<td class='num'><b>{v['score']:.4f}</b></td>"
+                f"<td class='num'>{_pct(p['annualized_return'])}</td>"
+                f"<td class='num'>{_pct(p['max_drawdown'])}</td>"
+                "</tr>"
+            )
+
     ranked = " > ".join(
-        f"{sym}（{score:.3f}）" for sym, score in
-        sorted(summary.items(), key=lambda kv: -kv[1])
+        f"{sym}（{score:.3f}）"
+        for sym, score in sorted(summary.items(), key=lambda kv: -kv[1])
     )
 
-    # 各标的全部函数的分数矩阵（观察跨平台形态差异）
-    matrix_rows = []
-    kinds = list(FUNCTION_NAMES.keys())
+    fixed_ann, dyn_ann = [], []
     for sym in SYMBOLS:
-        d = json.loads((BT / f"function_tuning_{sym}_{TAG}.json").read_text(encoding="utf-8"))
+        d = _load(f"function_tuning_{sym}_{TAG}.json")
+        c = d["results"]["constant"]
+        fixed_ann.append(c["perf"]["annualized_return"] if c.get("feasible") else 0.0)
+        dyn_ann.append(d["results"][d["winner"]]["perf"]["annualized_return"])
+    chart_ann = _svg_bars(
+        list(SYMBOLS),
+        [("固定比例", fixed_ann, "#888780"), ("动态最优", dyn_ann, "#b8272d")],
+        "固定比例 vs 动态最优 年化收益", 0.20,
+    )
+
+    kinds = list(FUNCTION_NAMES.keys())
+    matrix_rows = []
+    for sym in SYMBOLS:
+        d = _load(f"function_tuning_{sym}_{TAG}.json")
         cells = []
         for k in kinds:
             r = d["results"].get(k, {})
@@ -101,6 +360,10 @@ def build_html(nav: str) -> str:
         for k in kinds
     )
 
+    total_credit = sum(rolls[s].get("净贷记", 0) for s in SYMBOLS)
+    total_debit = sum(rolls[s].get("净借记(退化ATM)", 0)
+                      + rolls[s].get("净借记(不可达)", 0) for s in SYMBOLS)
+
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
@@ -112,16 +375,17 @@ body {{ margin:0; background:var(--paper); color:var(--ink);
   color:var(--accent); margin-bottom:18px; }}
 h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2;
   margin:0 0 18px; font-weight:700; }}
-.lede {{ font-size:17px; line-height:1.8; max-width:820px; color:#333; }}
-.section {{ margin-top:40px; }}
+.lede {{ font-size:17px; line-height:1.8; max-width:840px; color:#333; }}
+.section {{ margin-top:44px; }}
 .section h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }}
 .section .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
-  margin:0 0 18px; }}
+  margin:0 0 18px; line-height:1.6; }}
+.table-wrap {{ overflow-x:auto; }}
 table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif;
-  font-size:12px; background:rgba(255,255,255,.35); }}
-th,td {{ padding:9px 10px; border-bottom:0.5px solid var(--rule); text-align:left; }}
-th {{ font-size:11px; letter-spacing:.5px; color:var(--muted); font-weight:500; }}
+  font-size:12px; background:rgba(255,255,255,.35); min-width:820px; }}
+th,td {{ padding:9px 9px; border-bottom:0.5px solid var(--rule); text-align:left; }}
+th {{ font-size:11px; letter-spacing:.4px; color:var(--muted); font-weight:500; }}
 td.num,th.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
 b {{ font-weight:700; }}
 .up {{ color:var(--accent); }}
@@ -130,6 +394,21 @@ b {{ font-weight:700; }}
   padding:14px 18px; margin:14px 0; font-family:Arial,sans-serif;
   font-size:13px; line-height:1.85; }}
 .card.neutral {{ border-left-color:var(--muted); }}
+.grid2 {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:20px; }}
+.figure {{ background:rgba(255,255,255,.35); padding:16px 18px 10px; }}
+.figure h3 {{ font-family:Arial,sans-serif; font-size:12px; font-weight:500;
+  margin:0 0 4px; letter-spacing:.5px; }}
+.figure p {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
+  margin:0 0 8px; line-height:1.6; }}
+.legend {{ display:flex; flex-wrap:wrap; gap:14px; margin:6px 0 2px;
+  font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.legend span {{ display:inline-flex; align-items:center; gap:5px; }}
+.legend i {{ width:10px; height:10px; border-radius:2px; display:inline-block; }}
+.kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:12px; margin:18px 0; }}
+.kpi {{ background:rgba(255,255,255,.45); padding:14px 16px; }}
+.kpi .lab {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
+.kpi .val {{ font-family:Georgia,serif; font-size:24px; margin-top:4px; }}
 @media (max-width:720px) {{ .wrap {{ padding:28px 16px 48px; }} h1 {{ font-size:28px; }}
   .lede {{ font-size:15px; }} table {{ font-size:10px; }} th,td {{ padding:6px 5px; }} }}
 """
@@ -146,14 +425,22 @@ b {{ font-weight:700; }}
 从而剔除标的净涨跌（beta）的干扰。在同一区间、同一流程下各自调参，
 比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p>
 
+<div class="kpis">
+<div class="kpi"><div class="lab">对齐区间</div><div class="val">{DAYS} 天</div></div>
+<div class="kpi"><div class="lab">首尾价格差</div><div class="val">≤ {TOL}</div></div>
+<div class="kpi"><div class="lab">净贷记移仓</div>
+<div class="val">{total_credit}/{total_credit+total_debit}</div></div>
+<div class="kpi"><div class="lab">标的数</div><div class="val">4</div></div>
+</div>
+
 <div class="section"><h2>实验设计</h2>
 <p class="hint">一次性实验 · 生成于 {date.today().isoformat()} · 不随常规报告流程更新</p>
 <div class="card">
-<b>区间选择</b>：{WINDOW}，{DAYS} 个交易日（约 3.6 年）。<br>
+<b>区间选择</b>：{WINDOW}，{DAYS} 个交易日（约 3.6 年）。
 以期权数据的共同交易日（2022-09-19 起）为基准，取 ETF 收盘价首尾差 ≤{TOL} 的最长区间。
-各标的首尾差分别为：510050 +1.45%、510300 −1.89%、510500 +1.80%、159915 −0.08%。<br>
-<b>为什么这样选</b>：这段区间内各标的都经历完整涨跌（最大回撤 −44% ~ −57%），
-但最终几乎回到原点——净 beta 被抵消，路径波动保留，正好适合检验卖沽策略的收益能力。
+各标的首尾差：510050 +1.45%、510300 −1.89%、510500 +1.80%、159915 −0.08%。
+<br><b>为什么这样选</b>：区间内各标的都经历完整涨跌（最大回撤 −44% ~ −57%），
+但最终几乎回到原点——净 beta 被抵消，路径波动保留，适合检验卖沽策略的收益能力。
 </div>
 <div class="card neutral">
 <b>调参口径</b>：四标的均用 v2 平原优先逻辑在该区间内重新调参；
@@ -164,20 +451,86 @@ b {{ font-weight:700; }}
 </div>
 
 <div class="section"><h2>结果 · 四标的对比</h2>
-<p class="hint">各标的自身的平原最优方案 · 综合分 = g(r)×h(dd) · 分数越高越好</p>
-<table><thead><tr><th>标的</th><th>胜出函数</th><th class="num">综合分</th>
-<th class="num">年化收益</th><th class="num">最大回撤</th><th class="num">卡玛</th>
-<th class="num">邻域 CV</th><th class="num">平原族数</th>
-<th class="num">ETF 年化</th><th class="num">超额</th><th class="num">夏普</th></tr></thead>
-<tbody>{''.join(rows)}</tbody></table>
-<div class="card"><b>综合分排序</b>：{ranked}<br>
-排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。</div>
+<p class="hint">各标的自身的平原最优方案 · 综合分 = g(r)×h(dd) · 分数越高越好
+· ETF 年化用前复权价（已含分红再投资）· 超额 = 策略年化 − ETF 年化</p>
+<div class="table-wrap"><table><thead><tr>
+<th>标的</th><th>胜出函数</th><th class="num">综合分</th>
+<th class="num">策略年化</th><th class="num">最大回撤</th><th class="num">卡玛</th>
+<th class="num">夏普</th><th class="num">ETF 年化</th><th class="num">超额</th>
+<th class="num">平均仓位</th><th class="num">ETF 波动</th><th class="num">平原族数</th>
+</tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+<div class="card"><b>综合分排序</b>：{ranked}。
+排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。<br>
+<b>机制</b>：510050 波动率最低（15.73%），因此可以承受最高仓位
+（28.25%，且波动范围仅 27%~30%），
+在几乎不掉仓的情况下持续收权利金，年化 +16.62%、回撤却只有 −18.63%。
+高波动标的无法这样参与——159915 波动率 33.19%，动态方案也只能把平均仓位压到
+11.63%，回撤仍达 −39.33%。
+</div>
+</div>
+
+<div class="section"><h2>可视化 · 三条证据链</h2>
+<p class="hint">权益走势 → 仓位形态 → 波动率与仓位的关系。均为静态 SVG，无外部依赖。</p>
+<div class="grid2">
+<div class="figure"><h3>① 权益曲线（归一化 = 100）</h3>
+<p>同样 907 个交易日，510050 的权益持续爬升，其他标的明显更坎坷。</p>
+{_svg_equity(equity, COLORS)}
+{_legend([(s, COLORS[s]) for s in SYMBOLS])}
+</div>
+<div class="figure"><h3>② 仓位形态：x = 现价 / 参考价</h3>
+<p>510050 的幂律曲线几乎水平（近恒定仓位）；
+510500/159915 的 Gompertz 在高位快速衰减——这是降回撤的代价。</p>
+{_svg_positions(pos, COLORS)}
+{_legend([(s, COLORS[s]) for s in SYMBOLS])}
+</div>
+</div>
+<div class="figure" style="margin-top:20px"><h3>③ 波动率越低 → 平均仓位越高</h3>
+<p>横轴为 ETF 年化波动率，纵轴为策略在该区间的平均仓位。
+虚线为线性趋势。510050 位于左下角（低波动 + 高仓位）是最有利的位置。</p>
+{_svg_scatter(pos, COLORS)}
+</div>
+</div>
+
+<div class="section"><h2>对照 · 固定比例仓位</h2>
+<p class="hint">如果不用动态函数、只按固定比例开仓会怎样？
+各标的取其固定比例的最优 c（在同样回撤约束下调出）——这是"动态调仓有没有用"的直接检验。</p>
+<div class="table-wrap"><table><thead><tr>
+<th>标的</th><th class="num">固定 c</th><th class="num">固定分</th>
+<th class="num">固定年化</th><th class="num">固定回撤</th>
+<th>动态函数</th><th class="num">动态分</th>
+<th class="num">动态年化</th><th class="num">动态回撤</th>
+</tr></thead><tbody>{''.join(const_rows)}</tbody></table></div>
+<div class="figure" style="margin-top:16px"><h3>年化收益：固定 vs 动态</h3>
+<p>159915 的固定比例柱为 0 —— 表示在 −50% 回撤约束下无可行解，不是收益为零。</p>
+{chart_ann}
+{_legend([("固定比例", "#888780"), ("动态最优", "#b8272d")])}
+</div>
+<div class="card">
+<b>结论</b>：低波动标的（510050/510300）用固定仓位就能获得接近动态方案的收益——
+510050 固定 25% 甚至回撤更小（−16.24% vs −18.63%），说明动态调仓在此并非必需。<br>
+高波动标的则相反：159915 任何固定比例都无法满足回撤约束，510500 固定仓位回撤 −42.56%，
+动态 gompertz 把它压到 −25.49%。<b>动态调仓的核心价值是降回撤，而不是提高收益。</b>
+</div>
+</div>
+
+<div class="section"><h2>机制 · 净贷记移仓约束</h2>
+<p class="hint">函数定下限决定开多少张；净贷记约束决定移仓用哪个行权价（新仓权利金 ≥ 平旧仓成本）。
+移仓时函数下限作为 min_collateral_ratio 传入 select_roll，
+两个约束同时生效。</p>
+<div class="card">
+实测：四标的各 45 笔移仓，<b>{total_credit} 笔全部净贷记成功、零退化</b>
+（另各有 1 笔为区间末 FINAL CLOSE）。
+净借记兜底一次都没触发——移仓现金流始终净流入，这是权益得以持续累积的直接原因。<br>
+限定：该区间首尾价格相同、中间剧烈波动，新旧合约权利金水平相近，净贷记容易满足；
+极端单边行情下的表现不能由此推断。
+</div>
 </div>
 
 <div class="section"><h2>各函数族表现</h2>
 <p class="hint">单元格为综合分 · ✓ 平原合格 / ✗ 孤峰 · — 无可行解</p>
-<table><thead><tr><th>标的</th>{matrix_head}</tr></thead>
-<tbody>{''.join(matrix_rows)}</tbody></table>
+<div class="table-wrap"><table><thead>
+<tr><th>标的</th>{matrix_head}</tr></thead>
+<tbody>{''.join(matrix_rows)}</tbody></table></div>
 <p class="hint" style="margin-top:12px">510050 的 7 个函数族全部平原合格且分数接近（0.71~0.72）——
 这段区间的形态对函数选择不敏感；159915 只有 2 个族平原合格，形态适配度明显更低。</p>
 </div>
@@ -186,14 +539,16 @@ b {{ font-weight:700; }}
 <div class="card">
 <b>结论</b>：排除标的净涨跌后，510050 仍是最佳标的——年化 +16.62%、回撤 −18.63%、
 卡玛 0.89、夏普 2.02、7 族全部平原；159915 最弱（分数 0.350、回撤 −39.33%、仅 2 族平原）。
-这说明标的本身的价格特性（波动幅度与路径）对策略上限有实质影响，
-并非"参数调得好不好"的差别。
+<br>根本原因不是参数调得更巧，而是<b>低波动率允许高仓位参与，同时回撤可控</b>——
+510050 平均仓位 28.25% 且几乎不随价格变化，其他标的或因高波动被迫低仓、
+或因函数形态在高位快速减仓。标的自身的价格特性决定了策略上限。
 </div>
 <div class="card neutral">
 <b>局限</b>：① 仅一个区间，未做区间稳健性对照；② 首尾价格相同不等于路径相同，
-高波动标的依然经历深回撤，策略差异部分来自波动本身；③ 策略权益曲线峰度极高（64~515），
-正态假设失效——夏普 2.02 会高估风险调整表现，
-DSR 校正后各标的不显著，不要把夏普当作显著性证据；④ 样本内调参，本页结果不构成样本外验证；
+高波动标的依然经历深回撤，策略差异部分来自波动本身；
+③ 策略权益曲线峰度极高（64~515），正态假设失效——夏普 2.02 会高估风险调整表现，
+DSR 校正后各标的不显著，不要把夏普当作显著性证据；
+④ 样本内调参，本页结果不构成样本外验证；
 ⑤ 结果既不改变注册表也不改变主方案，仅供方法学参考。
 </div>
 </div>
@@ -201,6 +556,5 @@ DSR 校正后各标的不显著，不要把夏普当作显著性证据；④ 样
 
 
 if __name__ == "__main__":
-    nav = build_nav("alpha")
-    OUTPUT.write_text(build_html(nav), encoding="utf-8")
+    OUTPUT.write_text(build_html(build_nav("alpha")), encoding="utf-8")
     print(f"Alpha 页已生成: {OUTPUT}")
