@@ -126,7 +126,7 @@ score = √[ g(r) × f(c) ]
 | 159915 | **gompertz_159915** | 0.262 | 0.361 | +5.42% | −36.72% | 0.148 | **函数化** |
 | 510050 | **gompertz_510050** | — | **0.629** | +11.92% | −23.01% | 0.518 | **函数化**（共同区间，2026-11-30 补做） |
 
-**验证层已同步（2026-11-30）**：① 试验台账 N 改为函数化各族去重评估次数之和 + 注册方案数 = **287/1891/1248/1460**（510050 于同日补做共同区间调参），DSR 重算后四标的仍全部 ≈0 不显著；② 分段稳定性检验对当前函数方案重跑，前后两段均正收益（159915 +6.72%/+4.14%、510300 +2.25%/+13.07%、510500 +7.16%/+4.95%、510050 +42.68%/+33.14%）；③ 拟合页（report_fit.html）展示函数定义、四标的拟合结果与参数平原证据，四标的当前方案均为平原。台账重建脚本：`scripts/options/update_trial_ledger.py`。
+**验证层已同步（2026-11-30）**：① 试验台账 N 改为函数化各族去重评估次数之和 + 注册方案数 = **287/1891/1248/1460**（510050 于同日补做共同区间调参），DSR 重算后四标的仍全部 ≈0 不显著；② 分段稳定性检验对当前函数方案重跑，前后两段均正收益（159915 +6.72%/+4.14%、510300 +2.25%/+13.07%、510500 +7.16%/+4.95%、510050 +42.68%/+33.14%）；③ 拟合页（report_method.html）展示函数定义、四标的拟合结果与参数平原证据，四标的当前方案均为平原。台账重建脚本：`scripts/options/update_trial_ledger.py`。
 
 **四标的已全部函数化（2026-11-30）**：
 - **510500 probit**（`c=0.3, λ=5.0, x₀=0.85`）：新分 0.426 > 离散 0.370，回撤改善 8pp；CV=0.067 平原；3 参数比 2 参数组最优高 0.026>0.02，值得多一参数。证据 `function_tuning_510500.json`
@@ -263,14 +263,14 @@ score = √[ g(r) × f(c) ]
 
 - 首页联动：已验证自动跟随 primary，无需改前端
 - 推送：曾因代理 502 多次失败（`ab4e643` 等）；用用户指定的 7897 端口代理后成功。默认不用该端口，仅在用户明确指定时使用（见项目记忆）
-- 报告页：稳健性复核页已改名「拟合」（`report_fit.html`），展示函数定义、四标的拟合结果与验证证据
+- 报告页：稳健性复核页已改名「拟合」（`report_method.html`），展示函数定义、四标的拟合结果与验证证据
 
 ## 七、关键文件
 
 - 方案注册：`config/options/strategy_registry.yaml`
 - 选主：`scripts/options/select_primary.py`
 - 数据生成：`scripts/options/build_report_data.py`（已优化，复用 prepare_data，300s→89s）
-- 报告渲染：`scripts/web/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_fit.html`）/ `generate_home.py`
+- 报告渲染：`scripts/web/generate_report.py` / `generate_shortput_scan.py`（生成拟合页 `report_method.html`）/ `generate_home.py`
 - 稳健性证据：`outputs/backtest/{trial_ledger, direction_controls, band_optimization, function_forms, logistic_optimized, walk_forward}.json`
 - 方法论文档：`docs/options/backtest_report.md`
 - Skill（项目内、已入库）：`.workbuddy/skills/backtest-methodology/SKILL.md`（唯一副本，用户层不保留）

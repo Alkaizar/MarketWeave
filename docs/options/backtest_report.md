@@ -23,7 +23,7 @@ scripts/options/scan_direction_controls.py ← 历史：方向性对照（pyrami
         ↓
 scripts/web/generate_report.py      ← 渲染 6 页（总览 + 五标的详情）
         ↓
-scripts/web/generate_shortput_scan.py ← 拟合页 report_fit.html（函数定义/选择/验证）
+scripts/web/generate_shortput_scan.py ← 拟合页 report_method.html（函数定义/选择/验证）
         ↓
 outputs/backtest/report_shortput*.html + report_{symbol}.html
 ```

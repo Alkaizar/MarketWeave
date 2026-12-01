@@ -35,7 +35,7 @@ groups:
           - {key: shortput_510500, label: "510500", file: report_510500.html}
           - {key: shortput_159915, label: "159915", file: report_159915.html}
           - {key: shortput_588000, label: "588000", file: report_588000.html}
-          - {key: fit, label: Specification, file: report_fit.html}
+          - {key: fit, label: Method, file: report_method.html}
 
       # 卖宽跨（Short Strangle）暂隐：回测口径尚未逐项复核，避免未经验证的结论被引用。
       # 恢复方法：取消下方注释；同时恢复 generate_home.py 的宽跨卡片/KPI/结论，

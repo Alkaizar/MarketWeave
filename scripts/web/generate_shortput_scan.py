@@ -1,4 +1,4 @@
-"""生成卖沽「拟合」页 report_fit.html。
+"""生成卖沽「方法」页 report_method.html。
 
 主题：仓位函数怎么定、为什么选它（模型设定 / Model Specification）。
 页面结构：① 拟合函数库（8 函数定义与选择理由）② 当前拟合结果（各标的参数）
@@ -29,7 +29,7 @@ from universe import registry_symbols  # noqa: E402  标的有序真相源
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
 LEDGER = BT / "trial_ledger.json"
-OUTPUT = BT / "report_fit.html"
+OUTPUT = BT / "report_method.html"
 # 标的顺序唯一真相源：注册表（与首页、总览页、导航共用）
 SYMBOL_ORDER = tuple(registry_symbols())
 
@@ -174,7 +174,7 @@ def build_html() -> str:
     dsr_html = ""
     if dsr_rows:
         dsr_html = (
-            "<div class='section'><h2>多重检验校正 · DSR</h2>"
+            "<div class='section'><h3>多重检验校正 · DSR</h3>"
             "<p class='hint'>Deflated Sharpe Ratio（Bailey &amp; López de Prado 2014）："
             "扣除参数搜索次数带来的多重检验偏差后，检验主方案夏普是否仍显著。"
             "DSR &gt; 0.95 显著，&lt; 0.05 不显著。</p>"
@@ -223,7 +223,8 @@ def build_html() -> str:
         "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
         "<th>形状 / 用途</th></tr></thead><tbody>"
         + "".join(lib_rows) + "</tbody></table>"
-        "<h3 class='fn-sub'>调参流程 · 怎么找到这些参数</h3>"
+        "</div><div class='section'><h2>调参方法 · 怎么找到这些参数</h2>"
+        "<h3 class='fn-sub'>调参流程</h3>"
         "<div class='fn-card' style='margin-bottom:14px'><p>"
         "每个函数独立调参：多起点坐标下降（4 个起点，每轮逐参数全域扫描，最多 20 轮收敛），"
         "在预设网格内按拟合分 score = g(r)×h(dd) 取最优；"
@@ -329,7 +330,7 @@ def build_html() -> str:
             )
     if func_rows:
         func_html = (
-            "<div class='section'><h2>函数化参数平原 · 当前主方案</h2>"
+            "<div class='section'><h3>参数平原 · 当前主方案</h3>"
             f"<p class='hint'>2026-11-30 {len(SYMBOL_ORDER)} 标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
             "要求邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75%，中心点与邻域回撤均 ≥ −50%。"
             "下表为各组实际结果——当前主方案均为平原，不是孤峰。</p>"
@@ -360,7 +361,7 @@ def build_html() -> str:
         winners = {s: r["best_shape"] for s, r in dc["symbols"].items()}
         all_pyramid = all(v == "pyramid" for v in winners.values())
         dir_html = (
-            "<div class='section'><h2>方向性对照 · 仓位-价格关系</h2>"
+            "<div class='section'><h3>方向性对照 · 仓位-价格关系</h3>"
             "<p class='hint'>现有方案族均隐含「价高仓低」。本实验保持主方案的价格分档边界，"
             "只改变仓位比例随价格的方向：反向（价高仓高）、常数（价格无信息）、U 型（非线性）。"
             "同一数据、同一目标函数，口径与主回测一致。</p>"
@@ -417,16 +418,16 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Short Put · Model Specification</title><style>{css}</style></head><body>
+<title>Short Put · Methodology</title><style>{css}</style></head><body>
 {nav}
 <div class="wrap">
-  <div class="kicker">Short Put Model Specification · Function Fitting</div>
-  <h1>卖沽 · 拟合</h1>
-  <div class="lede">仓位函数怎么定、为什么这么定。先列函数库定义与当前拟合结果，再给验证证据——参数平原、多重检验校正（DSR）、方向性对照。</div>
-  <div class="takeaway"><strong>一句话</strong>：{len(SYMBOL_ORDER)} 标的均以平原合格的连续函数为方案（{'、'.join(chosen_funcs)}），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
+  <div class="kicker">Short Put Methodology · Position Function</div>
+  <h1>卖沽 · 方法</h1>
+  <div class="lede">仓位函数怎么定、为什么这么定。先看函数库定义与调参方法，再看各标的当前方案，最后用参数平原、多重检验校正（DSR）与方向对照验证稳健性。</div>
+  <div class="takeaway"><strong>一句话</strong>：{len(SYMBOL_ORDER)} 标的均以平原合格的连续函数为方案（{'、'.join(chosen_funcs)}），均为平原、回撤约束内。离散档位方案已全面移除；下方「稳健性验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
 {library_html}
 {result_html}
-  <div class="section"><h2>拟合验证 · 参数平原与稳健性</h2>
+  <div class="section"><h2>稳健性验证 · 平原、多重检验与方向对照</h2>
   <p class='hint'>本节回答"选得稳不稳"。当前函数方案的平原检验见下表；DSR 与方向对照依次为多重检验校正与先验验证。</p></div>
 {func_html}
 {dir_html}

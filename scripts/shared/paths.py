@@ -35,5 +35,5 @@ WF = BT / "walk_forward.json"
 
 # 报告 HTML
 REPORT_HTML = BT / "report.html"
-FIT_HTML = BT / "report_fit.html"
+METHOD_HTML = BT / "report_method.html"
 SHORTPUT_HTML = BT / "report_shortput.html"

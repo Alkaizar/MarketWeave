@@ -1155,7 +1155,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   </section>
 
   <div class="toc"><a href="#findings">核心发现</a><a href="#overview">标的概览</a><a href="#matrix">函数横向矩阵</a>
-    <a href="report_fit.html">拟合 · 函数定义与选择 →</a></div>
+    <a href="report_method.html">方法 · 函数定义与调参 →</a></div>
   <div class="src">数据基础：各标的期权日行情与合约数据 · 口径：现金担保卖沽，详见工程说明 · 生成于 {today}</div>
 </div>
 </body></html>
