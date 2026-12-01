@@ -288,47 +288,6 @@ def _svg_scatter(pos: dict, colors: dict) -> str:
     return "".join(parts)
 
 
-def _svg_bars(labels: list[str], series: list[tuple[str, list[float], str]],
-              title: str, ymax: float, fmt: str = "{:.1f}") -> str:
-    """分组柱状图。series = [(名称, [值...], 颜色)...]"""
-    w, h = 680, 230
-    left, right, top, bottom = 46, 14, 18, 44
-    pw, ph = w - left - right, h - top - bottom
-    n = len(labels)
-    gw = pw / n
-    bw = gw / (len(series) + 1)
-    parts = [
-        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="{title}">',
-        f"<title>{title}</title><desc>{title}</desc>",
-    ]
-    for gv in [0, ymax / 2, ymax]:
-        y = top + (ymax - gv) / ymax * ph
-        parts.append(
-            f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
-            f'stroke="#ddd8cc" stroke-width="0.5"/>'
-            f'<text x="{left-5}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
-            f'text-anchor="end">{gv:.2f}</text>'
-        )
-    for i, lab in enumerate(labels):
-        for j, (_, vals, color) in enumerate(series):
-            v = vals[i]
-            bh = v / ymax * ph
-            x = left + i * gw + j * bw + 4
-            y = top + ph - bh
-            parts.append(
-                f'<rect x="{x:.1f}" y="{y:.1f}" width="{bw-6:.1f}" '
-                f'height="{bh:.1f}" fill="{color}" rx="2"/>'
-                f'<text x="{x+(bw-6)/2:.1f}" y="{y-4:.1f}" font-size="9" '
-                f'fill="{color}" text-anchor="middle">{fmt.format(v)}</text>'
-            )
-        parts.append(
-            f'<text x="{left+i*gw+gw/2:.1f}" y="{h-bottom+18}" font-size="11" '
-            f'fill="#1c1c1c" text-anchor="middle">{lab}</text>'
-        )
-    parts.append("</svg>")
-    return "".join(parts)
-
-
 def _legend(items: list[tuple[str, str]]) -> str:
     parts = ['<div class="legend">']
     for label, color in items:
@@ -405,18 +364,6 @@ def build_html(nav: str) -> str:
     ranked = " > ".join(
         f"{sym}（{score:.3f}）"
         for sym, score in sorted(summary.items(), key=lambda kv: -kv[1])
-    )
-
-    fixed_ann, dyn_ann = [], []
-    for sym in SYMBOLS:
-        d = _load(f"function_tuning_{sym}_{TAG}.json")
-        c = d["results"]["constant"]
-        fixed_ann.append(c["perf"]["annualized_return"] if c.get("feasible") else 0.0)
-        dyn_ann.append(d["results"][d["winner"]]["perf"]["annualized_return"])
-    chart_ann = _svg_bars(
-        list(SYMBOLS),
-        [("固定比例", fixed_ann, "#888780"), ("动态最优", dyn_ann, "#b8272d")],
-        "固定比例 vs 动态最优 年化收益", 0.20,
     )
 
     kinds = list(FUNCTION_NAMES.keys())
@@ -634,11 +581,6 @@ b {{ font-weight:700; }}
 <th>动态函数</th><th class="num">动态分</th>
 <th class="num">动态年化</th><th class="num">动态回撤</th>
 </tr></thead><tbody>{''.join(const_rows)}</tbody></table></div>
-<div class="figure" style="margin-top:16px"><h3>年化收益：固定 vs 动态</h3>
-<p>159915 的固定比例柱为 0 —— 表示在 −50% 回撤约束下无可行解，不是收益为零。</p>
-{chart_ann}
-{_legend([("固定比例", "#888780"), ("动态最优", "#b8272d")])}
-</div>
 <div class="risk">
 <b>结论</b>：低波动标的（510050/510300）用固定仓位就能获得接近动态方案的收益——
 510050 固定 25% 甚至回撤更小（−16.24% vs −18.63%），说明动态调仓在此并非必需。<br>
