@@ -6,48 +6,18 @@
 
 **[在线报告 · GitHub Pages](https://zetaursae.github.io/MarketWeave/)** —— 无需 clone 或准备数据，直接查看最新回测结果。
 
-## 目录结构
+## 项目布局
 
-```text
-MarketWeave/
-├─ pyproject.toml            # 依赖、ruff、pytest 配置
-├─ config/
-│  ├─ options/               # 期权配置（标的清单、回测参数、策略注册表）
-│  ├─ shared/                # 跨窗口配置（导航 report_categories.yaml、展示顺序 display_order.yaml）
-│  └─ etf/                   # ETF 现货策略配置（预留）
-├─ data/                     # 原始数据（{symbol}/ 不入库；github_feed/ 公开源数据入库）
-├─ derived/                  # 期权预处理缓存 parquet（不入库）
-├─ src/optionlab/
-│  ├─ config.py              # 配置加载与校验
-│  ├─ io/                    # CSV 读取、日期归一、缓存读写
-│  ├─ schema/                # 字段定义与数据校验
-│  ├─ analytics/             # 期权链、定价、IV、Greeks、曲面、统计
-│  ├─ strategy/              # 组合构建与收益风险
-│  ├─ backtest/              # 期权回测引擎与策略
-│  ├─ pipeline.py            # load → validate → analyze → export
-│  └─ cli.py                 # 命令行入口
-├─ research/
-│  ├─ registry.csv           # 研究发现索引
-│  ├─ findings/              # 逐条发现记录
-│  └─ experiments/           # 探索性研究记录
-├─ outputs/
-│  ├─ backtest/              # 期权回测 JSON 与报告 HTML
-│  ├─ etf/                   # ETF 现货策略产物（预留）
-│  └─ paper_ready/           # 导出素材：矢量图、统计 JSON
-├─ notebooks/                # 探索性分析，稳定后迁入 src
-├─ scripts/                  # 按窗口分层
-│  ├─ options/               # 期权取数/调参/回测/扫描脚本
-│  ├─ web/                   # 页面生成器
-│  ├─ shared/                # 共享内核（标的清单、路径、导航样式）
-│  └─ etf/                   # ETF 现货策略脚本（预留）
-├─ tests/
-│  ├─ options/               # 期权测试
-│  ├─ etf/                   # ETF 现货测试（预留）
-│  └─ shared/                # 共用测试
-└─ docs/
-   ├─ options/               # 期权方法、口径、工程笔记
-   └─ etf_spot/              # ETF 现货策略文档（预留）
-```
+按职责划分，细节直接看目录：
+
+- `src/optionlab/` — 引擎（数据校验、期权分析、回测引擎、CLI）
+- `scripts/` — 按 `options/`（取数/调参/回测）、`web/`（页面生成）、`shared/`（标的清单/路径/导航）、`etf/`（现货策略，预留）分层
+- `config/` — `options/`（标的清单、回测参数、策略注册表）、`shared/`（导航、展示顺序）、`etf/`（预留）
+- `data/` — 原始 CSV（`{symbol}/`，不入库）与公开源增量（`github_feed/`，入库）；`data_bootstrap/` 为本地重建兜底基线
+- `outputs/backtest/` — 回测 JSON 与报告 HTML（HTML 由 Actions 从 JSON 重建，不入库）
+- `docs/options/` — 方法、口径、工程笔记；`research/` — 研究发现索引与记录
+
+`derived/`（预处理缓存）、`site/`（Pages 中间产物）均为生成目录，不入库。
 
 ## 环境
 
@@ -69,7 +39,7 @@ python scripts/options/fetch_all_etf_options.py --end 20261127
 python scripts/options/audit_data.py --symbols 510050 510300 510500 159915 588000
 ```
 
-`--end` 按需改为目标日期；标的清单在 `config/options/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
+`--end` 按需改为目标日期，取数标的清单在 `config/options/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
 
 ## 快速开始
 
@@ -89,11 +59,11 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 
 字段含义、日期格式差异（`etf_daily.csv` 用 `YYYY-MM-DD`，`option_daily.csv` 用 `YYYYMMDD`）、BOM 与合约乘数等见 `docs/options/data_dictionary.md` 与 `data/README.md`。完整性审计口径见 `data/data_audit.json`。
 
-增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`；标的清单在 `config/options/etf_universe.yaml`，新增标的只需改配置、无需改脚本。
+增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。两个标的清单语义不同，新增标的时都要改：`config/options/etf_universe.yaml` 是取数清单（当前 9 个，含期权元信息），`config/options/default.yaml` 的 `underlyings` 是引擎参与分析的清单（当前 4 个）——另需注册表 `config/options/strategy_registry.yaml` 决定是否做卖沽回测，以及 `config/shared/display_order.yaml` 决定展示顺序。
 
 回测报告的方案注册、参数调参与生成流程见 `docs/options/backtest_report.md`；策略族与参数组集中在 `config/options/strategy_registry.yaml`。新增标的做卖沽回测前**必读**该文档的「新增标的 SOP」——函数化是标准化的必经之路，新标的直接走连续函数调参，不再设计离散档位。探索性研究资产在 `scripts/options/` 与 `research/experiments/`。
 
-**主方案选优方法**（2026-11-30 定稿，`scripts/options/select_primary.py`）：先用平原检验过滤孤峰防过拟合——优先用函数邻域 CV（证据在 `outputs/backtest/function_tuning_{symbol}.json`），再按**绝对综合分**在函数方案内选主；离散档位方案已全面移除，函数化优先于样本内最高分。评分：
+**主方案选优方法**（2026-11-30 定稿，`scripts/options/select_primary.py`）：先用平原检验过滤孤峰防过拟合——优先用函数邻域 CV（证据在 `outputs/backtest/function_tuning_{symbol}.json`），再按**绝对综合分**在函数方案内选主；离散档位方案已全面移除，函数化优先于样本内最高分。2026-12-01 调参侧升级 v2「平原优先」选优（每个收敛点都做邻域检验，优先从平原解中按分数选），五标的已全量重跑；选主评分公式不变。评分：
 
 ```
 g(r)  = max(0, 年化收益) / (max(0, 年化收益) + 0.05)
@@ -120,7 +90,9 @@ score = g(r) × h(dd)                       乘法，无根号
 
 ### 每日自动更新
 
-另有一个独立于 Tushare 的定时任务（`daily_update.yml`）：配置为每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。该数据源与本地 Tushare 数据隔离，无需本地推送，也不使用令牌。
+另有一个定时任务（`daily_update.yml`）：配置为每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。日常运行无需 Tushare 令牌、无需本地推送。
+
+**数据来源分两层**（与本地 Tushare 数据并非完全隔离）：历史基线是一次性从本地 Tushare 裁剪的近 90 天快照，**已随首次 commit 入库到 `data/github_feed/`**；`data_bootstrap/` 是同一份基线的本地副本（不入库），供本地重建兜底。日常增量才来自公开源，按 `ts_code + trade_date` 去重追加。588000 于 2026-12-01 按同一方式补入基线。合约元数据（行权价/到期日/乘数）公开源拿不到，依赖该基线，新月份合约上市需手动更新。
 
 **调度状态（2026-12-01）**：workflow 已启用，手动触发与 schedule 自动触发均已验证成功——首次自动运行发生在 2026-12-01 08:33 UTC（晚于 cron 设定的 18:18 UTC，属 GitHub 调度延迟），12 个步骤全部 success。数据链完整：五标的（含 588000）都能抓取、入库并生成建议。若当日数据与仓库已有内容一致，提交步骤会走「建议无变化，跳过提交」分支，不产生新 commit——这是预期行为。运行机制与字段口径见 `docs/options/public_data_update.md`。
 
