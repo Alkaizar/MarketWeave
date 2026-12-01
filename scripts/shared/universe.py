@@ -184,3 +184,17 @@ def advice_symbols() -> list[str]:
     """
     feed = PROJECT_ROOT / "data" / "github_feed"
     return [s for s in registry_symbols() if (feed / s / "option_contracts.csv").exists()]
+
+
+# 函数显示名（按引擎 formula_type 索引）：英文全称 / 中文译名 / 英文简称。
+# 中文译名依据：维基中文（逻辑斯谛/龚珀兹）、概率单位（probit 标准译名）。
+FUNCTION_NAMES = {
+    "constant": ("Constant", "常数", "Const"),
+    "reciprocal": ("Reciprocal", "反比例", "Recip"),
+    "rational": ("Rational", "有理", "Rat"),
+    "exponential": ("Exponential", "指数", "Exp"),
+    "power": ("Power", "幂律", "Pow"),
+    "logistic": ("Logistic", "逻辑斯谛", "Logi"),
+    "gompertz": ("Gompertz", "龚珀兹", "Gomp"),
+    "probit": ("Probit", "概率单位", "Prob"),
+}

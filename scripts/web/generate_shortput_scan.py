@@ -24,7 +24,7 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 import tune_function as tf  # noqa: E402  调参网格真相源
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
-from universe import registry_symbols  # noqa: E402  标的有序真相源
+from universe import FUNCTION_NAMES, registry_symbols  # noqa: E402  真相源
 
 from optionlab.backtest.config import DynamicFloorParams  # noqa: E402
 from optionlab.backtest.contracts import resolve_floor  # noqa: E402
@@ -44,16 +44,7 @@ NAME_TO_TYPE = {
 }
 
 # 函数显示名：英文全称为主（与引擎 formula_type 一致），中文译名 + 英文简称辅助
-DISPLAY_NAMES = {
-    "常数": ("Constant", "常数", "Const"),
-    "反比例": ("Reciprocal", "反比例", "Recip"),
-    "有理": ("Rational", "有理", "Rat"),
-    "指数": ("Exponential", "指数", "Exp"),
-    "幂律": ("Power", "幂律", "Pow"),
-    "Logistic": ("Logistic", "逻辑斯蒂", "Logi"),
-    "Gompertz": ("Gompertz", "龚珀兹", "Gomp"),
-    "Probit": ("Probit", "概率单位", "Prob"),
-}
+
 
 # 每个函数展示 3 条典型曲线：关键参数低/中/高，其余固定。
 # 格式：(变动参数名, [(值, 显示标签), ...], 其余固定参数)
@@ -296,7 +287,7 @@ def build_html() -> str:
     tab_contents = []
     tab_css_rules = []
     for i, (name, formula, params, shape, detail, usage) in enumerate(FUNCTION_LIBRARY):
-        en, zh, abbr = DISPLAY_NAMES[name]
+        en, zh, abbr = FUNCTION_NAMES[NAME_TO_TYPE[name]]
         lib_rows.append(
             f"<tr><td><b>{en}</b></td><td>{zh}<br><span class='fn-abbr'>{abbr}</span></td>"
             f"<td class='code'>{formula}</td>"
@@ -356,7 +347,7 @@ def build_html() -> str:
         "<h3 class='fn-sub'>调参流程</h3>"
         "<div class='fn-card' style='margin-bottom:14px'><p>"
         "每个函数独立调参：多起点坐标下降（4 个起点，每轮逐参数全域扫描，最多 20 轮收敛），"
-        "在预设网格内按拟合分 score = g(r)×h(dd) 取最优；"
+        "在预设网格内按综合评分 score = g(r)×h(dd) 取最优；"
         "再对最优参数每个维度 ±1 步长扰动做平原检验——"
         "要求邻域 CV &lt; 0.15、最差邻居分 ≥ 最优×75%、且邻域回撤不越 −50% 缓冲带。"
         "高分但邻域暴跌者判为孤峰、不予采纳。"

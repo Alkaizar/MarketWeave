@@ -26,6 +26,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 
 from nav import FAVICON, NAV_CSS  # noqa: E402  全站导航唯一真相源
 from nav import build_nav as _build_nav  # noqa: E402
+from universe import FUNCTION_NAMES  # noqa: E402  函数显示名真相源
 from universe import registry_symbols as _registry_symbols  # noqa: E402  标的有序真相源
 
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
@@ -212,7 +213,7 @@ def _perf_cells(perf: dict) -> str:
 def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = None, suffix: str = "") -> str:
     """生成「价格 → 仓位下限」独立小节（纯 CSS 可切换图例，无 JS 依赖）。
 
-    - 所有方案都画曲线、都列图例；按拟合分降序，前 3 默认显示，其余默认隐藏但可点击
+    - 所有方案都画曲线、都列图例；按综合评分降序，前 3 默认显示，其余默认隐藏但可点击
     - 图例用 <label for=checkbox> + :checked 兄弟选择器，点击必然生效（不依赖 JS 事件/加载时机）
     - 图例在 SVG 下方独立 flex 条，不与曲线重叠
     """
@@ -352,7 +353,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
         '实际张数还取决于账户权益与合约保证金）。红线实线为主方案，虚线为族内对照；'
         '虚竖线为函数参考价，红点为当前行情对应的仓位下限。'
-        '默认显示拟合分最高的 3 个方案，点击图例可显示或隐藏任意曲线。</p>'
+        '默认显示综合评分最高的 3 个方案，点击图例可显示或隐藏任意曲线。</p>'
     )
     return (
         f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
@@ -444,24 +445,40 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
 
     def perf_row(key: str, label: str, sub: str) -> str:
         v = variants[key]
+        is_primary = key == primary_key
+        name_disp = display_name(v)
+        ps = v.get("params", {})
+        param_bits = []
+        for pk in ("c", "b", "lambda", "alpha", "x0"):
+            val = ps.get(f"strategy.dynamic_floor.formula_{pk}")
+            if val is not None:
+                sym = {"lambda": "λ", "alpha": "α", "x0": "x₀"}.get(pk, pk)
+                txt = f"{val:.2f}".rstrip("0").rstrip(".") if isinstance(val, float) else str(val)
+                param_bits.append(f"{sym} {txt}")
+        name_cell = (
+            f'<td><strong>{name_disp}</strong>'
+            f'<br><span class="fn-params">{" · ".join(param_bits)}</span></td>'
+        )
+        cls = ' class="primary-row"' if is_primary else ""
+        score = absolute_score(v["perf"])
         return (
-            "<tr>"
-            f"<td><strong>{label}</strong><br><span class='en'>{sub}</span></td>"
-            + _perf_cells(v["perf"]) + "</tr>"
+            f"<tr{cls}>" + name_cell + _perf_cells(v["perf"])
+            + f"<td class='num'><b>{score:.4f}</b></td></tr>"
         )
 
-    # 标签显示角色与拟合分：按当前视图区间的绩效重算 g(r)×h(dd)，
+    # 标签显示角色与综合评分：按当前视图区间的绩效重算 g(r)×h(dd)，
     # 与首页/总览口径一致，切换区间时随之变化。
     # fit.score 是全样本调参证据（固定），只在「拟合说明」节使用，不在此显示。
     from select_primary import absolute_score
 
     def reason(key: str) -> str:
         v = variants[key]
-        role = "主方案" if key == primary_key else "族内对照"
-        tag = f"{role} · 拟合分 {absolute_score(v['perf']):.4f}"
-        if v.get("fit", {}).get("plateau") is False:
-            tag += " · 孤峰保留"
-        return tag
+        return "孤峰保留" if v.get("fit", {}).get("plateau") is False else ""
+
+    def display_name(v: dict) -> str:
+        ftype = v.get("params", {}).get("strategy.dynamic_floor.formula_type", "")
+        en, zh, _ = FUNCTION_NAMES.get(ftype, (ftype.capitalize(), "", ""))
+        return f"{en}（{zh}）" if zh else en
 
     perf_rows: list[str] = []
     for key in main_keys:
@@ -473,6 +490,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
         # ATM 移仓有完整逐笔记录，用统一渲染；买入持有无逐笔交易，后三列留空
         cells = (
             _perf_cells(b["perf"])
+            + "<td class='num'>—</td>"
             if bkey == "atm_roll"
             else (
                 _num_td(_fmt_pct(b["perf"]["total_return"]), _sign_class(b["perf"]["total_return"]))
@@ -505,24 +523,26 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
         p = v.get("params", {})
         ftype = p.get("strategy.dynamic_floor.formula_type", "—")
         pars = ", ".join(
-            f"{k.replace('formula_', '')}={val}"
+            f"{k.split('formula_')[-1]}={val}"
             for k, val in p.items()
-            if k.startswith("formula_") and k != "formula_ref_source"
+            if "formula_" in k
+            and not k.endswith("formula_ref_source")
+            and not k.endswith("formula_ref")
+            and not k.endswith("formula_type")
         )
-        marker = " ★" if key == primary_key else ""
-        role = "主方案" if key == primary_key else "族内对照"
+        cls = ' class="primary-row"' if key == primary_key else ""
         sens_rows.append(
-            "<tr>"
-            f"<td><strong>{v['label']}{marker}</strong></td>"
+            f"<tr{cls}>"
+            f"<td><strong>{display_name(v)}</strong></td>"
             f"<td class='code'>{ftype}</td>"
             f"<td class='code'>{FUNCTION_FORMS.get(ftype, '—')}</td>"
-            f"<td>{pars}</td><td>{role}</td></tr>"
+            f"<td>{pars}</td></tr>"
         )
     sens_table = "\n".join(sens_rows)
-    sens_header = "<th>函数类型</th><th>公式</th><th>参数</th><th>角色</th>"
+    sens_header = "<th>函数</th><th>类型</th><th>公式</th><th>参数</th>"
     sens_hint = (
-        "族内对照为不同连续函数形态，自变量 x = 现价 / 全样本中位数。"
-        "★ 为主方案。函数定义与选择理由见「拟合」页。"
+        "族内对照为不同连续函数形态，自变量 x = 现价 / 参考价。"
+        "函数定义与选择理由见「方法」页。"
     )
 
     # 拟合说明：回答"为什么选这个函数"——从全族调参摘要中找出
@@ -541,7 +561,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     fit_note_parts = [
         f"本标的以 <b>{primary_kind}</b> 函数为拟合结果："
         f"自变量 x = 现价 / 全样本中位数（参考价 {primary.get('params', {}).get('strategy.dynamic_floor.formula_ref', '—')}），"
-        f"全样本调参拟合分 <b>{primary_fit.get('score', 0):.4f}</b>，"
+        f"全样本调参综合评分 <b>{primary_fit.get('score', 0):.4f}</b>，"
         f"邻域 CV {primary_fit.get('neighbor_cv', 0):.3f}（平原检验通过）。"
     ]
     if higher_spikes:
@@ -567,12 +587,12 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
 
     # 权益曲线：主方案 / 跨策略对照 / 基准
     curve_specs = [
-        (_legend_name(primary["label"]), "primary", "#c0392b", 2),
+        (display_name(primary), "primary", "#c0392b", 2),
     ]
     peer_colors = ["#16855a", "#b8860b", "#8e44ad", "#d35400", "#2c7fb8", "#7f8c8d"]
     for idx, key in enumerate(peer_keys):
         curve_specs.append((
-            _legend_name(variants[key]["label"]),
+            display_name(variants[key]),
             key, peer_colors[idx % len(peer_colors)], 1.5,
         ))
     curve_specs.append((_legend_name(benchmarks["atm_roll"]["label"]), "atm", "#2980b9", 1.5))
@@ -599,12 +619,12 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     # 明细表：主方案 + 族内函数对照 + ATM 基准
     # 2026-11-30 标准化：不再加入离散时期实验（已移除）
     short_names = {
-        "primary": f"主方案 · {primary['label']}",
+        "primary": display_name(primary),
         "atm": "基准 · ATM 移仓",
     }
     detail_specs = [("primary", short_names["primary"], primary["trades"])]
     for key in peer_keys:
-        detail_specs.append((key, variants[key]["label"], variants[key]["trades"]))
+        detail_specs.append((key, display_name(variants[key]), variants[key]["trades"]))
     # 基准放最后
     detail_specs.append(("atm", short_names["atm"], benchmarks["atm_roll"]["trades"]))
     detail_rows = "\n".join(
@@ -674,7 +694,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
         else "尾部敞口由张数档位直接控制"
     )
     optimal_text = (
-        f"主方案「{primary['label']}」{mechanism}。经平原检验与函数优先原则选定，累计收益 "
+        f"主方案 {display_name(primary)} {mechanism}。经平原检验与函数优先原则选定，累计收益 "
         f"<strong>{_fmt_pct(perf_main['total_return'])}</strong>{ret_note}、"
         f"最大回撤 {_fmt_pct(perf_main['max_drawdown'])}、卡玛比率 "
         f"<strong>{_fmt_ratio(perf_main.get('calmar_ratio'))}</strong>{calmar_note}。"
@@ -804,6 +824,8 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .card .value {{ font-size:21px; }}
   #equityChart {{ height:280px; }}
   .table-wrap {{ overflow-x:auto; }}
+  .primary-row td:first-child {{ border-left:3px solid #b8272d; padding-left:8px; }}
+  .fn-params {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
 .floor-legend {{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 9px; margin:0 0 10px; }}
@@ -847,7 +869,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
 <div class="panel">
 <div class="table-wrap">
 <table class="compare">
-<tr><th>策略 Strategy</th><th class="num">累计收益<br><span class="en">Total Return</span></th><th class="num">年化收益<br><span class="en">Annualized</span></th><th class="num">最大回撤<br><span class="en">Max Drawdown</span></th><th class="num">卡玛比率<br><span class="en">Calmar Ratio</span></th><th class="num">胜率<br><span class="en">Win Rate</span></th><th class="num">已实现损益<br><span class="en">Realized P&amp;L</span></th><th class="num">滚仓净现金流<br><span class="en">Net Roll CF</span></th></tr>
+<tr><th>策略 Strategy</th><th class="num">累计收益<br><span class="en">Total Return</span></th><th class="num">年化收益<br><span class="en">Annualized</span></th><th class="num">最大回撤<br><span class="en">Max Drawdown</span></th><th class="num">卡玛比率<br><span class="en">Calmar Ratio</span></th><th class="num">胜率<br><span class="en">Win Rate</span></th><th class="num">已实现损益<br><span class="en">Realized P&amp;L</span></th><th class="num">滚仓净现金流<br><span class="en">Net Roll CF</span></th><th class="num">综合评分<br><span class="en">Score</span></th></tr>
 {perf_table}
 </table>
 </div>
@@ -1124,9 +1146,9 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
   <div class="meta">{len(symbols)} 个标的 · 共同区间 2022-09 起 · 生成于 {today}</div>
 
   <div class="kpis">
-    <div class="k"><span class="kl">最优方案 · 标的</span><span class="kv">{best_overall_sym}</span><span class="ks">拟合分 {absolute_score(top):.4f} · g(r)×h(dd)</span></div>
+    <div class="k"><span class="kl">最优方案 · 标的</span><span class="kv">{best_overall_sym}</span><span class="ks">综合评分 {absolute_score(top):.4f} · g(r)×h(dd)</span></div>
     <div class="k"><span class="kl">该方案收益率</span><span class="kv up">{_fmt_pct(top['total_return'])}</span><span class="ks">累计收益</span></div>
-    <div class="k"><span class="kl">该方案拟合分</span><span class="kv">{absolute_score(top):.4f}</span><span class="ks">收益与回撤各一次</span></div>
+    <div class="k"><span class="kl">该方案综合评分</span><span class="kv">{absolute_score(top):.4f}</span><span class="ks">收益与回撤各一次</span></div>
     <div class="k"><span class="kl">该方案最大回撤</span><span class="kv">{_fmt_pct(top['max_drawdown'])}</span><span class="ks">历史最深回撤</span></div>
   </div>
 
@@ -1140,7 +1162,7 @@ td { border-bottom:1px solid var(--rule); padding:10px 8px; }
     <h2>标的概览</h2>
     <p class="hint">各标的独立回测的主方案对比，点击行尾进入完整详情页</p>
     <table class="symbol-table">
-      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">拟合分</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="go">详情</th></tr></thead>
+      <thead><tr><th>#</th><th>标的</th><th>主方案</th><th class="num">综合评分</th><th class="num">累计收益</th><th class="num">最大回撤</th><th class="go">详情</th></tr></thead>
       <tbody>{symbol_rows}</tbody>
     </table>
   </section>
