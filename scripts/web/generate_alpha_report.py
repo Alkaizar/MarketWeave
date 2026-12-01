@@ -92,7 +92,7 @@ def _svg_equity(equity: dict, colors: dict) -> str:
 
 def _svg_equity_pair(strategy: list, hold: list, color: str, sym: str) -> str:
     """单标的：策略权益 vs 买入持有ETF（前复权），归一化100。"""
-    w, h, left, right, top, bottom = 340, 190, 42, 12, 16, 28
+    w, h, left, right, top, bottom = 680, 260, 46, 16, 16, 30
     pw, ph = w - left - right, h - top - bottom
     allv = strategy + hold
     vmin, vmax = min(allv) - 5, max(allv) + 5
@@ -108,7 +108,7 @@ def _svg_equity_pair(strategy: list, hold: list, color: str, sym: str) -> str:
         f'aria-label="{sym} 策略与ETF持有权益对比">',
         f"<title>{sym} 策略 vs 持有ETF</title>",
     ]
-    for gv in [100, 125, 150, 175]:
+    for gv in [100, 125, 150, 175, 200]:
         if vmin <= gv <= vmax:
             y = Y(gv)
             parts.append(
@@ -117,27 +117,62 @@ def _svg_equity_pair(strategy: list, hold: list, color: str, sym: str) -> str:
                 f'<text x="{left-5}" y="{y+3:.1f}" font-size="9" fill="#6b6659" '
                 f'text-anchor="end">{gv}</text>'
             )
-    # ETF 持有：灰色虚线
     pts_hold = " ".join(f"{X(i,len(hold)):.1f},{Y(v):.1f}" for i, v in enumerate(hold))
     parts.append(
         f'<polyline points="{pts_hold}" fill="none" stroke="#888780" '
-        'stroke-width="1.5" stroke-dasharray="4 3"/>'
+        'stroke-width="1.6" stroke-dasharray="4 3"/>'
     )
-    # 策略：彩色实线
     pts_str = " ".join(f"{X(i,len(strategy)):.1f},{Y(v):.1f}" for i, v in enumerate(strategy))
     parts.append(
         f'<polyline points="{pts_str}" fill="none" stroke="{color}" '
         'stroke-width="2" stroke-linejoin="round"/>'
     )
     parts.append(
-        f'<text x="{left}" y="{h-6}" font-size="9" fill="#6b6659">2023-02</text>'
-        f'<text x="{w-right}" y="{h-6}" font-size="9" fill="#6b6659" '
+        f'<text x="{left}" y="{h-8}" font-size="10" fill="#6b6659">2023-02</text>'
+        f'<text x="{w-right}" y="{h-8}" font-size="10" fill="#6b6659" '
         f'text-anchor="end">2026-10</text>'
-        f'<text x="{left+4}" y="{top+10}" font-size="10" fill="{color}" '
-        f'font-weight="700">{sym}</text>'
     )
     parts.append("</svg>")
     return "".join(parts)
+
+
+def _svg_equity_interactive(equity: dict, hold: dict, colors: dict) -> str:
+    """四标的策略vs ETF持有，融合为一张可点选切换的图，图例在上。"""
+    # 各标的的 SVG（复用双线绘制逻辑）
+    svgs = []
+    for s in SYMBOLS:
+        svgs.append(
+            f'<div class="alpha-series" data-sym="{s}" '
+            f'style="display:{"block" if s == SYMBOLS[0] else "none"}">'
+            f'{_svg_equity_pair(equity[s], hold[s], colors[s], s)}</div>'
+        )
+    # 标的切换按钮
+    buttons = "".join(
+        f'<button type="button" class="alpha-tab{" active" if i == 0 else ""}" '
+        f'data-target="{s}" style="--tab-color:{colors[s]}">{s}</button>'
+        for i, s in enumerate(SYMBOLS)
+    )
+    return (
+        '<div class="alpha-interactive" id="alphaEquityChart">'
+        f'<div class="alpha-controls">{buttons}</div>'
+        '<div class="alpha-legend">'
+        '<span><i class="solid"></i>卖沽策略（市值口径）</span>'
+        '<span><i class="dashed"></i>买入持有 ETF（前复权含分红）</span>'
+        '</div>'
+        + "".join(svgs) +
+        '</div>'
+        '<script>(function(){'
+        'var root=document.getElementById("alphaEquityChart");'
+        'if(!root)return;'
+        'var tabs=root.querySelectorAll(".alpha-tab");'
+        'var series=root.querySelectorAll(".alpha-series");'
+        'tabs.forEach(function(t){t.addEventListener("click",function(){'
+        'tabs.forEach(function(x){x.classList.remove("active")});'
+        't.classList.add("active");'
+        'series.forEach(function(s){s.style.display=s.dataset.sym===t.dataset.target?"block":"none"});'
+        '})})'
+        '})();</script>'
+    )
 
 
 
@@ -406,13 +441,7 @@ def build_html(nav: str) -> str:
         for k in kinds
     )
 
-    pair_figs = "".join(
-        f'<div class="figure"><h3>{s} · 策略 vs 买入持有 ETF</h3>'
-        f'<p>实线=卖沽策略（市值口径），虚线=买入持有 ETF（前复权含分红）。</p>'
-        f'{_svg_equity_pair(equity[s], etf_hold[s], COLORS[s], s)}'
-        f'{_legend([("卖沽策略", COLORS[s]), ("买入持有ETF", "#888780")])}</div>'
-        for s in SYMBOLS
-    )
+    pair_fig = _svg_equity_interactive(equity, etf_hold, COLORS)
 
     max_excess = max(
         _load(f"function_tuning_{s}_{TAG}.json")["results"][
@@ -482,6 +511,18 @@ b {{ font-weight:700; }}
   font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .legend span {{ display:inline-flex; align-items:center; gap:5px; }}
 .legend i {{ width:10px; height:10px; border-radius:2px; display:inline-block; }}
+.alpha-interactive {{ font-family:Arial,sans-serif; }}
+.alpha-controls {{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }}
+.alpha-tab {{ font-family:Arial,sans-serif; font-size:12px; font-weight:600;
+  padding:6px 14px; border:1px solid var(--rule); background:transparent;
+  color:var(--muted); cursor:pointer; border-radius:2px; }}
+.alpha-tab:hover {{ border-color:var(--ink); color:var(--ink); }}
+.alpha-tab.active {{ background:var(--tab-color); color:#fff; border-color:var(--tab-color); }}
+.alpha-legend {{ display:flex; flex-wrap:wrap; gap:18px; margin-bottom:8px;
+  font-size:11px; color:var(--muted); align-items:center; }}
+.alpha-legend i {{ display:inline-block; width:22px; height:0; margin-right:6px;
+  vertical-align:middle; border-top:2px solid var(--ink); }}
+.alpha-legend i.dashed {{ border-top-style:dashed; border-top-color:#888780; }}
 .footer {{ margin-top:36px; padding-top:16px; border-top:1px solid var(--rule);
   font-family:Arial,sans-serif; font-size:10px; color:var(--muted);
   text-align:center; font-style:italic; }}
@@ -507,7 +548,7 @@ b {{ font-weight:700; }}
 {nav}
 <div class="container">
 <div class="kicker">Short Put · Controlled Comparison</div>
-<h1>Alpha · 超额</h1>
+<h1>Alpha · 同起跑线下的策略超额收益检验</h1>
 <div class="tldr"><p>把四个标的放到同一起跑线：在区间内让各标的 ETF 价格首尾差不超过 {TOL}，
 从而剔除标的净涨跌（beta）的干扰。在同一区间、同一流程下各自调参，
 比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p></div>
@@ -556,8 +597,8 @@ b {{ font-weight:700; }}
 510500 +2.16pp、159915 +5.89pp（ETF 收益用前复权价，已含分红）。
 </div>
 <h2 style="font-size:12px;margin-top:24px">策略 vs 持有 · 权益走势</h2>
-<p class="hint">四标的各自对比 · 归一化 = 100 · 实线策略、虚线买入持有 ETF</p>
-<div class="grid2">{pair_figs}</div>
+<p class="hint">点选标的切换 · 归一化 = 100 · 实线策略、虚线买入持有 ETF</p>
+<div class="figure">{pair_fig}</div>
 </div>
 
 <div class="panel"><h2>机制 · 波动率与仓位形态</h2>
