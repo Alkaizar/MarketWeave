@@ -45,15 +45,45 @@ def evidence_path(sym: str, registry: dict) -> Path:
 
 # 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
 # 公式与 docs/options/tuning_system.md 6.4 一致。
+# 每项：(名称, 公式, 参数, 一句话形状, 参数含义与曲线直觉, 当前使用状态)
 FUNCTION_LIBRARY = [
-    ("常数", "c", "c", "恒定仓位，最简基线"),
-    ("反比例", "floor(K/x × 100)/100", "K", "历史兼容，已不再用"),
-    ("有理", "c/(1+λx)", "c, λ", "双曲线衰减，介于线性与幂律之间"),
-    ("指数", "c·exp(−λx)", "c, λ", "等比衰减，无分段无截断"),
-    ("幂律", "c/(1+x)^α", "c, α", "长尾衰减，x=0 时为 c 天然有界"),
-    ("Logistic", "c/(1+exp(λ(x−x₀)))", "c, λ, x₀", "对称 S 型，前缓后陡"),
-    ("Gompertz", "c·exp(−b·exp(λ(x−x₀)))", "c, b, λ, x₀", "非对称 S 型，下降快尾部慢"),
-    ("Probit", "c·(1−Φ(λ(x−x₀)))", "c, λ, x₀", "薄尾对称 S 型"),
+    ("常数", "c", "c", "恒定仓位，最简基线",
+     "只有一个参数 c：无论价格高低，仓位下限恒为 c。它是所有函数族的退化基线——"
+     "其他函数的参数取极端值时应回到它。常数的邻域 CV 天然最低，但不会随价格调仓，"
+     "只作为对照，不作为主方案。",
+     "510300 族内对照"),
+    ("反比例", "floor(K/x × 100)/100", "K", "历史兼容，已不再用",
+     "K 是分子常数，仓位 = floor(K/价格×100)/100。这是函数化之前的旧口径，"
+     "按绝对价格而非归一化 x 计算，跨标的不可比；保留仅为复现历史回测。",
+     "已淘汰（历史兼容）"),
+    ("有理", "c/(1+λx)", "c, λ", "双曲线衰减，介于线性与幂律之间",
+     "c 决定 x=0 时的上限；λ 控制衰减速度——λ 越大，价格略涨仓位就掉得越快。"
+     "曲线是平滑双曲线，没有拐点，高位不会真正归零，只是缓慢趋近 0。",
+     "510300/510050/510500 族内对照"),
+    ("指数", "c·exp(−λx)", "c, λ", "等比衰减，无分段无截断",
+     "c 是起点，λ 是单位价格涨幅带来的等比衰减率。λ 越大衰减越快；"
+     "与有理函数相比尾部更薄——高位仓位降得更彻底，但同样不会严格为 0。",
+     "510050/510500/588000 族内对照"),
+    ("幂律", "c/(1+x)^α", "c, α", "长尾衰减，x=0 时为 c 天然有界",
+     "c 是 x=0 起点，α 是幂指数——α 越大衰减越快。分母用 (1+x) 而非 x，"
+     "保证 x→0 时有界（纯 x^(−α) 在低价区会爆）。尾部比指数更厚，"
+     "低位加仓更平缓。",
+     "159915/510500/510050 族内对照"),
+    ("Logistic", "c/(1+exp(λ(x−x₀)))", "c, λ, x₀", "对称 S 型，前缓后陡",
+     "c 是低位平台的上限；x₀ 是拐点（约在此价位仓位降到 c 的一半）；"
+     "λ 决定拐点附近的陡峭度——λ 小是平缓斜坡，λ 大则是「低位加仓、高位几乎不开仓」。"
+     "588000 的解 λ=8 属陡峭区，把高位段自然压平，参数扰动影响小，因而通过平原检验。",
+     "510300/588000 主方案；510500/510050 族内对照"),
+    ("Gompertz", "c·exp(−b·exp(λ(x−x₀)))", "c, b, λ, x₀", "非对称 S 型，下降快尾部慢",
+     "c 是低位上限；x₀ 和 λ 控制下降起点与速度；b 是内层尺度，越大低位段衰减越早。"
+     "与 Logistic 的区别是不对称——下降段更陡、尾部更慢，适合低位需要快速加仓、"
+     "高位仍留少量仓位的标的。",
+     "159915/510050 主方案；510500/588000 族内对照"),
+    ("Probit", "c·(1−Φ(λ(x−x₀)))", "c, λ, x₀", "薄尾对称 S 型",
+     "c 是上限，x₀ 是拐点，λ 是斜率（Φ 为标准正态分布函数）。"
+     "与 Logistic 同为对称 S 型，但尾部更薄——极端高价时仓位归零更彻底。"
+     "510500 用它，正是在平原检验中胜出的形态。",
+     "510500 主方案；510300/510050/588000 族内对照"),
 ]
 
 # 当前拟合结果：从注册表 primary 参数读取，避免硬编码。
@@ -148,11 +178,20 @@ def build_html() -> str:
 
     # ── 节 1：拟合函数库（定义 + 选择理由）──────────────────────────
     lib_rows = []
-    for name, formula, params, shape in FUNCTION_LIBRARY:
+    detail_cards = []
+    for name, formula, params, shape, detail, usage in FUNCTION_LIBRARY:
         lib_rows.append(
             f"<tr><td>{name}</td><td class='code'>{formula}</td>"
             f"<td>{params}</td><td>{shape}</td></tr>"
         )
+        detail_cards.append(
+            "<div class='fn-card'>"
+            f"<div class='fn-head'><b>{name}</b><span class='fn-usage'>{usage}</span></div>"
+            f"<p>{detail}</p></div>"
+        )
+    detail_html = (
+        "<div class='fn-grid'>" + "".join(detail_cards) + "</div>"
+    )
     library_html = (
         "<div class='section'><h2>拟合函数库 · 定义</h2>"
         "<p class='hint'>自变量 x = 现价 / 参考价（参考价取中位数：159915/510500/588000 为全样本中位数 "
@@ -164,7 +203,9 @@ def build_html() -> str:
         "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
         "<th>形状 / 用途</th></tr></thead><tbody>"
         + "".join(lib_rows) + "</tbody></table>"
-        "<p class='hint' style='margin-top:14px'><b>被否候选</b>："
+        "<h3 class='fn-sub'>逐个函数 · 参数怎么读</h3>"
+        + detail_html
+        + "<p class='hint' style='margin-top:14px'><b>被否候选</b>："
         "Hill / Weibull / C-loglog / Richards（都是已有函数的参数推广，"
         "形状没跳出已有族却多一个自由度）；线性（依赖样本价格范围的人为约束，"
         "破坏「无外加约束」）。<b>评分函数</b>也与本节同构："
@@ -306,6 +347,15 @@ def build_html() -> str:
         )
 
     css = f"""
+  .fn-sub {{ font-family:Arial,sans-serif; font-size:12px; letter-spacing:1px;
+    margin:18px 0 10px; color:var(--ink); }}
+  .fn-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }}
+  .fn-card {{ border-left:2px solid var(--rule); padding:2px 0 2px 12px; }}
+  .fn-head {{ display:flex; justify-content:space-between; align-items:baseline; gap:8px;
+    font-family:Arial,sans-serif; font-size:11px; margin-bottom:4px; }}
+  .fn-usage {{ font-size:10px; color:var(--muted); text-align:right; }}
+  .fn-card p {{ font-family:Arial,sans-serif; font-size:11px; line-height:1.7;
+    color:var(--muted); margin:0; }}
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
