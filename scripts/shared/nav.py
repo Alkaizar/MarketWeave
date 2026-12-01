@@ -59,7 +59,7 @@ img, table, svg, canvas { max-width:100%; }
 .mast .brand em { color:var(--accent); font-style:normal; }
 .mast .mast-right { display:flex; align-items:baseline; gap:20px; }
 .mast .date { font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }
-.home-link { font-family:Georgia,Arial,sans-serif; font-size:13px; font-weight:700;
+.home-link { font-family:Georgia,Arial,sans-serif; font-size:15px; font-weight:700;
   letter-spacing:2px; color:var(--accent); text-decoration:none;
   border-bottom:2px solid var(--accent); padding-bottom:2px; white-space:nowrap; }
 .home-link:hover { background:rgba(184,39,45,.06); }
@@ -68,7 +68,7 @@ img, table, svg, canvas { max-width:100%; }
 @media (max-width:640px) { .mast { padding:12px 16px 10px; align-items:flex-start; gap:10px; }
   .mast .brand { font-size:16px; } .mast .brand-mark { width:22px; height:22px; font-size:10px; }
   .mast .mast-right { flex-direction:column; gap:6px; align-items:flex-end; }
-  .mast .date { font-size:9px; } .home-link { font-size:11px; letter-spacing:1px; } }
+  .mast .date { font-size:9px; } .home-link { font-size:13px; letter-spacing:1px; } }
 
 /* 三层导航：类别块（左标签 + 右侧策略族行） */
 .tabbar { position:sticky; top:0; z-index:100; background:rgba(244,241,232,.97);
