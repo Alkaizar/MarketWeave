@@ -13,9 +13,10 @@ outputs/backtest/*
 !outputs/backtest/*.json
 # HTML 不入库：由 Actions 生成后发布到 Pages
 # outputs/backtest/*.html 保持排除
-# ETF 现货策略产物不入库（与期权产物分开）
+# ETF 现货策略产物：与期权端同样处理——JSON 入库供 Actions 重建 HTML，HTML 不入库
 outputs/etf/*
 !outputs/etf/README.md
+!outputs/etf/*.json
 outputs/figures/*
 outputs/tables/*
 outputs/reports/*

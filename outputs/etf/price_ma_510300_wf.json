@@ -1,0 +1,941 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01T00:51:39.321088+00:00",
+    "generated_by": "scripts/etf/etf_price_ma_study.py",
+    "family": "trend",
+    "specification": "price_ma_cross",
+    "symbol": "510300",
+    "wf": {
+      "is_years": 5,
+      "oos_years": 5,
+      "segments": [
+        {
+          "is": [
+            "2012-01-01",
+            "2016-12-31"
+          ],
+          "oos": [
+            "2017-01-01",
+            "2021-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2013-01-01",
+            "2017-12-31"
+          ],
+          "oos": [
+            "2018-01-01",
+            "2022-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2014-01-01",
+            "2018-12-31"
+          ],
+          "oos": [
+            "2019-01-01",
+            "2023-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2015-01-01",
+            "2019-12-31"
+          ],
+          "oos": [
+            "2020-01-01",
+            "2024-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2016-01-01",
+            "2020-12-31"
+          ],
+          "oos": [
+            "2021-01-01",
+            "2025-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2017-01-01",
+            "2021-12-31"
+          ],
+          "oos": [
+            "2022-01-01",
+            "2026-11-27"
+          ]
+        }
+      ]
+    },
+    "search": {
+      "periods": [
+        20,
+        60,
+        120
+      ],
+      "ma_type": "sma"
+    },
+    "limit_mode": false
+  },
+  "setup": {
+    "symbol": "510300",
+    "data": "data/510300/etf_daily.csv",
+    "capital": 1000000,
+    "commission": 0.0001,
+    "min_commission": 0,
+    "slippage": 0.0,
+    "stamp_tax": 0.0,
+    "benchmark": "buy_and_hold"
+  },
+  "fixed": {
+    "signal_confirm": "close",
+    "fill": "next_open",
+    "position": "binary",
+    "cash_interest": 0.0
+  },
+  "summary": {
+    "n_segments": 6,
+    "oos_mean": -0.11149369554266665,
+    "oos_median": -0.09210410853010004,
+    "oos_worst": -0.2459827943564996,
+    "oos_win_rate": 0.16666666666666666,
+    "plateau_pass_count": 1,
+    "note": "OOS 段间重叠 4 年，非独立样本；仅报描述统计，不做显著性推断。首段 IS 实际起点受数据限制（2012-05-28），预热按 period 天数。"
+  },
+  "recalibration": {
+    "rolling_mean": -0.11149369554266665,
+    "locked_mean": -0.11149369554266665,
+    "gain": 0.0
+  },
+  "comparison_note": "与 trend_510300_wf.json 口径一致，仅信号规格不同：本 study 为价格穿越 MA(N)，双均线 study 为 fast/slow 交叉。",
+  "locked_baseline": [
+    {
+      "segment": 1,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": 0.012056298607699745,
+        "ann_return": 0.0024846086436618453,
+        "max_drawdown": -0.2639668531907998,
+        "sharpe": 0.08687940200923697,
+        "calmar": 0.009412578184071948
+      },
+      "rolling_oos_return": 0.012056298607699745
+    },
+    {
+      "segment": 2,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": -0.03940337683929984,
+        "ann_return": -0.008303259941606411,
+        "max_drawdown": -0.2893047273656906,
+        "sharpe": 0.009459395789158238,
+        "calmar": -0.02870074062464531
+      },
+      "rolling_oos_return": -0.03940337683929984
+    },
+    {
+      "segment": 3,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": -0.21142408360770015,
+        "ann_return": -0.04810958047850877,
+        "max_drawdown": -0.3488431916093482,
+        "sharpe": -0.3532889861798512,
+        "calmar": -0.1379117656175565
+      },
+      "rolling_oos_return": -0.21142408360770015
+    },
+    {
+      "segment": 4,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": -0.2459827943564996,
+        "ann_return": -0.05701450250429452,
+        "max_drawdown": -0.30627973534649966,
+        "sharpe": -0.5673323141439733,
+        "calmar": -0.18615172969178978
+      },
+      "rolling_oos_return": -0.2459827943564996
+    },
+    {
+      "segment": 5,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": -0.07882486729950011,
+        "ann_return": -0.01692646866303371,
+        "max_drawdown": -0.272236640460481,
+        "sharpe": -0.09868827197237076,
+        "calmar": -0.06217557134999551
+      },
+      "rolling_oos_return": -0.07882486729950011
+    },
+    {
+      "segment": 6,
+      "spec": {
+        "period": 120
+      },
+      "oos_metrics": {
+        "total_return": -0.10538334976069996,
+        "ann_return": -0.023364437650190806,
+        "max_drawdown": -0.20255056942329985,
+        "sharpe": -0.13317438400270612,
+        "calmar": -0.11535113288851184
+      },
+      "rolling_oos_return": -0.10538334976069996
+    }
+  ],
+  "segments": [
+    {
+      "segment": 1,
+      "is": [
+        "2012-01-01",
+        "2016-12-31"
+      ],
+      "oos": [
+        "2017-01-01",
+        "2021-12-31"
+      ],
+      "is_rows": 1121,
+      "oos_rows": 1217,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.5188902733345,
+        "ann_return": 0.09851756457192029,
+        "max_drawdown": -0.33814045040457485,
+        "sharpe": 0.6190046366747868,
+        "calmar": 0.2913510183536072
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": 0.41971773835740156,
+            "ann_return": 0.08196921209326069,
+            "max_drawdown": -0.31203795753928587,
+            "sharpe": 0.5299365708603099,
+            "calmar": 0.2626898751025849
+          },
+          "n_trades": 106
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": 0.4833736959557995,
+            "ann_return": 0.09269009605618783,
+            "max_drawdown": -0.35561523866049216,
+            "sharpe": 0.5958130824537805,
+            "calmar": 0.2606471432588961
+          },
+          "n_trades": 58
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.5188902733345,
+            "ann_return": 0.09851756457192029,
+            "max_drawdown": -0.33814045040457485,
+            "sharpe": 0.6190046366747868,
+            "calmar": 0.2913510183536072
+          },
+          "n_trades": 30
+        }
+      ],
+      "plateau": {
+        "cv": 0.0,
+        "worst_neighbor_ratio": 0.8946155216198819,
+        "pass": true,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.04608814139458212,
+        "n_trials": 3,
+        "sigma_sr": 0.05404303284360112
+      },
+      "oos_metrics": {
+        "total_return": 0.012056298607699745,
+        "ann_return": 0.0024846086436618453,
+        "max_drawdown": -0.2639668531907998,
+        "sharpe": 0.08687940200923697,
+        "calmar": 0.009412578184071948
+      },
+      "oos_trades": 42,
+      "oos_buy_hold": {
+        "total_return": 0.47467608951707896,
+        "ann_return": 0.08375579357897145,
+        "max_drawdown": -0.3129127761329993,
+        "sharpe": 0.509354562208298,
+        "calmar": 0.26766498515666937
+      },
+      "oos_yearly": {
+        "2017": {
+          "price_ma_return": 0.0,
+          "buy_hold_return": 0.2002355712603061,
+          "max_drawdown": 0.0,
+          "n_days": 244
+        },
+        "2018": {
+          "price_ma_return": -0.048841418629000044,
+          "buy_hold_return": -0.24950932286555438,
+          "max_drawdown": -0.048841418629000044,
+          "n_days": 243
+        },
+        "2019": {
+          "price_ma_return": 0.16613200839930697,
+          "buy_hold_return": 0.33899967309578294,
+          "max_drawdown": -0.13398042875684313,
+          "n_days": 244
+        },
+        "2020": {
+          "price_ma_return": 0.053352863561654695,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.2317104831587018,
+          "n_days": 243
+        },
+        "2021": {
+          "price_ma_return": -0.13377613388855825,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.2113438935266465,
+          "n_days": 243
+        }
+      }
+    },
+    {
+      "segment": 2,
+      "is": [
+        "2013-01-01",
+        "2017-12-31"
+      ],
+      "oos": [
+        "2018-01-01",
+        "2022-12-31"
+      ],
+      "is_rows": 1215,
+      "oos_rows": 1215,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.7783551129428001,
+        "ann_return": 0.1268229570082886,
+        "max_drawdown": -0.33814030985102395,
+        "sharpe": 0.8071668909203429,
+        "calmar": 0.37506015495213685
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": 0.3717079554076974,
+            "ann_return": 0.06774878152025932,
+            "max_drawdown": -0.3120379100083056,
+            "sharpe": 0.4728469549454779,
+            "calmar": 0.2171171493824453
+          },
+          "n_trades": 126
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": 0.5520090734361995,
+            "ann_return": 0.09545081475797113,
+            "max_drawdown": -0.35561523547351914,
+            "sharpe": 0.6381597413546551,
+            "calmar": 0.26841036388914463
+          },
+          "n_trades": 58
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.7783551129428001,
+            "ann_return": 0.1268229570082886,
+            "max_drawdown": -0.33814030985102395,
+            "sharpe": 0.8071668909203429,
+            "calmar": 0.37506015495213685
+          },
+          "n_trades": 35
+        }
+      ],
+      "plateau": {
+        "cv": 0.0,
+        "worst_neighbor_ratio": 0.7156461712745725,
+        "pass": false,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.056532696177569126,
+        "n_trials": 3,
+        "sigma_sr": 0.06629033551396031
+      },
+      "oos_metrics": {
+        "total_return": -0.03940337683929984,
+        "ann_return": -0.008303259941606411,
+        "max_drawdown": -0.2893047273656906,
+        "sharpe": 0.009459395789158238,
+        "calmar": -0.02870074062464531
+      },
+      "oos_trades": 48,
+      "oos_buy_hold": {
+        "total_return": -0.0478723404255319,
+        "ann_return": -0.010123024095611721,
+        "max_drawdown": -0.3860857585672465,
+        "sharpe": 0.05636229648928916,
+        "calmar": -0.026219625746305646
+      },
+      "oos_yearly": {
+        "2018": {
+          "price_ma_return": 0.0,
+          "buy_hold_return": -0.2603965183752418,
+          "max_drawdown": 0.0,
+          "n_days": 243
+        },
+        "2019": {
+          "price_ma_return": 0.16613183417169997,
+          "buy_hold_return": 0.33899967309578294,
+          "max_drawdown": -0.13398028196715772,
+          "n_days": 244
+        },
+        "2020": {
+          "price_ma_return": 0.05335216798638509,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.23171063818830717,
+          "n_days": 243
+        },
+        "2021": {
+          "price_ma_return": -0.13377601949143136,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.21134369529951613,
+          "n_days": 243
+        },
+        "2022": {
+          "price_ma_return": -0.09720403716580783,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.1087674235295093,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 3,
+      "is": [
+        "2014-01-01",
+        "2018-12-31"
+      ],
+      "oos": [
+        "2019-01-01",
+        "2023-12-31"
+      ],
+      "is_rows": 1220,
+      "oos_rows": 1214,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.8050596003034998,
+        "ann_return": 0.12974446179749832,
+        "max_drawdown": -0.33814051191501393,
+        "sharpe": 0.829004287320522,
+        "calmar": 0.38369984437152405
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": 0.2762802380544003,
+            "ann_return": 0.05168078013393562,
+            "max_drawdown": -0.3560656286472673,
+            "sharpe": 0.38423959473355285,
+            "calmar": 0.1451439734025343
+          },
+          "n_trades": 134
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": 0.556009948949699,
+            "ann_return": 0.09562408667031619,
+            "max_drawdown": -0.3556152432494507,
+            "sharpe": 0.6448162325023197,
+            "calmar": 0.2688976034788236
+          },
+          "n_trades": 56
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.8050596003034998,
+            "ann_return": 0.12974446179749832,
+            "max_drawdown": -0.33814051191501393,
+            "sharpe": 0.829004287320522,
+            "calmar": 0.38369984437152405
+          },
+          "n_trades": 36
+        }
+      ],
+      "plateau": {
+        "cv": 0.0,
+        "worst_neighbor_ratio": 0.7008019612811174,
+        "pass": false,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.05844029783070268,
+        "n_trials": 3,
+        "sigma_sr": 0.06852719245097977
+      },
+      "oos_metrics": {
+        "total_return": -0.21142408360770015,
+        "ann_return": -0.04810958047850877,
+        "max_drawdown": -0.3488431916093482,
+        "sharpe": -0.3532889861798512,
+        "calmar": -0.1379117656175565
+      },
+      "oos_trades": 58,
+      "oos_buy_hold": {
+        "total_return": 0.15976135233675848,
+        "ann_return": 0.031244222117078335,
+        "max_drawdown": -0.4198381263991733,
+        "sharpe": 0.25573716935243457,
+        "calmar": 0.07441968738058817
+      },
+      "oos_yearly": {
+        "2019": {
+          "price_ma_return": 0.046746295258099924,
+          "buy_hold_return": 0.3576400397746107,
+          "max_drawdown": -0.04308209216215264,
+          "n_days": 244
+        },
+        "2020": {
+          "price_ma_return": 0.053353110603108655,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.2317105097475033,
+          "n_days": 243
+        },
+        "2021": {
+          "price_ma_return": -0.13377607851933881,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.21134390501415157,
+          "n_days": 243
+        },
+        "2022": {
+          "price_ma_return": -0.09720415628561507,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10876755662631032,
+          "n_days": 242
+        },
+        "2023": {
+          "price_ma_return": -0.08544806955964479,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.12342137616910098,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 4,
+      "is": [
+        "2015-01-01",
+        "2019-12-31"
+      ],
+      "oos": [
+        "2020-01-01",
+        "2024-12-31"
+      ],
+      "is_rows": 1219,
+      "oos_rows": 1212,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.13759335127409966,
+        "ann_return": 0.027008467038946105,
+        "max_drawdown": -0.14503963449110013,
+        "sharpe": 0.2903496888166012,
+        "calmar": 0.1862143898370303
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": 0.09941929073239852,
+            "ann_return": 0.019787229857107347,
+            "max_drawdown": -0.35962823799989263,
+            "sharpe": 0.20448126115036647,
+            "calmar": 0.05502134639692352
+          },
+          "n_trades": 135
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": -0.10481441857149976,
+            "ann_return": -0.022629687216920158,
+            "max_drawdown": -0.27146381563032895,
+            "sharpe": -0.12338834909855564,
+            "calmar": -0.08336170757923983
+          },
+          "n_trades": 57
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.13759335127409966,
+            "ann_return": 0.027008467038946105,
+            "max_drawdown": -0.14503963449110013,
+            "sharpe": 0.2903496888166012,
+            "calmar": 0.1862143898370303
+          },
+          "n_trades": 39
+        }
+      ],
+      "plateau": {
+        "cv": -0.0,
+        "worst_neighbor_ratio": -0.44766522958937655,
+        "pass": false,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 0.999999999999962,
+        "sr0": 0.029725136295144693,
+        "n_trials": 3,
+        "sigma_sr": 0.034855745284357864
+      },
+      "oos_metrics": {
+        "total_return": -0.2459827943564996,
+        "ann_return": -0.05701450250429452,
+        "max_drawdown": -0.30627973534649966,
+        "sharpe": -0.5673323141439733,
+        "calmar": -0.18615172969178978
+      },
+      "oos_trades": 53,
+      "oos_buy_hold": {
+        "total_return": -0.030609785490479546,
+        "ann_return": -0.006443006227845327,
+        "max_drawdown": -0.45100740485620805,
+        "sharpe": 0.06700831744883103,
+        "calmar": -0.014285810295951818
+      },
+      "oos_yearly": {
+        "2020": {
+          "price_ma_return": 0.0,
+          "buy_hold_return": 0.27428295974933725,
+          "max_drawdown": 0.0,
+          "n_days": 243
+        },
+        "2021": {
+          "price_ma_return": -0.09785622674099992,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.09785622674099992,
+          "n_days": 243
+        },
+        "2022": {
+          "price_ma_return": -0.09720416209105065,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10876757042931284,
+          "n_days": 242
+        },
+        "2023": {
+          "price_ma_return": -0.0854480144696873,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.1234212118683593,
+          "n_days": 242
+        },
+        "2024": {
+          "price_ma_return": 0.012296079604142918,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.12443324325589045,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 5,
+      "is": [
+        "2016-01-01",
+        "2020-12-31"
+      ],
+      "oos": [
+        "2021-01-01",
+        "2025-12-31"
+      ],
+      "is_rows": 1218,
+      "oos_rows": 1212,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.3101995513882998,
+        "ann_return": 0.05749108069193998,
+        "max_drawdown": -0.2639668528658775,
+        "sharpe": 0.4770834006453355,
+        "calmar": 0.21779659100285367
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": 0.05517505527580013,
+            "ann_return": 0.011173691920618234,
+            "max_drawdown": -0.24273250923677148,
+            "sharpe": 0.14950692643500316,
+            "calmar": 0.04603294365370296
+          },
+          "n_trades": 143
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": 0.2137976825881005,
+            "ann_return": 0.04090136998840732,
+            "max_drawdown": -0.2680613445236555,
+            "sharpe": 0.36277429597727695,
+            "calmar": 0.15258212653185405
+          },
+          "n_trades": 63
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.3101995513882998,
+            "ann_return": 0.05749108069193998,
+            "max_drawdown": -0.2639668528658775,
+            "sharpe": 0.4770834006453355,
+            "calmar": 0.21779659100285367
+          },
+          "n_trades": 43
+        }
+      ],
+      "plateau": {
+        "cv": 0.0,
+        "worst_neighbor_ratio": 0.7005716931990678,
+        "pass": false,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.03728469809692133,
+        "n_trials": 3,
+        "sigma_sr": 0.043720100287067375
+      },
+      "oos_metrics": {
+        "total_return": -0.07882486729950011,
+        "ann_return": -0.01692646866303371,
+        "max_drawdown": -0.272236640460481,
+        "sharpe": -0.09868827197237076,
+        "calmar": -0.06217557134999551
+      },
+      "oos_trades": 51,
+      "oos_buy_hold": {
+        "total_return": -0.10892388451443558,
+        "ann_return": -0.023693352948876423,
+        "max_drawdown": -0.45100740485620794,
+        "sharpe": -0.04078391820114678,
+        "calmar": -0.052534288115359075
+      },
+      "oos_yearly": {
+        "2021": {
+          "price_ma_return": -0.03877120875700002,
+          "buy_hold_return": -0.061117360329958736,
+          "max_drawdown": -0.0535851098978557,
+          "n_days": 243
+        },
+        "2022": {
+          "price_ma_return": -0.09720409745496195,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10876747092044703,
+          "n_days": 242
+        },
+        "2023": {
+          "price_ma_return": -0.08544802094018145,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.12342125457853892,
+          "n_days": 242
+        },
+        "2024": {
+          "price_ma_return": 0.012295861760513782,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.12443305619154355,
+          "n_days": 242
+        },
+        "2025": {
+          "price_ma_return": 0.14659488590967173,
+          "buy_hold_return": 0.1817503729487817,
+          "max_drawdown": -0.06422314764191217,
+          "n_days": 243
+        }
+      }
+    },
+    {
+      "segment": 6,
+      "is": [
+        "2017-01-01",
+        "2021-12-31"
+      ],
+      "oos": [
+        "2022-01-01",
+        "2026-11-27"
+      ],
+      "is_rows": 1217,
+      "oos_rows": 1187,
+      "selected": {
+        "period": 120
+      },
+      "is_metrics": {
+        "total_return": 0.012056298607699745,
+        "ann_return": 0.0024846086436618453,
+        "max_drawdown": -0.2639668531907998,
+        "sharpe": 0.08687940200923697,
+        "calmar": 0.009412578184071948
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "period": 20
+          },
+          "metrics": {
+            "total_return": -0.021535150088600297,
+            "ann_return": -0.004497779481853592,
+            "max_drawdown": -0.24273261525329648,
+            "sharpe": 0.03358478921124023,
+            "calmar": -0.01852976979282354
+          },
+          "n_trades": 150
+        },
+        {
+          "spec": {
+            "period": 60
+          },
+          "metrics": {
+            "total_return": -0.03462055109250084,
+            "ann_return": -0.00726924242189253,
+            "max_drawdown": -0.2787718714431199,
+            "sharpe": 0.018353994296292173,
+            "calmar": -0.026075953733286656
+          },
+          "n_trades": 93
+        },
+        {
+          "spec": {
+            "period": 120
+          },
+          "metrics": {
+            "total_return": 0.012056298607699745,
+            "ann_return": 0.0024846086436618453,
+            "max_drawdown": -0.2639668531907998,
+            "sharpe": 0.08687940200923697,
+            "calmar": 0.009412578184071948
+          },
+          "n_trades": 42
+        }
+      ],
+      "plateau": {
+        "cv": -0.0,
+        "worst_neighbor_ratio": -2.7703306387842415,
+        "pass": false,
+        "n_neighbors": 1
+      },
+      "dsr": {
+        "dsr": 0.9817710251195133,
+        "sr0": 0.025161809527593535,
+        "n_trials": 3,
+        "sigma_sr": 0.029504780569520345
+      },
+      "oos_metrics": {
+        "total_return": -0.10538334976069996,
+        "ann_return": -0.023364437650190806,
+        "max_drawdown": -0.20255056942329985,
+        "sharpe": -0.13317438400270612,
+        "calmar": -0.11535113288851184
+      },
+      "oos_trades": 62,
+      "oos_buy_hold": {
+        "total_return": -0.16593186372745494,
+        "ann_return": -0.037787285012655714,
+        "max_drawdown": -0.3611222444889779,
+        "sharpe": -0.1194726861976394,
+        "calmar": -0.10463848624481245
+      },
+      "oos_yearly": {
+        "2022": {
+          "price_ma_return": -0.06376657203399971,
+          "buy_hold_return": -0.21082164328657316,
+          "max_drawdown": -0.06547659574189968,
+          "n_days": 242
+        },
+        "2023": {
+          "price_ma_return": -0.08544805495356134,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.12342130742875401,
+          "n_days": 242
+        },
+        "2024": {
+          "price_ma_return": 0.012295937677996527,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.12443320732972962,
+          "n_days": 242
+        },
+        "2025": {
+          "price_ma_return": 0.1465947670094616,
+          "buy_hold_return": 0.1817503729487817,
+          "max_drawdown": -0.06422321315128143,
+          "n_days": 243
+        },
+        "2026": {
+          "price_ma_return": -0.09982487792790629,
+          "buy_hold_return": -0.12434252051336003,
+          "max_drawdown": -0.13309610442896624,
+          "n_days": 218
+        }
+      }
+    }
+  ]
+}

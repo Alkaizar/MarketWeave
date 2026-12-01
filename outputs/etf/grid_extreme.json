@@ -1,0 +1,321 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01T14:36:19.102098+00:00",
+    "generated_by": "scripts/etf/etf_grid_extreme.py",
+    "family": "grid",
+    "specification": "grid_extreme",
+    "symbols": [
+      "510300",
+      "510050"
+    ],
+    "intervals": [
+      {
+        "start": "2018-12-10",
+        "end": "2024-02-06"
+      },
+      {
+        "start": "2022-09-15",
+        "end": "2026-11-25"
+      }
+    ],
+    "setup": {
+      "symbols": [
+        "510300",
+        "510050"
+      ],
+      "capital": 1000000,
+      "commission": 0.0001,
+      "min_commission": 0,
+      "slippage": 0.0,
+      "stamp_tax": 0.0,
+      "cash_interest": 0.02
+    },
+    "fixed": {
+      "lookback": 1000,
+      "grids": 20,
+      "boundary_update": "monthly",
+      "trigger": "close_cross",
+      "fill": "close",
+      "on_breakout": "hold",
+      "init_position": 0.5
+    },
+    "criteria": {
+      "acceptable_max_drawdown": -0.2,
+      "require_nonnegative_return": true
+    },
+    "limit_mode": false,
+    "note": "仅用后两段对齐区间：510300 与 510050 的 1000 日预热均可用。510050 日线已补数至 2005-02-23（16 天重叠校验通过）。段间非独立、样本数少（2 段），仅报描述统计，不做显著性推断。"
+  },
+  "matrix": {
+    "510300": {
+      "interval_1": {
+        "start": "2018-12-10",
+        "end": "2024-02-06",
+        "rows": 1255,
+        "cells": [
+          {
+            "sizing": "equal_amount",
+            "strategy_return": 0.0431589924146103,
+            "benchmark_return": 0.033073322932917204,
+            "excess": 0.010085669481693094,
+            "hold_half_return": 0.0683168694040619,
+            "grid_alpha": -0.0251578769894516,
+            "strategy_max_drawdown": -0.2861147338239942,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.16489267103221383,
+            "trades": 35
+          },
+          {
+            "sizing": "equal_shares",
+            "strategy_return": 0.06338066011273513,
+            "benchmark_return": 0.033073322932917204,
+            "excess": 0.030307337179817928,
+            "hold_half_return": 0.0683168694040619,
+            "grid_alpha": -0.004936209291326765,
+            "strategy_max_drawdown": -0.2690846769273473,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.18192272792886077,
+            "trades": 35
+          },
+          {
+            "sizing": "pyramid",
+            "strategy_return": -0.024597342035374448,
+            "benchmark_return": 0.033073322932917204,
+            "excess": -0.05767066496829165,
+            "hold_half_return": 0.0683168694040619,
+            "grid_alpha": -0.09291421143943634,
+            "strategy_max_drawdown": -0.3419075852359673,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.10909981962024073,
+            "trades": 31
+          }
+        ]
+      },
+      "interval_2": {
+        "start": "2022-09-15",
+        "end": "2026-11-25",
+        "rows": 1015,
+        "cells": [
+          {
+            "sizing": "equal_amount",
+            "strategy_return": 0.026231429525926053,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.05557128282665946,
+            "hold_half_return": 0.026801481360016588,
+            "grid_alpha": -0.0005700518340905347,
+            "strategy_max_drawdown": -0.114822699826023,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.12703223477564174,
+            "trades": 2
+          },
+          {
+            "sizing": "equal_shares",
+            "strategy_return": 0.026685108013548176,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.056024961314281585,
+            "hold_half_return": 0.026801481360016588,
+            "grid_alpha": -0.00011637334646841246,
+            "strategy_max_drawdown": -0.11443137883616994,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.1274235557654948,
+            "trades": 2
+          },
+          {
+            "sizing": "pyramid",
+            "strategy_return": 0.024682143954638747,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.054021997255372156,
+            "hold_half_return": 0.026801481360016588,
+            "grid_alpha": -0.0021193374053778413,
+            "strategy_max_drawdown": -0.11615903817986195,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.1256958964218028,
+            "trades": 2
+          }
+        ]
+      }
+    },
+    "510050": {
+      "interval_1": {
+        "start": "2018-12-10",
+        "end": "2024-02-06",
+        "rows": 1255,
+        "cells": [
+          {
+            "sizing": "equal_amount",
+            "strategy_return": 0.030212895461571243,
+            "benchmark_return": -0.023671096345514897,
+            "excess": 0.05388399180708614,
+            "hold_half_return": 0.03994466265395347,
+            "grid_alpha": -0.009731767192382224,
+            "strategy_max_drawdown": -0.26168562237759596,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.18148486615680082,
+            "trades": 39
+          },
+          {
+            "sizing": "equal_shares",
+            "strategy_return": 0.03869196848988676,
+            "benchmark_return": -0.023671096345514897,
+            "excess": 0.06236306483540166,
+            "hold_half_return": 0.03994466265395347,
+            "grid_alpha": -0.0012526941640667033,
+            "strategy_max_drawdown": -0.25192212399619773,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.19124836453819904,
+            "trades": 39
+          },
+          {
+            "sizing": "pyramid",
+            "strategy_return": -0.010786599118077,
+            "benchmark_return": -0.023671096345514897,
+            "excess": 0.012884497227437897,
+            "hold_half_return": 0.03994466265395347,
+            "grid_alpha": -0.05073126177203047,
+            "strategy_max_drawdown": -0.30589407993191586,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.13727640860248091,
+            "trades": 36
+          }
+        ]
+      },
+      "interval_2": {
+        "start": "2022-09-15",
+        "end": "2026-11-25",
+        "rows": 1015,
+        "cells": [
+          {
+            "sizing": "equal_amount",
+            "strategy_return": 0.054796924903814936,
+            "benchmark_return": 0.026221264367816133,
+            "excess": 0.028575660535998804,
+            "hold_half_return": 0.054582006289737306,
+            "grid_alpha": 0.00021491861407763047,
+            "strategy_max_drawdown": -0.09941124483530472,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": 0.11645397102991117,
+            "trades": 7
+          },
+          {
+            "sizing": "equal_shares",
+            "strategy_return": 0.05461341060127389,
+            "benchmark_return": 0.026221264367816133,
+            "excess": 0.02839214623345776,
+            "hold_half_return": 0.054582006289737306,
+            "grid_alpha": 3.140431153658696e-05,
+            "strategy_max_drawdown": -0.09941124483530472,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": 0.11645397102991117,
+            "trades": 7
+          },
+          {
+            "sizing": "pyramid",
+            "strategy_return": 0.054776895655777036,
+            "benchmark_return": 0.026221264367816133,
+            "excess": 0.028555631287960903,
+            "hold_half_return": 0.054582006289737306,
+            "grid_alpha": 0.00019488936603972995,
+            "strategy_max_drawdown": -0.09941124483530472,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": 0.11645397102991117,
+            "trades": 7
+          }
+        ]
+      }
+    }
+  },
+  "summary": {
+    "510300_equal_amount": {
+      "excess_positive_count": 2,
+      "n_intervals": 2,
+      "mean_excess": 0.03282847615417628,
+      "mean_drawdown_improvement": 0.1459624529039278,
+      "mean_grid_alpha": -0.012863964411771067,
+      "grid_alpha_positive_count": 0,
+      "min_trades": 2,
+      "low_activity_warning": true
+    },
+    "510300_equal_shares": {
+      "excess_positive_count": 2,
+      "n_intervals": 2,
+      "mean_excess": 0.04316614924704976,
+      "mean_drawdown_improvement": 0.1546731418471778,
+      "mean_grid_alpha": -0.002526291318897589,
+      "grid_alpha_positive_count": 0,
+      "min_trades": 2,
+      "low_activity_warning": true
+    },
+    "510300_pyramid": {
+      "excess_positive_count": 1,
+      "n_intervals": 2,
+      "mean_excess": -0.0018243338564597478,
+      "mean_drawdown_improvement": 0.11739785802102176,
+      "mean_grid_alpha": -0.04751677442240709,
+      "grid_alpha_positive_count": 0,
+      "min_trades": 2,
+      "low_activity_warning": true
+    },
+    "510050_equal_amount": {
+      "excess_positive_count": 2,
+      "n_intervals": 2,
+      "mean_excess": 0.04122982617154247,
+      "mean_drawdown_improvement": 0.148969418593356,
+      "mean_grid_alpha": -0.0047584242891522965,
+      "grid_alpha_positive_count": 1,
+      "min_trades": 7,
+      "low_activity_warning": true
+    },
+    "510050_equal_shares": {
+      "excess_positive_count": 2,
+      "n_intervals": 2,
+      "mean_excess": 0.04537760553442971,
+      "mean_drawdown_improvement": 0.1538511677840551,
+      "mean_grid_alpha": -0.0006106449262650582,
+      "grid_alpha_positive_count": 1,
+      "min_trades": 7,
+      "low_activity_warning": true
+    },
+    "510050_pyramid": {
+      "excess_positive_count": 2,
+      "n_intervals": 2,
+      "mean_excess": 0.0207200642576994,
+      "mean_drawdown_improvement": 0.12686518981619604,
+      "mean_grid_alpha": -0.02526818620299537,
+      "grid_alpha_positive_count": 1,
+      "min_trades": 7,
+      "low_activity_warning": true
+    }
+  },
+  "conclusion": {
+    "510300_equal_amount": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    },
+    "510300_equal_shares": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    },
+    "510300_pyramid": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    },
+    "510050_equal_amount": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    },
+    "510050_equal_shares": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    },
+    "510050_pyramid": {
+      "acceptable_intervals": 1,
+      "n_intervals": 2,
+      "pass": false
+    }
+  }
+}

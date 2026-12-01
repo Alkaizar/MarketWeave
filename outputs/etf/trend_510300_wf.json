@@ -1,0 +1,1479 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01T00:19:41.660321+00:00",
+    "generated_by": "scripts/etf/etf_trend_study.py",
+    "family": "trend",
+    "symbol": "510300",
+    "data": "data/510300/etf_daily.csv",
+    "wf": {
+      "is_years": 5,
+      "oos_years": 5,
+      "segments": [
+        {
+          "is": [
+            "2012-01-01",
+            "2016-12-31"
+          ],
+          "oos": [
+            "2017-01-01",
+            "2021-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2013-01-01",
+            "2017-12-31"
+          ],
+          "oos": [
+            "2018-01-01",
+            "2022-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2014-01-01",
+            "2018-12-31"
+          ],
+          "oos": [
+            "2019-01-01",
+            "2023-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2015-01-01",
+            "2019-12-31"
+          ],
+          "oos": [
+            "2020-01-01",
+            "2024-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2016-01-01",
+            "2020-12-31"
+          ],
+          "oos": [
+            "2021-01-01",
+            "2025-12-31"
+          ]
+        },
+        {
+          "is": [
+            "2017-01-01",
+            "2021-12-31"
+          ],
+          "oos": [
+            "2022-01-01",
+            "2026-11-27"
+          ]
+        }
+      ]
+    },
+    "search": {
+      "fast": [
+        5,
+        10,
+        20
+      ],
+      "slow": [
+        60,
+        120,
+        250
+      ],
+      "ma_type": "sma"
+    },
+    "limit_mode": false
+  },
+  "setup": {
+    "symbol": "510300",
+    "data": "data/510300/etf_daily.csv",
+    "capital": 1000000,
+    "commission": 0.0001,
+    "min_commission": 0,
+    "slippage": 0.0,
+    "stamp_tax": 0.0,
+    "benchmark": "buy_and_hold"
+  },
+  "fixed": {
+    "signal_confirm": "close",
+    "fill": "next_open",
+    "position": "binary",
+    "cash_interest": 0.0
+  },
+  "summary": {
+    "n_segments": 6,
+    "oos_mean": -0.029776803098450322,
+    "oos_median": -0.06449513787739986,
+    "oos_worst": -0.26151508010040025,
+    "oos_win_rate": 0.3333333333333333,
+    "plateau_pass_count": 0,
+    "note": "OOS 段间重叠 4 年，非独立样本；仅报描述统计，不做显著性推断。首段 IS 实际起点受数据限制（2012-05-28），MA250 需 250 日预热。"
+  },
+  "recalibration": {
+    "rolling_mean": -0.029776803098450322,
+    "locked_mean": -0.002110544538583725,
+    "gain": -0.027666258559866597
+  },
+  "locked_baseline": [
+    {
+      "segment": 1,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": 0.2317046992467986,
+        "ann_return": 0.044097100519504995,
+        "max_drawdown": -0.260992003150463,
+        "sharpe": 0.3668341015776634,
+        "calmar": 0.16895958491909358
+      },
+      "rolling_oos_return": 0.2317046992467986
+    },
+    {
+      "segment": 2,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": 0.10516941189529971,
+        "ann_return": 0.02095703609392685,
+        "max_drawdown": -0.2609921470078319,
+        "sharpe": 0.21734232436711143,
+        "calmar": 0.08029757344882092
+      },
+      "rolling_oos_return": 0.10516941189529971
+    },
+    {
+      "segment": 3,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": -0.02574359166410023,
+        "ann_return": -0.005399169814053306,
+        "max_drawdown": -0.22848275029498988,
+        "sharpe": 0.023563611654501337,
+        "calmar": -0.023630535815428243
+      },
+      "rolling_oos_return": -0.02574359166410023
+    },
+    {
+      "segment": 4,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": -0.004643829326999804,
+        "ann_return": -0.0009673293935529292,
+        "max_drawdown": -0.34925876669028,
+        "sharpe": 0.05753633169023737,
+        "calmar": -0.0027696638876662746
+      },
+      "rolling_oos_return": -0.26151508010040025
+    },
+    {
+      "segment": 5,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": -0.18025480560470053,
+        "ann_return": -0.040484390610091125,
+        "max_drawdown": -0.33377358473775554,
+        "sharpe": -0.3147181941185396,
+        "calmar": -0.12129297362431943
+      },
+      "rolling_oos_return": -0.12502957387760028
+    },
+    {
+      "segment": 6,
+      "spec": {
+        "fast": 10,
+        "slow": 60
+      },
+      "oos_metrics": {
+        "total_return": -0.1388951517778001,
+        "ann_return": -0.031248469644809984,
+        "max_drawdown": -0.31979384281663015,
+        "sharpe": -0.20951281259483295,
+        "calmar": -0.09771441929458242
+      },
+      "rolling_oos_return": -0.10324668409069948
+    }
+  ],
+  "segments": [
+    {
+      "segment": 1,
+      "is": [
+        "2012-01-01",
+        "2016-12-31"
+      ],
+      "oos": [
+        "2017-01-01",
+        "2021-12-31"
+      ],
+      "is_rows": 1121,
+      "oos_rows": 1217,
+      "selected": {
+        "fast": 10,
+        "slow": 60
+      },
+      "is_metrics": {
+        "total_return": 0.720117729993399,
+        "ann_return": 0.12967445693442392,
+        "max_drawdown": -0.24195928877416728,
+        "sharpe": 0.7566285294250155,
+        "calmar": 0.5359350227527556
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.6369327663660993,
+            "ann_return": 0.11715640690146167,
+            "max_drawdown": -0.2626727379323649,
+            "sharpe": 0.6985658985574634,
+            "calmar": 0.44601662061948755
+          },
+          "n_trades": 34
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.6362737908046006,
+            "ann_return": 0.1170552920026422,
+            "max_drawdown": -0.28610935143920735,
+            "sharpe": 0.6931320880096057,
+            "calmar": 0.4091278086990951
+          },
+          "n_trades": 16
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.14185342008699986,
+            "ann_return": 0.030269319573276166,
+            "max_drawdown": -0.4654374121795317,
+            "sharpe": 0.24856595028240605,
+            "calmar": 0.06503413516230293
+          },
+          "n_trades": 13
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.720117729993399,
+            "ann_return": 0.12967445693442392,
+            "max_drawdown": -0.24195928877416728,
+            "sharpe": 0.7566285294250155,
+            "calmar": 0.5359350227527556
+          },
+          "n_trades": 22
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.30138932913670047,
+            "ann_return": 0.061008018861487656,
+            "max_drawdown": -0.4342821936891751,
+            "sharpe": 0.4097211709048306,
+            "calmar": 0.1404801296208621
+          },
+          "n_trades": 12
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.20086714630059999,
+            "ann_return": 0.04200645911649459,
+            "max_drawdown": -0.4378058907957657,
+            "sharpe": 0.301889780602917,
+            "calmar": 0.09594767909619195
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.15176229657310047,
+            "ann_return": 0.03227242588781265,
+            "max_drawdown": -0.4349763111239222,
+            "sharpe": 0.26150676161916847,
+            "calmar": 0.07419352517019812
+          },
+          "n_trades": 22
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.47617572881920034,
+            "ann_return": 0.0914959165187752,
+            "max_drawdown": -0.34734244822595306,
+            "sharpe": 0.529572901409215,
+            "calmar": 0.26341703119238485
+          },
+          "n_trades": 9
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.24472877388860015,
+            "ann_return": 0.05044358027386564,
+            "max_drawdown": -0.43780593802711354,
+            "sharpe": 0.33927344286973316,
+            "calmar": 0.11521904088642498
+          },
+          "n_trades": 7
+        }
+      ],
+      "plateau": {
+        "cv": 0.7352872788327343,
+        "worst_neighbor_ratio": 0.13843753817228327,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.08777151022194417,
+        "n_trials": 9,
+        "sigma_sr": 0.057714866479922446
+      },
+      "oos_metrics": {
+        "total_return": 0.2317046992467986,
+        "ann_return": 0.044097100519504995,
+        "max_drawdown": -0.260992003150463,
+        "sharpe": 0.3668341015776634,
+        "calmar": 0.16895958491909358
+      },
+      "oos_trades": 25,
+      "oos_buy_hold": {
+        "total_return": 0.47467608951707896,
+        "ann_return": 0.08375579357897145,
+        "max_drawdown": -0.3129127761329993,
+        "sharpe": 0.509354562208298,
+        "calmar": 0.26766498515666937
+      },
+      "oos_yearly": {
+        "2017": {
+          "trend_return": 0.15876719825719965,
+          "buy_hold_return": 0.2002355712603061,
+          "max_drawdown": -0.06159575192467792,
+          "n_days": 244
+        },
+        "2018": {
+          "trend_return": -0.07271928834397046,
+          "buy_hold_return": -0.24950932286555438,
+          "max_drawdown": -0.12844448664594366,
+          "n_days": 243
+        },
+        "2019": {
+          "trend_return": 0.10880832494836157,
+          "buy_hold_return": 0.33899967309578294,
+          "max_drawdown": -0.17525853048880324,
+          "n_days": 244
+        },
+        "2020": {
+          "trend_return": 0.13780570861441954,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.1887255536935668,
+          "n_days": 243
+        },
+        "2021": {
+          "trend_return": -0.09139610765663919,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.18101791404519874,
+          "n_days": 243
+        }
+      }
+    },
+    {
+      "segment": 2,
+      "is": [
+        "2013-01-01",
+        "2017-12-31"
+      ],
+      "oos": [
+        "2018-01-01",
+        "2022-12-31"
+      ],
+      "is_rows": 1215,
+      "oos_rows": 1215,
+      "selected": {
+        "fast": 10,
+        "slow": 60
+      },
+      "is_metrics": {
+        "total_return": 0.8805347446090992,
+        "ann_return": 0.13995573065403244,
+        "max_drawdown": -0.22468695201653388,
+        "sharpe": 0.8382192207136728,
+        "calmar": 0.6228921145529341
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.8536476055187001,
+            "ann_return": 0.13655595389269792,
+            "max_drawdown": -0.26267279118200904,
+            "sharpe": 0.8330245312940486,
+            "calmar": 0.5198709515294895
+          },
+          "n_trades": 29
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.9318014247649002,
+            "ann_return": 0.14633284742982244,
+            "max_drawdown": -0.2614019185645281,
+            "sharpe": 0.8807222438662882,
+            "calmar": 0.5598002043496846
+          },
+          "n_trades": 15
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.4469451933708002,
+            "ann_return": 0.07963995947975056,
+            "max_drawdown": -0.4659176171707382,
+            "sharpe": 0.47838649834787694,
+            "calmar": 0.170931419085117
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.8805347446090992,
+            "ann_return": 0.13995573065403244,
+            "max_drawdown": -0.22468695201653388,
+            "sharpe": 0.8382192207136728,
+            "calmar": 0.6228921145529341
+          },
+          "n_trades": 22
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.4848227860557994,
+            "ann_return": 0.08544191621304997,
+            "max_drawdown": -0.43428212848285486,
+            "sharpe": 0.5571741726846966,
+            "calmar": 0.19674287890118222
+          },
+          "n_trades": 15
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.5945897023384004,
+            "ann_return": 0.10161767251590725,
+            "max_drawdown": -0.43780606874120476,
+            "sharpe": 0.5735675997904028,
+            "calmar": 0.23210658730264275
+          },
+          "n_trades": 7
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.21271427860200043,
+            "ann_return": 0.04081161824710211,
+            "max_drawdown": -0.446212272330895,
+            "sharpe": 0.30962846082887574,
+            "calmar": 0.09146233928957848
+          },
+          "n_trades": 22
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.7891974101759007,
+            "ann_return": 0.1282444214436298,
+            "max_drawdown": -0.34734236635991256,
+            "sharpe": 0.725934452443438,
+            "calmar": 0.36921617937831475
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.7329505352231998,
+            "ann_return": 0.12079457387625148,
+            "max_drawdown": -0.4378060876668006,
+            "sharpe": 0.6547804025214,
+            "calmar": 0.2759088493264263
+          },
+          "n_trades": 3
+        }
+      ],
+      "plateau": {
+        "cv": 0.6767135152039643,
+        "worst_neighbor_ratio": 0.1468349609068713,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.09386047005715552,
+        "n_trials": 9,
+        "sigma_sr": 0.06171871126967488
+      },
+      "oos_metrics": {
+        "total_return": 0.10516941189529971,
+        "ann_return": 0.02095703609392685,
+        "max_drawdown": -0.2609921470078319,
+        "sharpe": 0.21734232436711143,
+        "calmar": 0.08029757344882092
+      },
+      "oos_trades": 25,
+      "oos_buy_hold": {
+        "total_return": -0.0478723404255319,
+        "ann_return": -0.010123024095611721,
+        "max_drawdown": -0.3860857585672465,
+        "sharpe": 0.05636229648928916,
+        "calmar": -0.026219625746305646
+      },
+      "oos_yearly": {
+        "2018": {
+          "trend_return": 0.0,
+          "buy_hold_return": -0.2603965183752418,
+          "max_drawdown": 0.0,
+          "n_days": 243
+        },
+        "2019": {
+          "trend_return": 0.10880844744219997,
+          "buy_hold_return": 0.33899967309578294,
+          "max_drawdown": -0.17525846960931613,
+          "n_days": 244
+        },
+        "2020": {
+          "trend_return": 0.13780521134202983,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.18872579817501944,
+          "n_days": 243
+        },
+        "2021": {
+          "trend_return": -0.0913961801492229,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.18101803465644684,
+          "n_days": 243
+        },
+        "2022": {
+          "trend_return": -0.035882749650214874,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10417127002462978,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 3,
+      "is": [
+        "2014-01-01",
+        "2018-12-31"
+      ],
+      "oos": [
+        "2019-01-01",
+        "2023-12-31"
+      ],
+      "is_rows": 1220,
+      "oos_rows": 1214,
+      "selected": {
+        "fast": 10,
+        "slow": 60
+      },
+      "is_metrics": {
+        "total_return": 0.9413635245155996,
+        "ann_return": 0.1468605089123658,
+        "max_drawdown": -0.22468695870805255,
+        "sharpe": 0.8863121613713542,
+        "calmar": 0.6536227547731833
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.8036425754246987,
+            "ann_return": 0.1295612125675345,
+            "max_drawdown": -0.2626727933112806,
+            "sharpe": 0.8055387746563759,
+            "calmar": 0.49324184257635656
+          },
+          "n_trades": 26
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 1.0846695701691007,
+            "ann_return": 0.16385665112007453,
+            "max_drawdown": -0.2614019786603724,
+            "sharpe": 0.9725016469210522,
+            "calmar": 0.6268378378763764
+          },
+          "n_trades": 14
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.01219534110380005,
+            "ann_return": 0.002506938287839544,
+            "max_drawdown": -0.16415952763997121,
+            "sharpe": 0.07101580927139106,
+            "calmar": 0.015271354175297526
+          },
+          "n_trades": 12
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.9413635245155996,
+            "ann_return": 0.1468605089123658,
+            "max_drawdown": -0.22468695870805255,
+            "sharpe": 0.8863121613713542,
+            "calmar": 0.6536227547731833
+          },
+          "n_trades": 18
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.6493842212405005,
+            "ann_return": 0.10889245455931396,
+            "max_drawdown": -0.4342820585362863,
+            "sharpe": 0.6810823506921729,
+            "calmar": 0.2507413152786635
+          },
+          "n_trades": 12
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.08952590636800006,
+            "ann_return": 0.017868543404677917,
+            "max_drawdown": -0.1336822979890987,
+            "sharpe": 0.2753966401047598,
+            "calmar": 0.13366424480625724
+          },
+          "n_trades": 6
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.4781562703229001,
+            "ann_return": 0.08406916174618484,
+            "max_drawdown": -0.44621241049882887,
+            "sharpe": 0.539168531127758,
+            "calmar": 0.1884061486595642
+          },
+          "n_trades": 18
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.9249174056585998,
+            "ann_return": 0.14484691260465454,
+            "max_drawdown": -0.34734234103610784,
+            "sharpe": 0.8066548743021925,
+            "calmar": 0.41701484527507415
+          },
+          "n_trades": 10
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.12748435069200026,
+            "ann_return": 0.02509428637907929,
+            "max_drawdown": -0.146435664732529,
+            "sharpe": 0.3697092855996855,
+            "calmar": 0.1713673129077884
+          },
+          "n_trades": 2
+        }
+      ],
+      "plateau": {
+        "cv": 0.4230884855593534,
+        "worst_neighbor_ratio": 0.2882490661221608,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.10155031736950729,
+        "n_trials": 9,
+        "sigma_sr": 0.06677523256868304
+      },
+      "oos_metrics": {
+        "total_return": -0.02574359166410023,
+        "ann_return": -0.005399169814053306,
+        "max_drawdown": -0.22848275029498988,
+        "sharpe": 0.023563611654501337,
+        "calmar": -0.023630535815428243
+      },
+      "oos_trades": 28,
+      "oos_buy_hold": {
+        "total_return": 0.15976135233675848,
+        "ann_return": 0.031244222117078335,
+        "max_drawdown": -0.4198381263991733,
+        "sharpe": 0.25573716935243457,
+        "calmar": 0.07441968738058817
+      },
+      "oos_yearly": {
+        "2019": {
+          "trend_return": 0.007903960606399751,
+          "buy_hold_return": 0.3576400397746107,
+          "max_drawdown": -0.07272714319260565,
+          "n_days": 244
+        },
+        "2020": {
+          "trend_return": 0.13780555064535593,
+          "buy_hold_return": 0.290771484375,
+          "max_drawdown": -0.18872560930391324,
+          "n_days": 243
+        },
+        "2021": {
+          "trend_return": -0.09139621118068886,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.18101817614395932,
+          "n_days": 243
+        },
+        "2022": {
+          "trend_return": -0.0358827448296718,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10417132365343817,
+          "n_days": 242
+        },
+        "2023": {
+          "trend_return": -0.03020113363078758,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.09407246339463904,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 4,
+      "is": [
+        "2015-01-01",
+        "2019-12-31"
+      ],
+      "oos": [
+        "2020-01-01",
+        "2024-12-31"
+      ],
+      "is_rows": 1219,
+      "oos_rows": 1212,
+      "selected": {
+        "fast": 5,
+        "slow": 120
+      },
+      "is_metrics": {
+        "total_return": 0.2322103042859005,
+        "ann_return": 0.044111762345280914,
+        "max_drawdown": -0.1414448287296105,
+        "sharpe": 0.43372037466432956,
+        "calmar": 0.31186550078551173
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.042925616387600174,
+            "ann_return": 0.008726555103925726,
+            "max_drawdown": -0.17859041763403982,
+            "sharpe": 0.1320779891677671,
+            "calmar": 0.04886351249711407
+          },
+          "n_trades": 27
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.2322103042859005,
+            "ann_return": 0.044111762345280914,
+            "max_drawdown": -0.1414448287296105,
+            "sharpe": 0.43372037466432956,
+            "calmar": 0.31186550078551173
+          },
+          "n_trades": 15
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.1379317349982001,
+            "ann_return": 0.027071612486700536,
+            "max_drawdown": -0.19659856880562532,
+            "sharpe": 0.30450530900098344,
+            "calmar": 0.13769994690788376
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.13270063659129971,
+            "ann_return": 0.026093773003155185,
+            "max_drawdown": -0.17525858619107693,
+            "sharpe": 0.27010380260413824,
+            "calmar": 0.14888727320158945
+          },
+          "n_trades": 21
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.24338711848579986,
+            "ann_return": 0.046062595756432234,
+            "max_drawdown": -0.14828939648537665,
+            "sharpe": 0.44414023983639594,
+            "calmar": 0.31062636202025834
+          },
+          "n_trades": 13
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.21589996143779966,
+            "ann_return": 0.04123956461776168,
+            "max_drawdown": -0.16007040274263495,
+            "sharpe": 0.43413718906560167,
+            "calmar": 0.2576339155219572
+          },
+          "n_trades": 5
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": -0.04815707948509995,
+            "ann_return": -0.010151181048493108,
+            "max_drawdown": -0.22081601116232663,
+            "sharpe": -0.02041319314370641,
+            "calmar": -0.045971218278328355
+          },
+          "n_trades": 21
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.1670938479106001,
+            "ann_return": 0.032458406657139616,
+            "max_drawdown": -0.18232694840769048,
+            "sharpe": 0.32749804014418854,
+            "calmar": 0.17802308951368667
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.20566924587600055,
+            "ann_return": 0.039422334407447135,
+            "max_drawdown": -0.19459081873236628,
+            "sharpe": 0.41742345968482064,
+            "calmar": 0.20259092728145256
+          },
+          "n_trades": 3
+        }
+      ],
+      "plateau": {
+        "cv": 0.6558062422663858,
+        "worst_neighbor_ratio": 0.15668136544131692,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.06418719469042271,
+        "n_trials": 9,
+        "sigma_sr": 0.04220680904214794
+      },
+      "oos_metrics": {
+        "total_return": -0.26151508010040025,
+        "ann_return": -0.06108670718413367,
+        "max_drawdown": -0.2942202624337277,
+        "sharpe": -0.677617118134259,
+        "calmar": -0.20762236658630295
+      },
+      "oos_trades": 25,
+      "oos_buy_hold": {
+        "total_return": -0.030609785490479546,
+        "ann_return": -0.006443006227845327,
+        "max_drawdown": -0.45100740485620805,
+        "sharpe": 0.06700831744883103,
+        "calmar": -0.014285810295951818
+      },
+      "oos_yearly": {
+        "2020": {
+          "trend_return": 0.0,
+          "buy_hold_return": 0.27428295974933725,
+          "max_drawdown": 0.0,
+          "n_days": 243
+        },
+        "2021": {
+          "trend_return": -0.05279099484730021,
+          "buy_hold_return": -0.05277094760733869,
+          "max_drawdown": -0.06716811118102572,
+          "n_days": 243
+        },
+        "2022": {
+          "trend_return": -0.09768507140542204,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.09856859045161215,
+          "n_days": 242
+        },
+        "2023": {
+          "trend_return": -0.10468370348448608,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.13376665782560537,
+          "n_days": 242
+        },
+        "2024": {
+          "trend_return": -0.03492474388421585,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.12443313654300736,
+          "n_days": 242
+        }
+      }
+    },
+    {
+      "segment": 5,
+      "is": [
+        "2016-01-01",
+        "2020-12-31"
+      ],
+      "oos": [
+        "2021-01-01",
+        "2025-12-31"
+      ],
+      "is_rows": 1218,
+      "oos_rows": 1212,
+      "selected": {
+        "fast": 20,
+        "slow": 120
+      },
+      "is_metrics": {
+        "total_return": 0.48330686172780024,
+        "ann_return": 0.08499342062362181,
+        "max_drawdown": -0.1645736477778903,
+        "sharpe": 0.6518828477774864,
+        "calmar": 0.516446112553387
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.22439686573559947,
+            "ann_return": 0.04277545925845794,
+            "max_drawdown": -0.27814206390146734,
+            "sharpe": 0.3681957402202989,
+            "calmar": 0.15378996854503557
+          },
+          "n_trades": 31
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.47372279296400044,
+            "ann_return": 0.08353925149981278,
+            "max_drawdown": -0.1632639649331954,
+            "sharpe": 0.6456678087739871,
+            "calmar": 0.5116821187945271
+          },
+          "n_trades": 17
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.36906093301459975,
+            "ann_return": 0.06714983680067466,
+            "max_drawdown": -0.2088149097783607,
+            "sharpe": 0.5337209346317199,
+            "calmar": 0.3215758724889353
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.38013232496529925,
+            "ann_return": 0.06892963130408258,
+            "max_drawdown": -0.26099224339351434,
+            "sharpe": 0.5431334658894088,
+            "calmar": 0.2641060531448556
+          },
+          "n_trades": 23
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.5791300931016001,
+            "ann_return": 0.09913738894414115,
+            "max_drawdown": -0.19715686776534358,
+            "sharpe": 0.7197294476421032,
+            "calmar": 0.5028350778129353
+          },
+          "n_trades": 15
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.25859365694500047,
+            "ann_return": 0.04873551030923351,
+            "max_drawdown": -0.17292169943901048,
+            "sharpe": 0.44222544205018494,
+            "calmar": 0.28183571215955194
+          },
+          "n_trades": 5
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.24076121055250033,
+            "ann_return": 0.04564380102852472,
+            "max_drawdown": -0.27881875738755324,
+            "sharpe": 0.38860347751048707,
+            "calmar": 0.16370419786743626
+          },
+          "n_trades": 25
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.48330686172780024,
+            "ann_return": 0.08499342062362181,
+            "max_drawdown": -0.1645736477778903,
+            "sharpe": 0.6518828477774864,
+            "calmar": 0.516446112553387
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.33063983021599985,
+            "ann_return": 0.06088349696611983,
+            "max_drawdown": -0.16087549331520445,
+            "sharpe": 0.5292723506554649,
+            "calmar": 0.3784510350922771
+          },
+          "n_trades": 3
+        }
+      ],
+      "plateau": {
+        "cv": 0.40214236245862545,
+        "worst_neighbor_ratio": 0.31698214758178384,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.07991690924374863,
+        "n_trials": 9,
+        "sigma_sr": 0.052550010075340665
+      },
+      "oos_metrics": {
+        "total_return": -0.12502957387760028,
+        "ann_return": -0.027388911795228954,
+        "max_drawdown": -0.27045909387760014,
+        "sharpe": -0.22575751862272106,
+        "calmar": -0.10126822286709343
+      },
+      "oos_trades": 15,
+      "oos_buy_hold": {
+        "total_return": -0.10892388451443558,
+        "ann_return": -0.023693352948876423,
+        "max_drawdown": -0.45100740485620794,
+        "sharpe": -0.04078391820114678,
+        "calmar": -0.052534288115359075
+      },
+      "oos_yearly": {
+        "2021": {
+          "trend_return": -0.01775213962300004,
+          "buy_hold_return": -0.061117360329958736,
+          "max_drawdown": -0.027558889622999905,
+          "n_days": 243
+        },
+        "2022": {
+          "trend_return": -0.10958636150521728,
+          "buy_hold_return": -0.2136581469648562,
+          "max_drawdown": -0.10912227227205007,
+          "n_days": 242
+        },
+        "2023": {
+          "trend_return": -0.05210721411677954,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.12185198932131269,
+          "n_days": 242
+        },
+        "2024": {
+          "trend_return": -0.02284002828701015,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.09271398058500702,
+          "n_days": 242
+        },
+        "2025": {
+          "trend_return": 0.080079176083512,
+          "buy_hold_return": 0.1817503729487817,
+          "max_drawdown": -0.11850910852236451,
+          "n_days": 243
+        }
+      }
+    },
+    {
+      "segment": 6,
+      "is": [
+        "2017-01-01",
+        "2021-12-31"
+      ],
+      "oos": [
+        "2022-01-01",
+        "2026-11-27"
+      ],
+      "is_rows": 1217,
+      "oos_rows": 1187,
+      "selected": {
+        "fast": 5,
+        "slow": 120
+      },
+      "is_metrics": {
+        "total_return": 0.25701993320680017,
+        "ann_return": 0.04850484106633268,
+        "max_drawdown": -0.16948273654688029,
+        "sharpe": 0.4114845820480046,
+        "calmar": 0.28619340267093135
+      },
+      "is_trials": [
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.10963704097010107,
+            "ann_return": 0.02177544783893981,
+            "max_drawdown": -0.278141774716567,
+            "sharpe": 0.22124921936095363,
+            "calmar": 0.07828902314702459
+          },
+          "n_trades": 41
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.25701993320680017,
+            "ann_return": 0.04850484106633268,
+            "max_drawdown": -0.16948273654688029,
+            "sharpe": 0.4114845820480046,
+            "calmar": 0.28619340267093135
+          },
+          "n_trades": 18
+        },
+        {
+          "spec": {
+            "fast": 5,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.0886565448315999,
+            "ann_return": 0.017744746171437065,
+            "max_drawdown": -0.17968201951207663,
+            "sharpe": 0.19409765713915292,
+            "calmar": 0.09875638207775386
+          },
+          "n_trades": 12
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.2317046992467986,
+            "ann_return": 0.044097100519504995,
+            "max_drawdown": -0.260992003150463,
+            "sharpe": 0.3668341015776634,
+            "calmar": 0.16895958491909358
+          },
+          "n_trades": 25
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.1783355597617,
+            "ann_return": 0.03456414548063891,
+            "max_drawdown": -0.19715686429581347,
+            "sharpe": 0.31260115109227504,
+            "calmar": 0.17531291950747901
+          },
+          "n_trades": 12
+        },
+        {
+          "spec": {
+            "fast": 10,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.16230359917680026,
+            "ann_return": 0.03163365356553394,
+            "max_drawdown": -0.17292169943901048,
+            "sharpe": 0.28792994468738364,
+            "calmar": 0.1829362865861212
+          },
+          "n_trades": 6
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 60
+          },
+          "metrics": {
+            "total_return": 0.06941202295999949,
+            "ann_return": 0.013993025276992643,
+            "max_drawdown": -0.27881841748548875,
+            "sharpe": 0.16829686088553483,
+            "calmar": 0.05018687575658777
+          },
+          "n_trades": 27
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 120
+          },
+          "metrics": {
+            "total_return": 0.21371371755050017,
+            "ann_return": 0.040920746343085845,
+            "max_drawdown": -0.18663446745953272,
+            "sharpe": 0.35684156647190524,
+            "calmar": 0.21925610472759297
+          },
+          "n_trades": 11
+        },
+        {
+          "spec": {
+            "fast": 20,
+            "slow": 250
+          },
+          "metrics": {
+            "total_return": 0.25928816604359994,
+            "ann_return": 0.04889632631148988,
+            "max_drawdown": -0.1718612661636777,
+            "sharpe": 0.39945586471049677,
+            "calmar": 0.2845104508011821
+          },
+          "n_trades": 4
+        }
+      ],
+      "plateau": {
+        "cv": 0.3555287406372969,
+        "worst_neighbor_ratio": 0.27355285767031556,
+        "pass": false,
+        "n_neighbors": 3
+      },
+      "dsr": {
+        "dsr": 1.0,
+        "sr0": 0.06108239375005967,
+        "n_trials": 9,
+        "sigma_sr": 0.04016522207085541
+      },
+      "oos_metrics": {
+        "total_return": -0.10324668409069948,
+        "ann_return": -0.022869701302286827,
+        "max_drawdown": -0.21153470675709296,
+        "sharpe": -0.14000006914878035,
+        "calmar": -0.10811323424362836
+      },
+      "oos_trades": 26,
+      "oos_buy_hold": {
+        "total_return": -0.16593186372745494,
+        "ann_return": -0.037787285012655714,
+        "max_drawdown": -0.3611222444889779,
+        "sharpe": -0.1194726861976394,
+        "calmar": -0.10463848624481245
+      },
+      "oos_yearly": {
+        "2022": {
+          "trend_return": -0.01690247908299991,
+          "buy_hold_return": -0.21082164328657316,
+          "max_drawdown": -0.030636032068305008,
+          "n_days": 242
+        },
+        "2023": {
+          "trend_return": -0.1046836505840284,
+          "buy_hold_return": -0.11147790756729303,
+          "max_drawdown": -0.13376657279161874,
+          "n_days": 242
+        },
+        "2024": {
+          "trend_return": -0.034924794765711864,
+          "buy_hold_return": 0.1494712775078595,
+          "max_drawdown": -0.1244332720777469,
+          "n_days": 242
+        },
+        "2025": {
+          "trend_return": 0.12623178995639606,
+          "buy_hold_return": 0.1817503729487817,
+          "max_drawdown": -0.07680718234752892,
+          "n_days": 243
+        },
+        "2026": {
+          "trend_return": -0.0626302477446452,
+          "buy_hold_return": -0.12434252051336003,
+          "max_drawdown": -0.10219413096597996,
+          "n_days": 218
+        }
+      }
+    }
+  ]
+}

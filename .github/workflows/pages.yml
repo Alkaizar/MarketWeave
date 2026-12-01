@@ -44,6 +44,7 @@ jobs:
           python scripts/web/generate_shortput_scan.py
           python scripts/web/generate_alpha_report.py
           python scripts/web/generate_home.py
+          python scripts/etf/generate_etf_pages.py
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

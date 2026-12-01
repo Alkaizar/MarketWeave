@@ -1,0 +1,382 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01T14:07:55.277520+00:00",
+    "generated_by": "scripts/etf/etf_price_ma_intervals.py",
+    "family": "trend",
+    "specification": "price_ma_cross",
+    "symbols": [
+      "510300",
+      "510050"
+    ],
+    "intervals": [
+      {
+        "start": "2015-04-07",
+        "end": "2020-06-29"
+      },
+      {
+        "start": "2018-12-10",
+        "end": "2024-02-06"
+      },
+      {
+        "start": "2022-09-15",
+        "end": "2026-11-25"
+      }
+    ],
+    "setup": {
+      "symbols": [
+        "510300",
+        "510050"
+      ],
+      "capital": 1000000,
+      "commission": 0.0001,
+      "min_commission": 0,
+      "slippage": 0.0,
+      "stamp_tax": 0.0
+    },
+    "fixed": {
+      "signal_confirm": "close",
+      "fill": "next_open",
+      "position": "binary"
+    },
+    "criteria": {
+      "acceptable_max_drawdown": -0.2,
+      "require_nonnegative_return": true
+    },
+    "limit_mode": false,
+    "note": "三段对齐区间覆盖共同日历 2830/2867 行（98.7%），段间重叠 ≤30%，非独立样本；仅报描述统计，不做显著性推断。基准净收益非精确为零，超额均显式计算为策略收益减基准收益。"
+  },
+  "matrix": {
+    "510300": {
+      "interval_1": {
+        "start": "2015-04-07",
+        "end": "2020-06-29",
+        "rows": 1275,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.18666704293150027,
+            "benchmark_return": -0.024113475177305,
+            "excess": -0.16255356775419527,
+            "strategy_max_drawdown": -0.3596279456902335,
+            "benchmark_max_drawdown": -0.46306068601583106,
+            "drawdown_improvement": 0.10343274032559757,
+            "trades": 143,
+            "strategy_calmar": -0.1112655569817246,
+            "benchmark_calmar": -0.010393327978003852
+          },
+          {
+            "period": 60,
+            "strategy_return": -0.17641398231679994,
+            "benchmark_return": -0.024113475177305,
+            "excess": -0.15230050713949495,
+            "strategy_max_drawdown": -0.2680613322810347,
+            "benchmark_max_drawdown": -0.46306068601583106,
+            "drawdown_improvement": 0.19499935373479638,
+            "trades": 65,
+            "strategy_calmar": -0.1403944536145354,
+            "benchmark_calmar": -0.010393327978003852
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.009089699128999484,
+            "benchmark_return": -0.024113475177305,
+            "excess": 0.015023776048305515,
+            "strategy_max_drawdown": -0.26396675835800354,
+            "benchmark_max_drawdown": -0.46306068601583106,
+            "drawdown_improvement": 0.19909392765782752,
+            "trades": 49,
+            "strategy_calmar": -0.006830934224489732,
+            "benchmark_calmar": -0.010393327978003852
+          }
+        ]
+      },
+      "interval_2": {
+        "start": "2018-12-10",
+        "end": "2024-02-06",
+        "rows": 1255,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.07525584995470103,
+            "benchmark_return": 0.033073322932917204,
+            "excess": -0.10832917288761823,
+            "strategy_max_drawdown": -0.32217683283869336,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.1288305720175147,
+            "trades": 152,
+            "strategy_calmar": -0.048380940061053375,
+            "benchmark_calmar": 0.014534020197516812
+          },
+          {
+            "period": 60,
+            "strategy_return": -0.22225850266469915,
+            "benchmark_return": 0.033073322932917204,
+            "excess": -0.25533182559761636,
+            "strategy_max_drawdown": -0.31581719328395996,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.1351902115722481,
+            "trades": 92,
+            "strategy_calmar": -0.1558494248638915,
+            "benchmark_calmar": 0.014534020197516812
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.21142408360770015,
+            "benchmark_return": 0.033073322932917204,
+            "excess": -0.24449740654061736,
+            "strategy_max_drawdown": -0.3488431916093482,
+            "benchmark_max_drawdown": -0.45100740485620805,
+            "drawdown_improvement": 0.10216421324685987,
+            "trades": 58,
+            "strategy_calmar": -0.13351289934639554,
+            "benchmark_calmar": 0.014534020197516812
+          }
+        ]
+      },
+      "interval_3": {
+        "start": "2022-09-15",
+        "end": "2026-11-25",
+        "rows": 1015,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.02209488979440044,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.007244963506332969,
+            "strategy_max_drawdown": -0.1746348671847272,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.06722006741693753,
+            "trades": 116,
+            "strategy_calmar": -0.031676267380400205,
+            "benchmark_calmar": -0.030456737177327817
+          },
+          {
+            "period": 60,
+            "strategy_return": 0.12296361718329996,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.15230347048403337,
+            "strategy_max_drawdown": -0.1357200697740557,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.10613486482760903,
+            "trades": 52,
+            "strategy_calmar": 0.21523265288285867,
+            "benchmark_calmar": -0.030456737177327817
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.017592723269600263,
+            "benchmark_return": -0.02933985330073341,
+            "excess": 0.011747130031133146,
+            "strategy_max_drawdown": -0.15943321677577826,
+            "benchmark_max_drawdown": -0.24185493460166474,
+            "drawdown_improvement": 0.08242171782588648,
+            "trades": 50,
+            "strategy_calmar": -0.027579139912501553,
+            "benchmark_calmar": -0.030456737177327817
+          }
+        ]
+      }
+    },
+    "510050": {
+      "interval_1": {
+        "start": "2015-04-07",
+        "end": "2020-06-29",
+        "rows": 1275,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.10706666082120087,
+            "benchmark_return": 0.03342716396903578,
+            "excess": -0.14049382479023664,
+            "strategy_max_drawdown": -0.2668090454260349,
+            "benchmark_max_drawdown": -0.44966442953020136,
+            "drawdown_improvement": 0.18285538410416646,
+            "trades": 153,
+            "strategy_calmar": -0.08295667576281136,
+            "benchmark_calmar": 0.014499525998602256
+          },
+          {
+            "period": 60,
+            "strategy_return": -0.08012762144260077,
+            "benchmark_return": 0.03342716396903578,
+            "excess": -0.11355478541163655,
+            "strategy_max_drawdown": -0.279843490171764,
+            "benchmark_max_drawdown": -0.44966442953020136,
+            "drawdown_improvement": 0.16982093935843734,
+            "trades": 79,
+            "strategy_calmar": -0.058504295013715374,
+            "benchmark_calmar": 0.014499525998602256
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.00742667890279991,
+            "benchmark_return": 0.03342716396903578,
+            "excess": -0.04085384287183569,
+            "strategy_max_drawdown": -0.24269294737200364,
+            "benchmark_max_drawdown": -0.44966442953020136,
+            "drawdown_improvement": 0.20697148215819772,
+            "trades": 43,
+            "strategy_calmar": -0.006066324678781226,
+            "benchmark_calmar": 0.014499525998602256
+          }
+        ]
+      },
+      "interval_2": {
+        "start": "2018-12-10",
+        "end": "2024-02-06",
+        "rows": 1255,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.030696787839800455,
+            "benchmark_return": -0.023671096345514897,
+            "excess": -0.0070256914942855575,
+            "strategy_max_drawdown": -0.3045530713067365,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.1386174172276603,
+            "trades": 149,
+            "strategy_calmar": -0.02049182451590054,
+            "benchmark_calmar": -0.01082808824028022
+          },
+          {
+            "period": 60,
+            "strategy_return": -0.0472731968428991,
+            "benchmark_return": -0.023671096345514897,
+            "excess": -0.023602100497384204,
+            "strategy_max_drawdown": -0.29439517906126156,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.14877530947313522,
+            "trades": 68,
+            "strategy_calmar": -0.0328703732343553,
+            "benchmark_calmar": -0.01082808824028022
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.12256625721360015,
+            "benchmark_return": -0.023671096345514897,
+            "excess": -0.09889516086808525,
+            "strategy_max_drawdown": -0.28165597198399783,
+            "benchmark_max_drawdown": -0.4431704885343968,
+            "drawdown_improvement": 0.16151451655039895,
+            "trades": 42,
+            "strategy_calmar": -0.09200333363715245,
+            "benchmark_calmar": -0.01082808824028022
+          }
+        ]
+      },
+      "interval_3": {
+        "start": "2022-09-15",
+        "end": "2026-11-25",
+        "rows": 1015,
+        "cells": [
+          {
+            "period": 20,
+            "strategy_return": -0.10958585756290051,
+            "benchmark_return": 0.026221264367816133,
+            "excess": -0.13580712193071665,
+            "strategy_max_drawdown": -0.18422359927754817,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": 0.03164161658766773,
+            "trades": 126,
+            "strategy_calmar": -0.15419186250030487,
+            "benchmark_calmar": 0.029865446796999325
+          },
+          {
+            "period": 60,
+            "strategy_return": -0.11535813742829948,
+            "benchmark_return": 0.026221264367816133,
+            "excess": -0.1415794017961156,
+            "strategy_max_drawdown": -0.22109414005536498,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": -0.005228924190149087,
+            "trades": 72,
+            "strategy_calmar": -0.13556841177330217,
+            "benchmark_calmar": 0.029865446796999325
+          },
+          {
+            "period": 120,
+            "strategy_return": -0.06674387868179954,
+            "benchmark_return": 0.026221264367816133,
+            "excess": -0.09296514304961567,
+            "strategy_max_drawdown": -0.20412061611773302,
+            "benchmark_max_drawdown": -0.2158652158652159,
+            "drawdown_improvement": 0.011744599747482876,
+            "trades": 60,
+            "strategy_calmar": -0.08330164857625627,
+            "benchmark_calmar": 0.029865446796999325
+          }
+        ]
+      }
+    }
+  },
+  "summary": {
+    "510300_MA20": {
+      "excess_positive_count": 1,
+      "n_intervals": 3,
+      "mean_excess": -0.08787925904516018,
+      "mean_drawdown_improvement": 0.09982779325334994
+    },
+    "510300_MA60": {
+      "excess_positive_count": 1,
+      "n_intervals": 3,
+      "mean_excess": -0.08510962075102597,
+      "mean_drawdown_improvement": 0.14544147671155117
+    },
+    "510300_MA120": {
+      "excess_positive_count": 2,
+      "n_intervals": 3,
+      "mean_excess": -0.07257550015372623,
+      "mean_drawdown_improvement": 0.1278932862435246
+    },
+    "510050_MA20": {
+      "excess_positive_count": 0,
+      "n_intervals": 3,
+      "mean_excess": -0.09444221273841295,
+      "mean_drawdown_improvement": 0.11770480597316484
+    },
+    "510050_MA60": {
+      "excess_positive_count": 0,
+      "n_intervals": 3,
+      "mean_excess": -0.09291209590171212,
+      "mean_drawdown_improvement": 0.10445577488047449
+    },
+    "510050_MA120": {
+      "excess_positive_count": 0,
+      "n_intervals": 3,
+      "mean_excess": -0.07757138226317888,
+      "mean_drawdown_improvement": 0.1267435328186932
+    }
+  },
+  "conclusion": {
+    "510300_MA20": {
+      "acceptable_intervals": 0,
+      "n_intervals": 3,
+      "pass": false
+    },
+    "510300_MA60": {
+      "acceptable_intervals": 1,
+      "n_intervals": 3,
+      "pass": false
+    },
+    "510300_MA120": {
+      "acceptable_intervals": 0,
+      "n_intervals": 3,
+      "pass": false
+    },
+    "510050_MA20": {
+      "acceptable_intervals": 0,
+      "n_intervals": 3,
+      "pass": false
+    },
+    "510050_MA60": {
+      "acceptable_intervals": 0,
+      "n_intervals": 3,
+      "pass": false
+    },
+    "510050_MA120": {
+      "acceptable_intervals": 0,
+      "n_intervals": 3,
+      "pass": false
+    }
+  }
+}
