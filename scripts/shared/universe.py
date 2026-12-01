@@ -159,15 +159,22 @@ def quote_only_symbols() -> list[str]:
 
 
 def registry_symbols() -> list[str]:
-    """有定稿回测方案的标的（注册表真相源）。
+    """有定稿回测方案的标的（注册表真相源），按展示顺序返回。
 
     公开源取数/建议链只用这些标的：universe 的 9 个是取数标的，
     但只有注册表里的才有 primary 方案可算建议张数。
+
+    顺序来自 config/shared/display_order.yaml（波动率从低到高）；顺序只影响展示，
+    不影响取数/建议链的集合语义。未列入清单的注册表标的排在末尾，避免遗漏。
     """
     cfg = yaml.safe_load(
         (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     ) or {}
-    return list((cfg.get("symbols") or {}).keys())
+    members = set((cfg.get("symbols") or {}).keys())
+    order_path = PROJECT_ROOT / "config" / "shared" / "display_order.yaml"
+    order = (yaml.safe_load(order_path.read_text(encoding="utf-8")) or {}).get("order") or []
+    ranked = [s for s in order if s in members]
+    return ranked + sorted(members - set(ranked))
 
 
 def advice_symbols() -> list[str]:

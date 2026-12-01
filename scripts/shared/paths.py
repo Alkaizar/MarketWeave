@@ -20,6 +20,7 @@ DEFAULT_YAML = OPTIONS_CFG / "default.yaml"
 BACKTEST_YAML = OPTIONS_CFG / "backtest.yaml"
 REGISTRY_YAML = OPTIONS_CFG / "strategy_registry.yaml"
 CATEGORIES_YAML = SHARED_CFG / "report_categories.yaml"
+DISPLAY_ORDER_YAML = SHARED_CFG / "display_order.yaml"
 
 # 产物
 OUTPUTS = PROJECT_ROOT / "outputs"

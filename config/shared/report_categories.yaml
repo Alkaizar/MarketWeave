@@ -29,11 +29,11 @@ groups:
         label: Short Put
         pages:
           - {key: shortput_overview, label: Overview, file: report_shortput.html}
-          # 标的页顺序与 strategy_registry.yaml 一致（全站展示顺序的真相源）
-          - {key: shortput_159915, label: "159915", file: report_159915.html}
+          # 标的页此处仅作声明；实际展示顺序由 display_order.yaml 决定（无需改这里）
+          - {key: shortput_510050, label: "510050", file: report_510050.html}
           - {key: shortput_510300, label: "510300", file: report_510300.html}
           - {key: shortput_510500, label: "510500", file: report_510500.html}
-          - {key: shortput_510050, label: "510050", file: report_510050.html}
+          - {key: shortput_159915, label: "159915", file: report_159915.html}
           - {key: shortput_588000, label: "588000", file: report_588000.html}
           - {key: fit, label: Specification, file: report_fit.html}
 

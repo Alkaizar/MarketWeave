@@ -15,10 +15,10 @@ from universe import registry_symbols
 
 
 def _order_symbol_pages(pages: list[dict]) -> list[dict]:
-    """把形如 shortput_<6位标的> 的页面按注册表顺序重排。
+    """把形如 shortput_<6位标的> 的页面按展示顺序重排。
 
-    其余页面（Overview / Specification 等）保持原位置；标的顺序唯一真相源是
-    universe.registry_symbols()，配置里标的页的先后不再决定展示。
+    其余页面（Overview / Specification 等）保持原位置；顺序经
+    universe.registry_symbols() 取自 display_order.yaml，配置里标的页的先后不再决定展示。
     """
     import re
 
