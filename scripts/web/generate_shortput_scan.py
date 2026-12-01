@@ -66,7 +66,7 @@ def build_mini_curves(ftype: str) -> str:
     if not preset:
         return ""
     var_key, variants, fixed = preset
-    W, H, L, R, T, B = 220, 72, 22, 6, 8, 16
+    W, H, L, R, T, B = 400, 140, 34, 10, 14, 24
     pw, ph = W - L - R, H - T - B
     xs = [0.5 + 1.0 * i / 60 for i in range(61)]  # x = 现价/参考价 0.5~1.5
     colors = ["#b8272d", "#5a7d8c", "#9a7b6b"]
@@ -101,15 +101,15 @@ def build_mini_curves(ftype: str) -> str:
         pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
         parts.append(
             f'<polyline points="{pts}" fill="none" stroke="{colors[i]}" '
-            'stroke-width="1.8"/>'
+            'stroke-width="2.4"/>'
         )
     # 图例：参数值
     for i, (_val, label) in enumerate(variants):
-        lx = L + 4 + i * 52
+        lx = L + 6 + i * 118
         parts.append(
-            f'<line x1="{lx}" y1="{T+6}" x2="{lx+10}" y2="{T+6}" '
+            f'<line x1="{lx}" y1="{T+9}" x2="{lx+20}" y2="{T+9}" '
             f'stroke="{colors[i]}" stroke-width="2"/>'
-            f'<text x="{lx+13}" y="{T+9}" font-size="9" fill="#6b6659" '
+            f'<text x="{lx+25}" y="{T+13}" font-size="11" fill="#6b6659" '
             f'font-family="Arial">{var_key}={label}</text>'
         )
     parts.append("</svg>")
@@ -456,7 +456,7 @@ def build_html() -> str:
     css = f"""
   .fn-sub {{ font-family:Arial,sans-serif; font-size:12px; letter-spacing:1px;
     margin:18px 0 10px; color:var(--ink); }}
-  .fn-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; }}
+  .fn-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:10px; }}
   .fn-card {{ border-left:2px solid var(--rule); padding:2px 0 2px 12px; }}
   .fn-head {{ display:flex; justify-content:space-between; align-items:baseline; gap:8px;
     font-family:Arial,sans-serif; font-size:11px; margin-bottom:4px; }}
@@ -465,7 +465,7 @@ def build_html() -> str:
     color:var(--muted); margin:0; }}
   .fn-grid-line {{ margin-top:6px !important; padding-top:6px;
     border-top:0.5px solid var(--rule); color:var(--ink) !important; }}
-  .fn-svg {{ display:block; width:100%; max-width:230px; height:auto; margin:8px 0; }}
+  .fn-svg {{ display:block; width:100%; height:auto; margin:10px 0; }}
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
