@@ -80,17 +80,19 @@ def _load(name: str) -> dict:
     return json.loads((BT / name).read_text(encoding="utf-8"))
 
 
-def display_bands(variant: dict, spot: float) -> list[dict]:
-    """取方案展示用价格档位。
+def sample_floor_curve(variant: dict, n: int = 48) -> list[tuple[float, float]]:
+    """密集采样方案的仓位函数，供首页画连续曲线（非阶梯）。
 
-    band 模式直接用注册表档位；formula 模式按参考价采样函数值，
-    生成阶梯图用的展示区间。注意：档位 ratio 取上边界的函数值（函数递减），
-    与当前价的真实比例 resolve_floor(spot) 不等——真实比例一律用 advice 的 floor_ratio，
-    不要用本表查表代替（见首页明细卡）。
+    formula 模式在 0.45~1.85 倍参考价之间等距取 n 点，逐点取函数真值；
+    band 模式（历史离散档位）按档位边界返回阶梯点，保持兼容。
     """
     params = variant["params"]
     if "strategy.dynamic_floor.bands" in params:
-        return params["strategy.dynamic_floor.bands"]
+        bands = params["strategy.dynamic_floor.bands"]
+        pts: list[tuple[float, float]] = [(0.0, bands[0]["ratio"])]
+        for b in bands:
+            pts.extend([(b["upper"], bands[0]["ratio"]), (b["upper"], b["ratio"])])
+        return pts
     from optionlab.backtest.config import DynamicFloorParams
     from optionlab.backtest.contracts import resolve_floor
 
@@ -106,10 +108,9 @@ def display_bands(variant: dict, spot: float) -> list[dict]:
             kwargs[key] = params[fk]
     cfg = DynamicFloorParams(**kwargs)
     ref = cfg.formula_ref
-    # 覆盖标的常见价格范围：0.5~1.8 倍参考价，8 档
-    points = [round(ref * x, 3) for x in (0.5, 0.7, 0.85, 1.0, 1.15, 1.3, 1.5, 1.8)]
-    return [{"upper": p, "ratio": round(resolve_floor(p - 1e-6, cfg), 4)} for p in points] + [
-        {"upper": 999.0, "ratio": 0.0}
+    return [
+        (round(ref * (0.45 + 1.40 * i / (n - 1)), 4), float(resolve_floor(ref * (0.45 + 1.40 * i / (n - 1)), cfg)))
+        for i in range(n)
     ]
 
 
@@ -126,18 +127,21 @@ def compact_atm_name(atm: dict) -> str:
     return f"{m.group(1)}{m.group(2)}沽" if m else name
 
 
-def band_sparkline(bands: list[dict], spot: float, symbol: str, compact: bool = False) -> str:
-    """迷你仓位阶梯曲线（纯 SVG，不依赖 echarts/CDN）。
+def floor_curve_sparkline(
+    curve: list[tuple[float, float]], spot: float, true_ratio: float,
+    symbol: str, compact: bool = False,
+) -> str:
+    """迷你仓位曲线（纯 SVG，不依赖 echarts/CDN）。
 
-    横轴=标的价格，纵轴=仓位下限比例；阶梯线反映档位离散本质。
-    当前价用红色虚线 + 圆点标注，圆点落在其所在档位的比例上。
+    横轴=标的价格，纵轴=仓位下限比例；按密集采样的函数真值画连续折线，
+    如实反映连续函数方案（不再画伪阶梯）。
+    当前价用红色虚线 + 圆点标注，圆点 y 用 advice 的真值 true_ratio，
+    与文字标注及行情卡、方案对照表同源。
     """
-    usable = [b for b in bands if b["upper"] < 999]
-    if not usable:
+    if not curve:
         return ""
-    uppers = [b["upper"] for b in usable]
-    x_min, x_max = 0.0, max(uppers)
-    y_max = max(b["ratio"] for b in usable) * 1.15 or 0.05
+    x_min, x_max = 0.0, max(p for p, _ in curve)
+    y_max = max(r for _, r in curve) * 1.15 or 0.05
 
     W, H, L, R, T, B = 400, 132, 30, 10, 12, 22
     pw, ph = W - L - R, H - T - B
@@ -148,19 +152,11 @@ def band_sparkline(bands: list[dict], spot: float, symbol: str, compact: bool = 
     def py(v: float) -> float:
         return T + ph - v / y_max * ph
 
-    # 阶梯 polyline：每档从区间起点水平延伸到上限，再垂直跳到下一档
-    pts: list[str] = []
-    prev_x = px(0.0)
-    for b in usable:
-        upper, ratio = b["upper"], b["ratio"]
-        y = py(ratio)
-        pts.extend([f"{prev_x:.1f},{y:.1f}", f"{px(upper):.1f},{y:.1f}"])
-        prev_x = px(upper)
-
+    pts = " ".join(f"{px(p):.1f},{py(r):.1f}" for p, r in curve)
     parts = [
         f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;" '
-        f'role="img" aria-label="{symbol} 仓位阶梯曲线">',
-        f'<title>{symbol} · 仓位阶梯曲线</title>',
+        f'role="img" aria-label="{symbol} 仓位函数曲线">',
+        f'<title>{symbol} · 仓位函数曲线</title>',
         f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
         f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
     ]
@@ -177,12 +173,11 @@ def band_sparkline(bands: list[dict], spot: float, symbol: str, compact: bool = 
                 f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
             )
     parts.append(
-        f'<polyline points="{" ".join(pts)}" fill="none" stroke="#b8272d" stroke-width="2"/>'
+        f'<polyline points="{pts}" fill="none" stroke="#b8272d" stroke-width="2"/>'
     )
-    # 当前点位：落在其所在档位
-    cur = next((b for b in usable if spot < b["upper"]), usable[-1])
+    # 当前点位：y 用真值，落在曲线上
     cx = px(min(max(spot, x_min), x_max))
-    cy = py(cur["ratio"])
+    cy = py(true_ratio)
     parts.append(
         f'<line x1="{cx:.1f}" y1="{T}" x2="{cx:.1f}" y2="{T+ph}" '
         'stroke="#b8272d" stroke-dasharray="4 3"/>'
@@ -246,7 +241,7 @@ def build_html() -> str:
             primary = a["primary"]
             fam = registry["symbols"][sym]["families"][0]
             variant = next(v for v in fam["variants"] if v["key"] == primary)
-            bands = display_bands(variant, a["spot"])
+            curve = sample_floor_curve(variant)
 
             if a.get("status") != "ok":
                 decision_cells.append(
@@ -291,7 +286,7 @@ def build_html() -> str:
                 f"<div class='adv-action'><b>{compact_atm_name(atm)}</b> · 现价 {atm['current_price']:.4f}</div>"
                 f"<div class='adv-meta'>保证金/张 {a['collateral_per_contract']:,.0f}</div>"
                 f"<div class='adv-thead'>仓位 {a['spot']:.3f} → <b>{a['floor_ratio']:.0%}</b></div>"
-                f"{band_sparkline(bands, a['spot'], sym, compact=True)}"
+                f"{floor_curve_sparkline(curve, a['spot'], a['floor_ratio'], sym, compact=True)}"
                 "</div>"
             )
             plan_rows.append(
