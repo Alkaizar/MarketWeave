@@ -11,7 +11,7 @@ symbols:
         保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: power_159915
-        label: Power 函数化拟合
+        label: Power(0.6, 3.5)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.2895，年化 +2.64%、回撤 -27.46%；邻域CV 0.032，已通过平原检验
         params:
@@ -23,7 +23,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.6
           strategy.dynamic_floor.formula_alpha: 3.5
       - key: gompertz_159915
-        label: Gompertz 非对称衰减（全域调参）
+        label: Gompertz(0.55, 2.25, 3, 1)
         role: primary
         note: 函数化调参(tune_function.py)：新评分 0.3614，年化 +5.42%、回撤 -36.72%；邻域CV 0.101，已通过平原检验
         params:
@@ -58,7 +58,7 @@ symbols:
         保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: constant_510300
-        label: Constant 函数化拟合
+        label: Constant(0.2)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.5938，年化 +10.91%、回撤 -25.32%；邻域CV 0.003，已通过平原检验
         params:
@@ -69,7 +69,7 @@ symbols:
           strategy.dynamic_floor.formula_ref: 4.004
           strategy.dynamic_floor.formula_c: 0.2
       - key: rational_510300
-        label: Rational 函数化拟合
+        label: Rational(0.95, 3.1)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6122，年化 +12.64%、回撤 -26.24%；邻域CV 0.015，已通过平原检验
         params:
@@ -81,7 +81,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.95
           strategy.dynamic_floor.formula_lambda: 3.1
       - key: logistic_510300
-        label: Logistic 对称S型衰减（全域调参）
+        label: Logistic(0.5, 1.6, 0.95)
         role: primary
         note: 函数化调参(tune_function.py)：新评分 0.6130，年化 +12.89%、回撤 -26.53%；邻域CV 0.017，已通过平原检验
         params:
@@ -94,7 +94,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 1.6
           strategy.dynamic_floor.formula_x0: 0.95
       - key: probit_510300
-        label: Probit 函数化拟合
+        label: Probit(0.45, 1.1, 1.05)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6127，年化 +12.69%、回撤 -26.26%；邻域CV 0.013，已通过平原检验
         params:
@@ -130,7 +130,7 @@ symbols:
         保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: rational_510500
-        label: Rational 函数化拟合
+        label: Rational(0.5, 6)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.3850，年化 +4.54%、回撤 -29.54%；邻域CV 0.014，已通过平原检验
         params:
@@ -142,7 +142,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.5
           strategy.dynamic_floor.formula_lambda: 6.0
       - key: exponential_510500
-        label: Exponential 函数化拟合
+        label: Exponential(0.75, 2.5)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.4005，年化 +4.22%、回撤 -24.61%；邻域CV 0.080，已通过平原检验
         params:
@@ -154,7 +154,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.75
           strategy.dynamic_floor.formula_lambda: 2.5
       - key: power_510500
-        label: Power 函数化拟合
+        label: Power(0.7, 3.5)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.3960，年化 +4.14%、回撤 -24.61%；邻域CV 0.037，已通过平原检验
         params:
@@ -166,7 +166,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.7
           strategy.dynamic_floor.formula_alpha: 3.5
       - key: logistic_510500
-        label: Logistic 函数化拟合
+        label: Logistic(0.2, 7.5, 0.95)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.4081，年化 +6.43%、回撤 -34.92%；邻域CV 0.052，已通过平原检验
         params:
@@ -179,7 +179,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 7.5
           strategy.dynamic_floor.formula_x0: 0.95
       - key: gompertz_510500
-        label: Gompertz 函数化拟合
+        label: Gompertz(0.3, 1.75, 4, 1)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.4153，年化 +4.51%、回撤 -24.49%；邻域CV 0.038，已通过平原检验
         params:
@@ -193,7 +193,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 4.0
           strategy.dynamic_floor.formula_x0: 1.0
       - key: probit_510500
-        label: Probit 薄尾对称衰减（全域调参）
+        label: Probit(0.3, 5, 0.85)
         role: primary
         note: 函数化调参(tune_function.py)：新评分 0.4260，年化 +6.00%、回撤 -31.44%；邻域CV 0.067，已通过平原检验
         params:
@@ -230,7 +230,7 @@ symbols:
         保证金为硬顶。族内对照为不同函数形态。
       variants:
       - key: constant_510050
-        label: Constant 函数化拟合
+        label: Constant(0.2)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6237，年化 +13.69%、回撤 -26.47%；邻域CV 0.027，已通过平原检验
         params:
@@ -241,7 +241,7 @@ symbols:
           strategy.dynamic_floor.formula_ref: 2.716
           strategy.dynamic_floor.formula_c: 0.2
       - key: rational_510050
-        label: Rational 函数化拟合
+        label: Rational(0.35, 1)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6249，年化 +11.65%、回撤 -23.00%；邻域CV 0.011，已通过平原检验
         params:
@@ -253,7 +253,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.35
           strategy.dynamic_floor.formula_lambda: 1.0
       - key: exponential_510050
-        label: Exponential 函数化拟合
+        label: Exponential(0.3, 0.5)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6234，年化 +12.18%、回撤 -24.21%；邻域CV 0.038，已通过平原检验
         params:
@@ -265,7 +265,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.3
           strategy.dynamic_floor.formula_lambda: 0.5
       - key: power_510050
-        label: Power 函数化拟合
+        label: Power(0.25, 0.5)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6284，年化 +11.88%、回撤 -23.01%；邻域CV 0.007，已通过平原检验
         params:
@@ -277,7 +277,7 @@ symbols:
           strategy.dynamic_floor.formula_c: 0.25
           strategy.dynamic_floor.formula_alpha: 0.5
       - key: logistic_510050
-        label: Logistic 函数化拟合
+        label: Logistic(0.35, 0.5, 1.05)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6289，年化 +11.91%、回撤 -23.01%；邻域CV 0.006，已通过平原检验
         params:
@@ -290,7 +290,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 0.5
           strategy.dynamic_floor.formula_x0: 1.05
       - key: gompertz_510050
-        label: Gompertz 函数化拟合
+        label: Gompertz(0.3, 0.5, 0.5, 0.9)
         role: primary
         note: 函数化调参(tune_function.py)：新评分 0.6291，年化 +11.92%、回撤 -23.01%；邻域CV 0.013，已通过平原检验
         params:
@@ -304,7 +304,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 0.5
           strategy.dynamic_floor.formula_x0: 0.9
       - key: probit_510050
-        label: Probit 函数化拟合
+        label: Probit(0.35, 0.5, 1.15)
         role: peer
         note: 函数化调参(tune_function.py)：新评分 0.6276，年化 +12.47%、回撤 -24.22%；邻域CV 0.003，已通过平原检验
         params:
@@ -328,7 +328,7 @@ symbols:
       description: 以陡峭S型函数按标的价格设定保证金占用率：参考价以下逐步加仓、以上迅速降至接近零仓，80%保证金为硬顶。来源于定向探索(--steep)，分数与常规口径不可横比。
       variants:
       - key: logistic_588000
-        label: Logistic 陡峭S型（定向探索）
+        label: Logistic(0.15, 8, 0.9)
         role: primary
         note: 陡峭S型定向网格(--steep)平原解：分0.3313，年化+3.43%、回撤-29.25%；CV0.045。证据 function_exploration_588000_steep.json；分数与常规口径不可横比
         params:
@@ -341,7 +341,7 @@ symbols:
           strategy.dynamic_floor.formula_lambda: 8.0
           strategy.dynamic_floor.formula_x0: 0.9
       - key: exponential_588000
-        label: Exponential 陡峭S型（定向探索）
+        label: Exponential(1, 6)
         role: peer
         note: 陡峭S型定向网格(--steep)平原解：分0.0617，年化+0.33%、回撤-2.58%；CV0.134。证据 function_exploration_588000_steep.json；分数与常规口径不可横比
         params:
