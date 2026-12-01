@@ -54,11 +54,23 @@ def cell(df: pd.DataFrame, sizing: str, setup: Setup, fixed: dict, sp: dict) -> 
     m = metrics(eq)
     close = df["close"].to_numpy()
     bh = metrics(close / close[0] * setup.capital)
+    # 对照：初始 50% 买入后不动、50% 现金吃利息，排除计息贡献看网格真实增量
+    hold_eq = np.zeros(len(df))
+    h_cash = setup.capital * 0.5
+    h_shares = int(setup.capital * 0.5 / close[0])
+    daily = (1 + setup.cash_interest) ** (1 / 252) - 1
+    for i in range(len(df)):
+        if i > 0:
+            h_cash *= 1 + daily
+        hold_eq[i] = h_cash + h_shares * close[i]
+    hold = metrics(hold_eq)
     return {
         "sizing": sizing,
         "strategy_return": m["total_return"],
         "benchmark_return": bh["total_return"],
         "excess": m["total_return"] - bh["total_return"],
+        "hold_half_return": hold["total_return"],
+        "grid_alpha": m["total_return"] - hold["total_return"],
         "strategy_max_drawdown": m["max_drawdown"],
         "benchmark_max_drawdown": bh["max_drawdown"],
         "drawdown_improvement": m["max_drawdown"] - bh["max_drawdown"],
@@ -80,6 +92,7 @@ def main() -> None:
         min_commission=su["min_commission"],
         slippage=su["slippage"],
         stamp_tax=su["stamp_tax"],
+        cash_interest=su.get("cash_interest", 0.0),
     )
     intervals = cfg["intervals"]
     if args.limit:
@@ -122,6 +135,8 @@ def main() -> None:
                 "mean_drawdown_improvement": float(
                     np.mean([c["drawdown_improvement"] for c in cells])
                 ),
+                "mean_grid_alpha": float(np.mean([c["grid_alpha"] for c in cells])),
+                "grid_alpha_positive_count": sum(1 for c in cells if c["grid_alpha"] > 0),
                 "min_trades": min(c["trades"] for c in cells),
                 "low_activity_warning": any(c["trades"] < 10 for c in cells),
             }
@@ -180,7 +195,10 @@ def main() -> None:
                 key: {
                     "excess_pos": f"{v['excess_positive_count']}/{v['n_intervals']}",
                     "mean_excess": round(v["mean_excess"], 4),
+                    "grid_alpha_pos": f"{v['grid_alpha_positive_count']}/{v['n_intervals']}",
+                    "mean_grid_alpha": round(v["mean_grid_alpha"], 4),
                     "mean_dd_improve": round(v["mean_drawdown_improvement"], 4),
+                    "min_trades": v["min_trades"],
                     "acceptable": f"{conclusion[key]['acceptable_intervals']}/{v['n_intervals']}",
                 }
                 for key, v in summary.items()

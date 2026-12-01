@@ -11,6 +11,9 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
+sys.path.insert(0, str(PROJECT_ROOT / "scripts" / "etf"))
+
+from etf_grid_extreme import cell  # noqa: E402
 
 from optionlab.etf.grid_extreme import (  # noqa: E402
     Params,
@@ -106,3 +109,38 @@ def test_commission_reduces_equity():
     costly = Setup(**{**make_setup().__dict__, "commission": 0.01, "min_commission": 5})
     charged = run_backtest(df, p, costly)
     assert charged["equity"][-1] < base["equity"][-1]
+
+
+def test_cash_interest_raises_equity():
+    """2% 年化闲置资金收益应提升期末净值（有现金持仓时）。"""
+    df = make_df()
+    p = make_params()
+    base = run_backtest(df, p, make_setup())
+    interest = Setup(**{**make_setup().__dict__, "cash_interest": 0.02})
+    paid = run_backtest(df, p, interest)
+    assert paid["equity"][-1] > base["equity"][-1]
+    assert paid["final_cash"] > base["final_cash"]
+
+
+def test_zero_interest_matches_default():
+    df = make_df()
+    p = make_params()
+    a = run_backtest(df, p, make_setup())
+    b = run_backtest(df, p, Setup(**{**make_setup().__dict__, "cash_interest": 0.0}))
+    assert a["equity"][-1] == pytest.approx(b["equity"][-1])
+
+
+def test_grid_alpha_decomposition():
+    """grid_alpha 必须等于策略收益减半仓持有收益，排除计息贡献。"""
+    fixed = {"lookback": 20, "grids": 10, "init_position": 0.5}
+    sp = {
+        "share_per_grid": 1000, "amount_per_grid": 20000,
+        "pyramid_base": 10000, "pyramid_factor": 1.2,
+    }
+    r = cell(make_df(), "equal_amount", make_setup(), fixed, sp)
+    assert r["grid_alpha"] == pytest.approx(
+        r["strategy_return"] - r["hold_half_return"]
+    )
+    assert r["excess"] == pytest.approx(
+        r["strategy_return"] - r["benchmark_return"]
+    )

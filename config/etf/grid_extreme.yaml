@@ -13,10 +13,11 @@ setup:
   min_commission: 0
   slippage: 0.0
   stamp_tax: 0.0
+  cash_interest: 0.02       # 闲置资金年化 2%，按日复利
 
 fixed:
   lookback: 1000            # 覆盖约一个牛熊周期
-  grids: 15                 # 1000 日极值宽度约 52~57%，每格 3.5~3.8%
+  grids: 20                 # 20 格，每格约 2.6~2.9%（比 15 格更密）
   boundary_update: monthly
   trigger: close_cross
   fill: close

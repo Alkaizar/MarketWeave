@@ -24,6 +24,7 @@ class Setup:
     min_commission: float
     slippage: float
     stamp_tax: float
+    cash_interest: float = 0.0   # 闲置资金年化收益率，按日复利
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ def run_backtest(df: pd.DataFrame, params: Params, setup: Setup) -> dict:
     upper, lower = monthly_boundaries(df, params.lookback)
     close = df["close"].to_numpy()
     dates = df["date"]
+    daily_rate = (1 + setup.cash_interest) ** (1 / 252) - 1
 
     cash = setup.capital * (1 - params.init_position)
     shares = int(setup.capital * params.init_position / close[0])
@@ -97,6 +99,8 @@ def run_backtest(df: pd.DataFrame, params: Params, setup: Setup) -> dict:
     equity = np.zeros(len(df))
 
     for i in range(len(df)):
+        if i > 0:
+            cash *= 1 + daily_rate  # 闲置资金按日计息
         if not np.isnan(upper[i]) and upper[i] > lower[i]:
             step = (upper[i] - lower[i]) / params.grids
             level = int(np.floor((close[i] - lower[i]) / step))
