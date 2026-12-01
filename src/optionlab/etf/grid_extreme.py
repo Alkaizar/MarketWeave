@@ -8,12 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
-
-if TYPE_CHECKING:
-    import pandas as pd
+import pandas as pd
 
 
 @dataclass(frozen=True)
@@ -37,6 +34,8 @@ class Params:
     amount_per_grid: float
     pyramid_base: float
     pyramid_factor: float
+    boundary_mode: str = "monthly"   # monthly / fixed_start
+    start: str = ""                  # fixed_start 模式的区间起点
 
 
 def load_daily(path: str | Path, start: str, end: str) -> pd.DataFrame:
@@ -47,6 +46,35 @@ def load_daily(path: str | Path, start: str, end: str) -> pd.DataFrame:
     df = df.sort_values("date").reset_index(drop=True)
     mask = (df["date"] >= pd.Timestamp(start)) & (df["date"] <= pd.Timestamp(end))
     return df.loc[mask].reset_index(drop=True)
+
+
+def fixed_start_boundaries(
+    df: pd.DataFrame, lookback: int, start: str, end: str | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """用区间起点前 lookback 日的极值定边界，全区间固定不更新。
+
+    df 须包含起点之前的历史；边界只用 start 之前的数据，不含区间内任何一天。
+    end 给定时只返回区间内的边界数组，长度与区间行数一致。
+    """
+    idx = df.index[df["date"] >= pd.Timestamp(start)]
+    if len(idx) == 0:
+        raise ValueError(f"df 中找不到起点 {start}")
+    i = int(idx[0])
+    if i < lookback:
+        raise ValueError(f"起点前只有 {i} 行，不足 {lookback} 日预热")
+    upper_val = float(df["high"].iloc[i - lookback:i].max())
+    lower_val = float(df["low"].iloc[i - lookback:i].min())
+    if end is None:
+        n = len(df) - i
+    else:
+        end_idx = df.index[df["date"] <= pd.Timestamp(end)]
+        if len(end_idx) == 0:
+            raise ValueError(f"df 中找不到终点 {end}")
+        n = int(end_idx[-1]) - i + 1
+    return (
+        np.full(n, upper_val),
+        np.full(n, lower_val),
+    )
 
 
 def monthly_boundaries(df: pd.DataFrame, lookback: int) -> tuple[np.ndarray, np.ndarray]:
@@ -81,13 +109,28 @@ def _trade_amount(params: Params, level: int, price: float, grids: int) -> int:
     raise ValueError(f"unknown sizing: {params.sizing}")
 
 
-def run_backtest(df: pd.DataFrame, params: Params, setup: Setup) -> dict:
-    """跑一次极值网格回测，返回 candidate。"""
-    if len(df) < params.lookback + 2:
-        raise ValueError(
-            f"回测区间 {len(df)} 行不足以预热 {params.lookback} 日极值"
+def run_backtest(
+    df: pd.DataFrame, params: Params, setup: Setup, full_df: pd.DataFrame | None = None
+) -> dict:
+    """跑一次极值网格回测，返回 candidate。
+
+    fixed_start 模式须传 full_df（含区间起点前的历史）用于计算锁定边界。
+    """
+    if params.boundary_mode == "fixed_start":
+        if full_df is None:
+            raise ValueError("fixed_start 模式须传 full_df 以获取起点前历史")
+        end_date = str(df["date"].iloc[-1].date())
+        upper, lower = fixed_start_boundaries(
+            full_df, params.lookback, params.start, end_date
         )
-    upper, lower = monthly_boundaries(df, params.lookback)
+        if len(upper) != len(df):
+            raise ValueError("full_df 中起点后的行数与回测区间不一致")
+    else:
+        if len(df) < params.lookback + 2:
+            raise ValueError(
+                f"回测区间 {len(df)} 行不足以预热 {params.lookback} 日极值"
+            )
+        upper, lower = monthly_boundaries(df, params.lookback)
     close = df["close"].to_numpy()
     dates = df["date"]
     daily_rate = (1 + setup.cash_interest) ** (1 / 252) - 1

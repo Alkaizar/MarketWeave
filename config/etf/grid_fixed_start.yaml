@@ -1,0 +1,37 @@
+# 固定起点边界网格：用区间3开始前 1000 个交易日的极值锁定边界
+#
+# 与 grid_extreme.yaml 的区别：边界不按月滚动，全区间用同一组格线。
+# 只测区间3（2022-09-15~2026-11-25），两个标的各自独立。
+
+family: grid
+specification: grid_fixed_start
+
+setup:
+  symbols: ["510300", "510050"]
+  capital: 1000000
+  commission: 0.0001
+  min_commission: 0
+  slippage: 0.0
+  stamp_tax: 0.0
+  cash_interest: 0.02
+
+fixed:
+  lookback: 1000
+  grids: 20
+  boundary_mode: fixed_start
+  trigger: close_cross
+  fill: close
+  on_breakout: hold
+  init_position: 0.50
+
+search:
+  sizing: ["equal_amount", "equal_shares", "pyramid"]
+
+sizing_params:
+  share_per_grid: 1000
+  amount_per_grid: 20000
+  pyramid_base: 10000
+  pyramid_factor: 1.2
+
+intervals:
+  - {start: "2022-09-15", end: "2026-11-25"}
