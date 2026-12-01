@@ -152,6 +152,46 @@ def eval_params(sym, kind, p, pre, cache: dict) -> tuple[float, dict]:
     return cache[key]
 
 
+def select_best_run(runs: list[dict]) -> tuple[dict, str]:
+    """从各起点的收敛解中选优：平原解优先，其次按分数。
+
+    返回 (选中的 run, 原因)。v1 只按分数选，导致高分孤峰挤掉低分平原。
+    """
+    if not runs:
+        raise ValueError("runs 为空，无法选优")
+    plateau_runs = [r for r in runs if r.get("plateau")]
+    if plateau_runs:
+        return max(plateau_runs, key=lambda r: r["score"]), "plateau_first"
+    return max(runs, key=lambda r: r["score"]), "all_spikes_fallback"
+
+
+def _plateau_of(sym, kind, params, keys, cur, center_score, limit, pre, cache):
+    """对给定参数做邻域平原检验，返回 (cv, worst, plateau, neighbors, any_over)。"""
+    neighbors = []
+    for k in keys:
+        step = params[k][2]
+        for d in (-step, step):
+            test = cur.copy()
+            v = round(test[k] + d, 4)
+            if v < params[k][0] or v > params[k][1]:
+                continue
+            test[k] = v
+            sc, pf = eval_params(sym, kind, test, pre, cache)
+            neighbors.append({
+                "param": k, "delta": d, "score": round(sc, 6),
+                "dd": pf["max_drawdown"], "over_limit": abs(pf["max_drawdown"] or 0.0) > limit,
+            })
+    vals = [n["score"] for n in neighbors]
+    cv = (
+        statistics.pstdev(vals) / statistics.mean(vals)
+        if vals and statistics.mean(vals) > 0 else 1.0
+    )
+    worst = min(vals) if vals else 0.0
+    any_over = any(n["over_limit"] for n in neighbors)
+    plateau = cv < 0.15 and worst >= center_score * 0.75 and not any_over
+    return cv, worst, plateau, neighbors, any_over
+
+
 def optimize_kind(sym, kind, pre, cache, dd_limit: float | None = None) -> dict:
     """多起点坐标下降 + 回撤约束，返回最优参数。
 
@@ -160,7 +200,6 @@ def optimize_kind(sym, kind, pre, cache, dd_limit: float | None = None) -> dict:
     limit = DD_LIMIT if dd_limit is None else dd_limit
     params = RANGES[kind]
     keys = list(params)
-    best: dict | None = None
     runs = []
 
     lo_start = {k: params[k][0] for k in keys}
@@ -195,43 +234,36 @@ def optimize_kind(sym, kind, pre, cache, dd_limit: float | None = None) -> dict:
                     changed = True
             if not changed:
                 break
-        runs.append({"start": si, "params": cur.copy(), "score": round(s, 6), "rounds": rounds})
-        if s > 0 and (best is None or s > best["score"]):
-            best = {"params": cur.copy(), "score": round(s, 6), "perf": pf}
+        # 每个起点收敛后都做平原检验——供选优时优先选平原解（v2 逻辑）
+        cv_i, worst_i, plateau_i, _nb_i, _over_i = _plateau_of(
+            sym, kind, params, keys, cur, s, limit, pre, cache
+        )
+        runs.append({
+            "start": si, "params": cur.copy(), "score": round(s, 6),
+            "rounds": rounds, "neighbor_cv": round(cv_i, 6),
+            "neighbor_worst_score": round(worst_i, 6), "plateau": plateau_i,
+        })
 
-    if best is None or best["score"] <= 0:
+    if not runs:
         return {"kind": kind, "feasible": False, "runs": runs}
 
-    # 平原检验 + 缓冲带：每维 ±1 步长扰动
-    neighbors = []
-    for k in keys:
-        step = params[k][2]
-        for d in (-step, step):
-            test = best["params"].copy()
-            v = round(test[k] + d, 4)
-            if v < params[k][0] or v > params[k][1]:
-                continue
-            test[k] = v
-            sc, pf = eval_params(sym, kind, test, pre, cache)
-            neighbors.append({
-                "param": k, "delta": d, "score": round(sc, 6),
-                "dd": pf["max_drawdown"], "over_limit": abs(pf["max_drawdown"] or 0.0) > limit,
-            })
-    vals = [n["score"] for n in neighbors]
-    cv = (
-        statistics.pstdev(vals) / statistics.mean(vals)
-        if vals and statistics.mean(vals) > 0 else 1.0
+    # v2 选优：平原解优先，其次才按分数。
+    # v1 只按分数取最优再做事后平原检验，导致高分孤峰挤掉低分平原解
+    # （588000 扩大网格轮即如此：0.391 孤峰入选，0.331 平原被丢弃）。
+    chosen, selection_reason = select_best_run(runs)
+
+    # 对选中解取完整邻居信息（runs 里只存摘要）
+    cv, worst_score, plateau, neighbors, any_over = _plateau_of(
+        sym, kind, params, keys, chosen["params"], chosen["score"], limit, pre, cache
     )
-    worst_score = min(vals) if vals else 0.0
-    any_over = any(n["over_limit"] for n in neighbors)
-    plateau = cv < 0.15 and worst_score >= best["score"] * 0.75 and not any_over
+    perf = eval_params(sym, kind, chosen["params"], pre, cache)[1]
 
     return {
         "kind": kind,
         "feasible": True,
-        "params": best["params"],
-        "score": best["score"],
-        "perf": best["perf"],
+        "params": chosen["params"],
+        "score": chosen["score"],
+        "perf": perf,
         "n_params": len(keys),
         "plateau": plateau,
         "neighbor_cv": round(cv, 4),
@@ -239,6 +271,7 @@ def optimize_kind(sym, kind, pre, cache, dd_limit: float | None = None) -> dict:
         "neighbor_over_limit": any_over,
         "neighbors": neighbors,
         "runs": runs,
+        "selection_reason": selection_reason,
         "n_evaluations": len(cache),
     }
 
@@ -300,7 +333,9 @@ def main() -> None:
                 print(f"{sym} {kind:12s}: 无可行解（回撤约束下）")
 
         feasible = {k: v for k, v in results.items() if v["feasible"]}
-        winner = max(feasible, key=lambda k: feasible[k]["score"]) if feasible else None
+        plateau_feasible = {k: v for k, v in feasible.items() if v.get("plateau")}
+        pool = plateau_feasible or feasible
+        winner = max(pool, key=lambda k: pool[k]["score"]) if pool else None
         output = {
             "meta": {
                 "generated_at": date.today().isoformat(),
@@ -315,6 +350,7 @@ def main() -> None:
                 "method": "多起点坐标下降+"
                           + ("放宽回撤约束" if args.no_dd_limit else "回撤硬约束")
                           + "+邻域平原检验",
+                "selection_logic": "v2_plateau_first",
                 "caveat": "样本内优化；不改注册表；新旧分数不可比",
                 "window": {"start": WINDOW["start"], "end": WINDOW["end"]},
                 "formula_ref": ref_for(sym),
