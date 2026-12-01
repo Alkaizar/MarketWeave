@@ -261,8 +261,11 @@ def build_html() -> str:
 
     # ── 节 1：拟合函数库（定义 + 选择理由）──────────────────────────
     lib_rows = []
-    detail_cards = []
-    for name, formula, params, shape, detail, usage in FUNCTION_LIBRARY:
+    tab_radios = []
+    tab_labels = []
+    tab_contents = []
+    tab_css_rules = []
+    for i, (name, formula, params, shape, detail, usage) in enumerate(FUNCTION_LIBRARY):
         lib_rows.append(
             f"<tr><td>{name}</td><td class='code'>{formula}</td>"
             f"<td>{params}</td><td>{shape}</td></tr>"
@@ -278,15 +281,32 @@ def build_html() -> str:
             grid_txt = "历史兼容，无函数化调参网格"
         else:
             grid_txt = "—"
-        detail_cards.append(
+        tid = f"fn-t{i}"
+        checked = " checked" if i == 0 else ""
+        tab_radios.append(
+            f'<input type="radio" name="fn-tab" id="{tid}" class="fn-tab-radio"{checked}>'
+        )
+        tab_labels.append(f'<label for="{tid}" class="fn-tab-label">{name}</label>')
+        tab_contents.append(
+            f'<div class="fn-tab-content" data-tab="{i}">'
             "<div class='fn-card'>"
             f"<div class='fn-head'><b>{name}</b><span class='fn-usage'>{usage}</span></div>"
             f"<p>{detail}</p>"
             + build_mini_curves(ftype)
-            + f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div>"
+            + f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div></div>"
+        )
+        tab_css_rules.append(
+            f'#{tid}:checked ~ .fn-tab-bar label[for="{tid}"] '
+            '{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}'
+            f'#{tid}:checked ~ .fn-tab-content[data-tab="{i}"] {{display:block}}'
         )
     detail_html = (
-        "<div class='fn-grid'>" + "".join(detail_cards) + "</div>"
+        '<div class="fn-tabs">'
+        + f'<style>{"".join(tab_css_rules)}</style>'
+        + "".join(tab_radios)
+        + '<div class="fn-tab-bar">' + "".join(tab_labels) + '</div>'
+        + "".join(tab_contents)
+        + '</div>'
     )
     library_html = (
         "<div class='section'><h2>拟合函数库 · 定义</h2>"
@@ -456,7 +476,14 @@ def build_html() -> str:
     css = f"""
   .fn-sub {{ font-family:Arial,sans-serif; font-size:12px; letter-spacing:1px;
     margin:18px 0 10px; color:var(--ink); }}
-  .fn-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:10px; }}
+  .fn-tab-radio {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
+  .fn-tab-bar {{ display:flex; flex-wrap:wrap; gap:2px 0; border-bottom:1px solid var(--rule);
+    margin-bottom:14px; }}
+  .fn-tab-label {{ padding:7px 13px; font-family:Arial,sans-serif; font-size:12px;
+    line-height:1.2; color:var(--muted); cursor:pointer; user-select:none;
+    border-bottom:2px solid transparent; }}
+  .fn-tab-label:hover {{ color:var(--ink); }}
+  .fn-tab-content {{ display:none; }}
   .fn-card {{ border-left:2px solid var(--rule); padding:2px 0 2px 12px; }}
   .fn-head {{ display:flex; justify-content:space-between; align-items:baseline; gap:8px;
     font-family:Arial,sans-serif; font-size:11px; margin-bottom:4px; }}
