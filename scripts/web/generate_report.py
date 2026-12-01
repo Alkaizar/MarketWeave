@@ -261,7 +261,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
     for i, (key, v, _cfg) in enumerate(drawable):
         is_primary = key == primary_key
         series_meta.append({
-            "label": v["label"].split("（")[0][:14],
+            "label": (v["params"].get("strategy.dynamic_floor.formula_type") or v["label"]).capitalize(),
             "color": "#b8272d" if is_primary else palette[i % len(palette)],
             "dash": "" if is_primary else ' stroke-dasharray="5 3"',
             "primary": is_primary,
@@ -330,12 +330,16 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         tid = f"{uid}-{i}"
         checked = " checked" if meta["visible"] else ""
         toggles.append(f'<input type="checkbox" id="{tid}" class="floor-tg"{checked}>')
-        tag = " · 主" if meta["primary"] else ""
+        if i:
+            legend.append('<span class="leg-sep">·</span>')
         legend.append(
-            f'<label for="{tid}" class="floor-leg{"" if meta["visible"] else " off"}">'
+            f'<label for="{tid}" class="floor-leg'
+            + (" primary" if meta["primary"] else "")
+            + ("" if meta["visible"] else " off")
+            + f'" title="点击显示/隐藏 {meta["label"]}">'
             f'<span class="leg-line" style="border-color:{meta["color"]}'
             + (';border-top-style:dashed' if meta["dash"] else '')
-            + f'"></span>{meta["label"]}{tag} <span class="leg-score">{meta["score"]:.3f}</span></label>'
+            + f'"></span>{meta["label"]}</label>'
         )
         css_rules.append(
             f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
@@ -348,7 +352,7 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
         '实际张数还取决于账户权益与合约保证金）。红线实线为主方案，虚线为族内对照；'
         '虚竖线为函数参考价，红点为当前行情对应的仓位下限。'
-        '默认显示拟合分最高的 3 个方案，点击图例可显示或隐藏任意曲线（数字为拟合分）。</p>'
+        '默认显示拟合分最高的 3 个方案，点击图例可显示或隐藏任意曲线。</p>'
     )
     return (
         f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
@@ -802,15 +806,16 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .table-wrap {{ overflow-x:auto; }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
-.floor-legend {{ display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 10px; }}
+.floor-legend {{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 9px; margin:0 0 10px; }}
 .floor-tg {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
+.leg-sep {{ color:var(--rule); font-size:11px; user-select:none; }}
 .floor-leg {{ display:inline-flex; align-items:center; gap:6px; padding:2px 0;
   font-family:Arial,sans-serif; font-size:11px; line-height:1.2;
-  color:var(--ink); cursor:pointer; user-select:none; }}
+  color:var(--muted); cursor:pointer; user-select:none; }}
+.floor-leg.primary {{ color:var(--ink); font-weight:700; }}
 .floor-leg:hover {{ color:var(--accent); }}
-.floor-leg.off {{ color:var(--muted); }}
-.leg-line {{ display:inline-block; width:16px; border-top:2px solid; }}
-.leg-score {{ font-family:Arial,sans-serif; font-size:9px; color:var(--muted); }}
+.leg-line {{ display:inline-block; width:18px; border-top:3px solid; }}
+.leg-score {{ display:none; }}
 .floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
 }}
 </style>
