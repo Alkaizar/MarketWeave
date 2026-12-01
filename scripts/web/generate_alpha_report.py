@@ -368,33 +368,50 @@ def build_html(nav: str) -> str:
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--paper); color:var(--ink);
-  font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
+body {{ margin:0; padding:0; font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--paper); color:var(--ink); }}
 {NAV_CSS}
-.wrap {{ max-width:1180px; margin:0 auto; padding:48px 32px 64px; }}
+.container {{ max-width:1180px; margin:0 auto; padding:40px 32px 64px; }}
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px;
-  color:var(--accent); margin-bottom:18px; }}
-h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2;
-  margin:0 0 18px; font-weight:700; }}
-.lede {{ font-size:17px; line-height:1.8; max-width:840px; color:#333; }}
-.section {{ margin-top:44px; }}
-.section h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
-  border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }}
-.section .hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
-  margin:0 0 18px; line-height:1.6; }}
-.table-wrap {{ overflow-x:auto; }}
-table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif;
-  font-size:12px; background:rgba(255,255,255,.35); min-width:820px; }}
-th,td {{ padding:9px 9px; border-bottom:0.5px solid var(--rule); text-align:left; }}
-th {{ font-size:11px; letter-spacing:.4px; color:var(--muted); font-weight:500; }}
+  color:var(--accent); text-transform:uppercase; margin-bottom:12px; }}
+h1 {{ font-family:Georgia,"Songti SC","Times New Roman",serif; font-size:36px;
+  line-height:1.2; font-weight:700; margin:0 0 10px; }}
+h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px; text-transform:uppercase;
+  font-weight:600; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--ink); }}
+.subtitle {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
+  margin-bottom:28px; line-height:1.7; }}
+.tldr {{ border-left:3px solid var(--accent); padding:4px 0 4px 18px; margin-bottom:28px; }}
+.tldr p {{ margin:8px 0; font-size:14px; line-height:1.85; }}
+.cards {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:0;
+  border-top:2px solid var(--ink); border-bottom:1px solid var(--rule); margin-bottom:28px; }}
+.card {{ padding:16px 16px 18px 0; border-right:1px solid var(--rule); }}
+.card:last-child {{ border-right:none; }}
+.card:not(:first-child) {{ padding-left:16px; }}
+.card {{ text-align:center; }}
+.card .label {{
+  font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-bottom:8px; }}
+.card .value {{ font-size:26px; font-weight:700; line-height:1.1; }}
+.card .value.up {{ color:var(--accent); }}
+.card .value.down {{ color:#16705a; }}
+.panel {{ margin-bottom:24px; }}
+.hint {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin:10px 0 0;
+  line-height:1.7; }}
+.risk {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
+  padding:10px 14px; font-family:Arial,sans-serif; font-size:12px;
+  line-height:1.7; margin-top:12px; }}
+.risk.neutral {{ border-left-color:var(--muted); background:transparent; }}
+table {{ width:100%; border-collapse:collapse; font-family:Arial,sans-serif; font-size:12.5px; }}
+th {{ padding:9px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--ink);
+  white-space:nowrap; box-sizing:border-box; }}
+th.num {{ text-align:right; }}
+td {{ padding:8px; border-bottom:1px solid var(--rule); white-space:nowrap;
+  box-sizing:border-box; }}
+tr:hover td {{ background:rgba(184,39,45,.03); }}
 td.num,th.num {{ text-align:right; font-variant-numeric:tabular-nums; }}
+.table-wrap {{ overflow-x:auto; border-top:1px solid var(--rule); }}
 b {{ font-weight:700; }}
-.up {{ color:var(--accent); }}
+.up {{ color:var(--accent); }} .down,.neg {{ color:#16705a; }} .pos {{ color:var(--accent); }}
 .muted {{ color:var(--muted); font-size:10px; }}
-.card {{ background:rgba(255,255,255,.45); border-left:3px solid var(--accent);
-  padding:14px 18px; margin:14px 0; font-family:Arial,sans-serif;
-  font-size:13px; line-height:1.85; }}
-.card.neutral {{ border-left-color:var(--muted); }}
 .grid2 {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:20px; }}
 .figure {{ background:rgba(255,255,255,.35); padding:16px 18px 10px; }}
 .figure h3 {{ font-family:Arial,sans-serif; font-size:12px; font-weight:500;
@@ -405,13 +422,22 @@ b {{ font-weight:700; }}
   font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
 .legend span {{ display:inline-flex; align-items:center; gap:5px; }}
 .legend i {{ width:10px; height:10px; border-radius:2px; display:inline-block; }}
-.kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-  gap:12px; margin:18px 0; }}
-.kpi {{ background:rgba(255,255,255,.45); padding:14px 16px; }}
-.kpi .lab {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); }}
-.kpi .val {{ font-family:Georgia,serif; font-size:24px; margin-top:4px; }}
-@media (max-width:720px) {{ .wrap {{ padding:28px 16px 48px; }} h1 {{ font-size:28px; }}
-  .lede {{ font-size:15px; }} table {{ font-size:10px; }} th,td {{ padding:6px 5px; }} }}
+.footer {{ margin-top:36px; padding-top:16px; border-top:1px solid var(--rule);
+  font-family:Arial,sans-serif; font-size:10px; color:var(--muted);
+  text-align:center; font-style:italic; }}
+@media (max-width:900px) {{ h1 {{ font-size:28px; }} .container {{ padding:28px 20px; }} }}
+@media (max-width:640px) {{
+  body {{ font-size:14px; }} .container {{ padding:22px 16px 40px; }}
+  h1 {{ font-size:24px; line-height:1.3; overflow-wrap:break-word; }}
+  h2 {{ font-size:12px; margin:24px 0 10px; }}
+  .subtitle, .hint {{ overflow-wrap:anywhere; }}
+  .cards {{ grid-template-columns:repeat(2,1fr); }}
+  .card {{ padding:12px 10px 14px 0; }}
+  .card:not(:first-child) {{ padding-left:10px; }}
+  .card .value {{ font-size:21px; }}
+  .grid2 {{ grid-template-columns:1fr; }}
+  .table-wrap {{ overflow-x:auto; }}
+}}
 """
 
     return f"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -419,26 +445,26 @@ b {{ font-weight:700; }}
 <link rel="icon" href="{FAVICON}">
 <title>Short Put · Alpha</title><style>{css}</style></head><body>
 {nav}
-<div class="wrap">
+<div class="container">
 <div class="kicker">Short Put · Controlled Comparison</div>
 <h1>Alpha · 超额</h1>
-<p class="lede">把四个标的放到同一起跑线：在区间内让各标的 ETF 价格首尾差不超过 {TOL}，
+<div class="tldr"><p>把四个标的放到同一起跑线：在区间内让各标的 ETF 价格首尾差不超过 {TOL}，
 从而剔除标的净涨跌（beta）的干扰。在同一区间、同一流程下各自调参，
-比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p>
+比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p></div>
 
-<div class="kpis">
-<div class="kpi"><div class="lab">最高超额 · 510050</div>
-<div class="val up">{_pct(max_excess)}</div></div>
-<div class="kpi"><div class="lab">最佳标的</div><div class="val">510050</div></div>
-<div class="kpi"><div class="lab">净贷记移仓</div>
-<div class="val">{total_credit}/{total_credit+total_debit}</div></div>
-<div class="kpi"><div class="lab">最高夏普 · 510050</div>
-<div class="val">{max_sharpe:.2f}</div></div>
+<div class="cards">
+<div class="card"><div class="label">最高超额 · 510050</div>
+<div class="value up">{_pct(max_excess)}</div></div>
+<div class="card"><div class="label">最佳标的</div><div class="value">510050</div></div>
+<div class="card"><div class="label">净贷记移仓</div>
+<div class="value">{total_credit}/{total_credit+total_debit}</div></div>
+<div class="card"><div class="label">最高夏普 · 510050</div>
+<div class="value">{max_sharpe:.2f}</div></div>
 </div>
 
-<div class="section"><h2>实验设计</h2>
+<div class="panel"><h2>实验设计</h2>
 <p class="hint">一次性实验 · 生成于 {date.today().isoformat()} · 不随常规报告流程更新</p>
-<div class="card">
+<div class="risk">
 <b>区间选择</b>：{WINDOW}，{DAYS} 个交易日（约 3.6 年）。
 以期权数据的共同交易日（2022-09-19 起）为基准，取 ETF 收盘价首尾差 ≤{TOL} 的最长区间。
 各标的<未复权>首尾差：510050 +1.45%、510300 −1.89%、510500 +1.80%、159915 −0.08%。
@@ -447,7 +473,7 @@ b {{ font-weight:700; }}
 前复权后首尾差为 +5%~+8%（分红贡献），因此"排除 beta"指策略价格路径的净涨跌被抵消，
 不代表 ETF 持有者没有获得市场收益——这部分已在超额计算中扣除。
 </div>
-<div class="card neutral">
+<div class="risk neutral">
 <b>调参口径</b>：四标的均用 v2 平原优先逻辑在该区间内重新调参；
 参考价取该区间 ETF 收盘价中位数（无前视）；不沿用现有主方案参数。<br>
 <b>不做什么</b>：这不是 Jensen 回归 alpha（未做收益对市场的回归），
@@ -455,7 +481,7 @@ b {{ font-weight:700; }}
 </div>
 </div>
 
-<div class="section"><h2>结果 · 四标的对比</h2>
+<div class="panel"><h2>结果 · 四标的对比</h2>
 <p class="hint">各标的自身的平原最优方案 · 综合分 = g(r)×h(dd) · 分数越高越好
 · ETF 年化用前复权价（已含分红再投资）· 超额 = 策略年化 − ETF 年化</p>
 <div class="table-wrap"><table><thead><tr>
@@ -464,7 +490,7 @@ b {{ font-weight:700; }}
 <th class="num">夏普</th><th class="num">ETF 年化</th><th class="num">超额</th>
 <th class="num">平均仓位</th><th class="num">ETF 波动</th><th class="num">平原族数</th>
 </tr></thead><tbody>{''.join(rows)}</tbody></table></div>
-<div class="card"><b>综合分排序</b>：{ranked}。
+<div class="risk"><b>综合分排序</b>：{ranked}。
 排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。<br>
 <b>机制</b>：510050 波动率最低（15.73%），因此可以承受最高仓位
 （28.25%，且波动范围仅 27%~30%），
@@ -474,7 +500,7 @@ b {{ font-weight:700; }}
 </div>
 </div>
 
-<div class="section"><h2>可视化 · 三条证据链</h2>
+<div class="panel"><h2>可视化 · 三条证据链</h2>
 <p class="hint">权益走势 → 仓位形态 → 波动率与仓位的关系。均为静态 SVG，无外部依赖。</p>
 <div class="grid2">
 <div class="figure"><h3>① 权益曲线（归一化 = 100）</h3>
@@ -498,7 +524,7 @@ b {{ font-weight:700; }}
 </div>
 </div>
 
-<div class="section"><h2>对照 · 固定比例仓位</h2>
+<div class="panel"><h2>对照 · 固定比例仓位</h2>
 <p class="hint">如果不用动态函数、只按固定比例开仓会怎样？
 各标的取其固定比例的最优 c（在同样回撤约束下调出）——这是"动态调仓有没有用"的直接检验。</p>
 <div class="table-wrap"><table><thead><tr>
@@ -512,7 +538,7 @@ b {{ font-weight:700; }}
 {chart_ann}
 {_legend([("固定比例", "#888780"), ("动态最优", "#b8272d")])}
 </div>
-<div class="card">
+<div class="risk">
 <b>结论</b>：低波动标的（510050/510300）用固定仓位就能获得接近动态方案的收益——
 510050 固定 25% 甚至回撤更小（−16.24% vs −18.63%），说明动态调仓在此并非必需。<br>
 高波动标的则相反：159915 任何固定比例都无法满足回撤约束，510500 固定仓位回撤 −42.56%，
@@ -520,11 +546,11 @@ b {{ font-weight:700; }}
 </div>
 </div>
 
-<div class="section"><h2>机制 · 净贷记移仓约束</h2>
+<div class="panel"><h2>机制 · 净贷记移仓约束</h2>
 <p class="hint">函数定下限决定开多少张；净贷记约束决定移仓用哪个行权价（新仓权利金 ≥ 平旧仓成本）。
 移仓时函数下限作为 min_collateral_ratio 传入 select_roll，
 两个约束同时生效。</p>
-<div class="card">
+<div class="risk">
 实测：四标的各 45 笔移仓，<b>{total_credit} 笔全部净贷记成功、零退化</b>
 （另各有 1 笔为区间末 FINAL CLOSE）。
 净借记兜底一次都没触发——移仓现金流始终净流入，这是权益得以持续累积的直接原因。<br>
@@ -533,7 +559,7 @@ b {{ font-weight:700; }}
 </div>
 </div>
 
-<div class="section"><h2>各函数族表现</h2>
+<div class="panel"><h2>各函数族表现</h2>
 <p class="hint">单元格为综合分 · ✓ 平原合格 / ✗ 孤峰 · — 无可行解</p>
 <div class="table-wrap"><table><thead>
 <tr><th>标的</th>{matrix_head}</tr></thead>
@@ -542,15 +568,15 @@ b {{ font-weight:700; }}
 这段区间的形态对函数选择不敏感；159915 只有 2 个族平原合格，形态适配度明显更低。</p>
 </div>
 
-<div class="section"><h2>结论与局限</h2>
-<div class="card">
+<div class="panel"><h2>结论与局限</h2>
+<div class="risk">
 <b>结论</b>：排除标的净涨跌后，510050 仍是最佳标的——年化 +16.62%、回撤 −18.63%、
 卡玛 0.89、夏普 2.02、7 族全部平原；159915 最弱（分数 0.350、回撤 −39.33%、仅 2 族平原）。
 <br>根本原因不是参数调得更巧，而是<b>低波动率允许高仓位参与，同时回撤可控</b>——
 510050 平均仓位 28.25% 且几乎不随价格变化，其他标的或因高波动被迫低仓、
 或因函数形态在高位快速减仓。标的自身的价格特性决定了策略上限。
 </div>
-<div class="card neutral">
+<div class="risk neutral">
 <b>局限</b>：① 仅一个区间，未做区间稳健性对照；② 首尾价格相同不等于路径相同，
 高波动标的依然经历深回撤，策略差异部分来自波动本身；
 ③ 策略权益曲线峰度极高（64~515），正态假设失效——夏普 2.02 会高估风险调整表现，
