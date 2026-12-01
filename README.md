@@ -13,9 +13,9 @@ MarketWeave/
 ├─ pyproject.toml            # 依赖、ruff、pytest 配置
 ├─ config/
 │  ├─ options/               # 期权配置（标的清单、回测参数、策略注册表）
-│  ├─ shared/                # 跨窗口配置（报告导航 report_categories.yaml）
+│  ├─ shared/                # 跨窗口配置（导航 report_categories.yaml、展示顺序 display_order.yaml）
 │  └─ etf/                   # ETF 现货策略配置（预留）
-├─ data/                     # 原始数据（不入库，README 与审计摘要入库）
+├─ data/                     # 原始数据（{symbol}/ 不入库；github_feed/ 公开源数据入库）
 ├─ derived/                  # 期权预处理缓存 parquet（不入库）
 ├─ src/optionlab/
 │  ├─ config.py              # 配置加载与校验
@@ -66,7 +66,7 @@ pip install -e ".[dev]"
 ```bash
 export TUSHARE_TOKEN="你的令牌"          # 从 tushare.pro 注册获取
 python scripts/options/fetch_all_etf_options.py --end 20261127
-python scripts/options/audit_data.py --symbols 510300 510500 159915 510050
+python scripts/options/audit_data.py --symbols 510050 510300 510500 159915 588000
 ```
 
 `--end` 按需改为目标日期；标的清单在 `config/options/etf_universe.yaml`。增量补全、新增标的与重建流程见 `docs/options/data_maintenance.md`。令牌 `TUSHARE_TOKEN` 只从环境变量读取，不写入任何文件、提交信息或日志。
@@ -106,8 +106,8 @@ score = g(r) × h(dd)                       乘法，无根号
 ### 工程能力
 
 - **数据分析**：期权链构建、定价与 Greeks、隐含波动率曲面、统计检验；缺数据时指标留空，不用估计值填充。
-- **策略回测**：卖沽四标的独立回测（510050/510300/510500/159915）、连续函数拟合（8 函数族）与平原检验；卖宽跨暂隐（口径待复核，脚本与数据保留，恢复见 `config/shared/report_categories.yaml`）。引擎支持任意多腿组合。
-- **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。结构与扩展流程见 `docs/options/report_structure.md`。
+- **策略回测**：卖沽五标的独立回测（510050/510300/510500/159915/588000）、连续函数拟合（8 函数族）与平原检验；卖宽跨暂隐（口径待复核，脚本与数据保留，恢复见 `config/shared/report_categories.yaml`）。引擎支持任意多腿组合。
+- **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。标的展示顺序由 `config/shared/display_order.yaml` 统一决定（波动率从低到高），一处改动全站生效。仓位图按连续函数真值采样绘制。结构与扩展流程见 `docs/options/report_structure.md`。
 - **研究登记**：每条发现记录数据指纹、参数、假设与结果，登记入 `research/registry.csv`。
 
 回测口径与已知边界见 `docs/options/engineering_notes.md`；具体结果与结论以 `outputs/backtest/report.html` 及各策略页为准，README 不复述数字。
@@ -120,7 +120,9 @@ score = g(r) × h(dd)                       乘法，无根号
 
 ### 每日自动更新
 
-另有一个独立于 Tushare 的定时任务：每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。该数据源与本地 Tushare 数据隔离，无需本地推送，也不使用令牌。运行机制与字段口径见 `docs/options/public_data_update.md`。
+另有一个独立于 Tushare 的定时任务（`daily_update.yml`）：配置为每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。该数据源与本地 Tushare 数据隔离，无需本地推送，也不使用令牌。
+
+**当前状态（2026-12-01）**：workflow 已启用且手动触发运行正常，但 GitHub 端的 schedule 调度**从未自动触发过**（schedule 触发记录为 0），需在 Actions 页面手动 Run workflow。原因待查（可能新建 workflow 的调度注册延迟或 GitHub 定时任务跳过）。数据链本身已验证完整：五标的（含 588000）都能抓取、入库并生成建议。运行机制与字段口径见 `docs/options/public_data_update.md`。
 
 ## 可复现约定
 
