@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30",
+    "generated_at": "2026-12-01",
     "method": "前后两段独立回测（相同参数），非严格Walk-Forward；参数来自全样本，后段非真OOS",
     "caveat": "后段行情间接参与了全样本调参，结论仅作分段稳定性参考，不替代样本外验证"
   },
@@ -38,30 +38,30 @@
       "primary": "logistic_510300",
       "split_date": "2024-10-28",
       "full": {
-        "total_return": 0.662315,
-        "annualized_return": 0.128896,
-        "max_drawdown": -0.26534,
-        "calmar_ratio": 0.4858,
+        "total_return": 0.64348,
+        "annualized_return": 0.125831,
+        "max_drawdown": -0.263325,
+        "calmar_ratio": 0.4779,
         "total_trades": 52
       },
       "segments": {
         "first_half": {
-          "total_return": 0.29989,
-          "annualized_return": 0.132386,
-          "max_drawdown": -0.26534,
-          "calmar_ratio": 0.4989,
+          "total_return": 0.3032,
+          "annualized_return": 0.133752,
+          "max_drawdown": -0.263325,
+          "calmar_ratio": 0.5079,
           "total_trades": 27
         },
         "second_half": {
-          "total_return": 0.291466,
-          "annualized_return": 0.130704,
-          "max_drawdown": -0.26004,
-          "calmar_ratio": 0.5026,
+          "total_return": 0.266126,
+          "annualized_return": 0.119994,
+          "max_drawdown": -0.22123,
+          "calmar_ratio": 0.5424,
           "total_trades": 26
         }
       },
       "both_positive": true,
-      "min_segment_return": 0.291466
+      "min_segment_return": 0.266126
     },
     "510500": {
       "primary": "probit_510500",

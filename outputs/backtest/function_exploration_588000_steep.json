@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30",
+    "generated_at": "2026-12-01",
     "symbol": "588000",
     "objective": "目标函数：默认 g(r) × h(dd)；annual 模式仅取 g(r)（不含回撤惩罚）。\n\nannual 模式仅供特殊标的探索，分数与默认口径不可横向比较。\n",
     "wide_ranges": {
@@ -141,9 +141,13 @@
             "x0": 0.9
           },
           "score": 0.331253,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.044983,
+          "neighbor_worst_score": 0.292328,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 43
     },
     "gompertz": {
@@ -235,7 +239,10 @@
             "x0": 1.0
           },
           "score": 0.336769,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.105514,
+          "neighbor_worst_score": 0.224806,
+          "plateau": false
         },
         {
           "start": 4,
@@ -246,9 +253,13 @@
             "x0": 0.9
           },
           "score": 0.330687,
-          "rounds": 1
+          "rounds": 1,
+          "neighbor_cv": 1.001514,
+          "neighbor_worst_score": 0.0,
+          "plateau": false
         }
       ],
+      "selection_reason": "all_spikes_fallback",
       "n_evaluations": 129
     },
     "probit": {
@@ -310,9 +321,13 @@
             "x0": 0.9
           },
           "score": 0.332071,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 1.028461,
+          "neighbor_worst_score": 0.0,
+          "plateau": false
         }
       ],
+      "selection_reason": "all_spikes_fallback",
       "n_evaluations": 43
     },
     "exponential": {
@@ -358,9 +373,13 @@
             "lambda": 6.0
           },
           "score": 0.061708,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.134332,
+          "neighbor_worst_score": 0.046434,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 47
     }
   }

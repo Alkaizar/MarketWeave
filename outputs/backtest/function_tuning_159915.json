@@ -1,20 +1,26 @@
 {
   "meta": {
-    "generated_at": "2026-11-30",
+    "generated_at": "2026-12-01",
     "symbol": "159915",
     "objective": "score = g(r) × h(dd) = [r/(r+0.05)] × exp(−(dd/0.55)^2.5)",
     "dd_limit": 0.5,
     "dd_buffer": 0.5,
+    "dd_limit_relaxed": false,
+    "score_mode": "gxh",
+    "score_comparable": true,
     "x0_range": [
       0.8,
       1.2,
       0.05
     ],
     "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
+    "selection_logic": "v2_plateau_first",
     "caveat": "样本内优化；不改注册表；新旧分数不可比",
-    "formula_ref": 2.38,
-    "formula_ref_source": "median_full_sample",
-    "_note": "历史证据补录：ref 由全样本中位数实算（与原调参口径一致），未重跑调参"
+    "window": {
+      "start": null,
+      "end": null
+    },
+    "formula_ref": 2.38
   },
   "results": {
     "constant": {
@@ -84,9 +90,13 @@
             "lambda": 2.5
           },
           "score": 0.349696,
-          "rounds": 3
+          "rounds": 3,
+          "neighbor_cv": 0.139221,
+          "neighbor_worst_score": 0.255565,
+          "plateau": false
         }
       ],
+      "selection_reason": "all_spikes_fallback",
       "n_evaluations": 73
     },
     "power": {
@@ -146,7 +156,10 @@
             "alpha": 3.25
           },
           "score": 0.280616,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.098484,
+          "neighbor_worst_score": 0.208256,
+          "plateau": false
         },
         {
           "start": 1,
@@ -155,7 +168,10 @@
             "alpha": 3.25
           },
           "score": 0.280616,
-          "rounds": 1
+          "rounds": 1,
+          "neighbor_cv": 0.098484,
+          "neighbor_worst_score": 0.208256,
+          "plateau": false
         },
         {
           "start": 2,
@@ -164,7 +180,10 @@
             "alpha": 3.25
           },
           "score": 0.280616,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.098484,
+          "neighbor_worst_score": 0.208256,
+          "plateau": false
         },
         {
           "start": 3,
@@ -173,7 +192,10 @@
             "alpha": 3.25
           },
           "score": 0.280616,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.098484,
+          "neighbor_worst_score": 0.208256,
+          "plateau": false
         },
         {
           "start": 4,
@@ -182,9 +204,13 @@
             "alpha": 3.5
           },
           "score": 0.289519,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.031794,
+          "neighbor_worst_score": 0.248885,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 70
     },
     "logistic": {
@@ -281,7 +307,10 @@
             "x0": 1.0
           },
           "score": 0.361399,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.100988,
+          "neighbor_worst_score": 0.275976,
+          "plateau": true
         },
         {
           "start": 1,
@@ -292,7 +321,10 @@
             "x0": 1.0
           },
           "score": 0.343344,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.044785,
+          "neighbor_worst_score": 0.28444,
+          "plateau": true
         },
         {
           "start": 3,
@@ -303,9 +335,13 @@
             "x0": 1.0
           },
           "score": 0.361399,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.100988,
+          "neighbor_worst_score": 0.275976,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 142
     },
     "probit": {

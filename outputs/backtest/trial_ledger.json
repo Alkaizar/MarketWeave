@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at": "2026-11-30",
+    "generated_at": "2026-12-01",
     "n_definition": "每标的 N = 函数化调参各族去重评估次数之和 + 注册方案数；2026-11-30 从离散档位网格口径切换",
     "dsr_source": "Bailey & López de Prado (2014)",
     "interpretation": "DSR>0.95显著;<0.05不显著",
@@ -31,19 +31,19 @@
     "510300": {
       "primary": "logistic_510300",
       "trials": {
-        "tuning_grid_points": 1887,
+        "tuning_grid_points": 1363,
         "registered_variants": 4,
-        "N_total": 1891,
+        "N_total": 1367,
         "tuning_method": "函数化8族多起点坐标下降（各族去重评估之和）"
       },
       "returns": {
-        "annualized_sharpe": 0.626697,
+        "annualized_sharpe": 0.624079,
         "n_observations": 1014,
-        "skew": 1.005787,
-        "kurtosis": 24.557971
+        "skew": 1.360783,
+        "kurtosis": 26.629218
       },
       "dsr": {
-        "expected_max_sharpe_noise": 3.4321,
+        "expected_max_sharpe_noise": 3.343,
         "dsr_normal": 0.0,
         "dsr_empirical": 0.0
       }

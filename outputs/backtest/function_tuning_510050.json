@@ -1,16 +1,20 @@
 {
   "meta": {
-    "generated_at": "2026-11-30",
+    "generated_at": "2026-12-01",
     "symbol": "510050",
     "objective": "score = g(r) × h(dd) = [r/(r+0.05)] × exp(−(dd/0.55)^2.5)",
     "dd_limit": 0.5,
     "dd_buffer": 0.5,
+    "dd_limit_relaxed": false,
+    "score_mode": "gxh",
+    "score_comparable": true,
     "x0_range": [
       0.8,
       1.2,
       0.05
     ],
     "method": "多起点坐标下降+回撤硬约束+邻域平原检验",
+    "selection_logic": "v2_plateau_first",
     "caveat": "样本内优化；不改注册表；新旧分数不可比",
     "window": {
       "start": "20220919",
@@ -60,7 +64,10 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         },
         {
           "start": 1,
@@ -68,7 +75,10 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         },
         {
           "start": 2,
@@ -76,7 +86,10 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         },
         {
           "start": 3,
@@ -84,7 +97,10 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         },
         {
           "start": 4,
@@ -92,7 +108,10 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         },
         {
           "start": 5,
@@ -100,9 +119,13 @@
             "c": 0.2
           },
           "score": 0.623747,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.027423,
+          "neighbor_worst_score": 0.586239,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 15
     },
     "rational": {
@@ -162,7 +185,10 @@
             "lambda": 3.0
           },
           "score": 0.623662,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.004249,
+          "neighbor_worst_score": 0.615727,
+          "plateau": true
         },
         {
           "start": 1,
@@ -171,7 +197,10 @@
             "lambda": 3.5
           },
           "score": 0.62258,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00287,
+          "neighbor_worst_score": 0.617212,
+          "plateau": true
         },
         {
           "start": 2,
@@ -180,7 +209,10 @@
             "lambda": 3.5
           },
           "score": 0.62258,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00287,
+          "neighbor_worst_score": 0.617212,
+          "plateau": true
         },
         {
           "start": 3,
@@ -189,7 +221,10 @@
             "lambda": 1.0
           },
           "score": 0.624853,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.010939,
+          "neighbor_worst_score": 0.604808,
+          "plateau": true
         },
         {
           "start": 4,
@@ -198,7 +233,10 @@
             "lambda": 0.5
           },
           "score": 0.62386,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.020348,
+          "neighbor_worst_score": 0.592002,
+          "plateau": true
         },
         {
           "start": 5,
@@ -207,9 +245,13 @@
             "lambda": 3.5
           },
           "score": 0.62258,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00287,
+          "neighbor_worst_score": 0.617212,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 159
     },
     "exponential": {
@@ -262,7 +304,10 @@
             "lambda": 1.5
           },
           "score": 0.619159,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.069967,
+          "neighbor_worst_score": 0.518753,
+          "plateau": true
         },
         {
           "start": 1,
@@ -271,7 +316,10 @@
             "lambda": 1.5
           },
           "score": 0.619159,
-          "rounds": 3
+          "rounds": 3,
+          "neighbor_cv": 0.069967,
+          "neighbor_worst_score": 0.518753,
+          "plateau": true
         },
         {
           "start": 3,
@@ -280,7 +328,10 @@
             "lambda": 1.0
           },
           "score": 0.621681,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.076082,
+          "neighbor_worst_score": 0.510714,
+          "plateau": true
         },
         {
           "start": 4,
@@ -289,9 +340,13 @@
             "lambda": 0.5
           },
           "score": 0.623391,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.038537,
+          "neighbor_worst_score": 0.564961,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 141
     },
     "power": {
@@ -344,7 +399,10 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         },
         {
           "start": 1,
@@ -353,7 +411,10 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         },
         {
           "start": 2,
@@ -362,7 +423,10 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         },
         {
           "start": 3,
@@ -371,7 +435,10 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         },
         {
           "start": 4,
@@ -380,7 +447,10 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         },
         {
           "start": 5,
@@ -389,7 +459,10 @@
             "alpha": 0.5
           },
           "score": 0.62843,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.006736,
+          "neighbor_worst_score": 0.610609,
+          "plateau": true
         },
         {
           "start": 6,
@@ -398,9 +471,13 @@
             "alpha": 2.25
           },
           "score": 0.618987,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011988,
+          "neighbor_worst_score": 0.601591,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 101
     },
     "logistic": {
@@ -469,7 +546,10 @@
             "x0": 1.05
           },
           "score": 0.62892,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00559,
+          "neighbor_worst_score": 0.617402,
+          "plateau": true
         },
         {
           "start": 1,
@@ -479,7 +559,10 @@
             "x0": 1.05
           },
           "score": 0.62892,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00559,
+          "neighbor_worst_score": 0.617402,
+          "plateau": true
         },
         {
           "start": 2,
@@ -489,7 +572,10 @@
             "x0": 0.8
           },
           "score": 0.627561,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.006443,
+          "neighbor_worst_score": 0.615594,
+          "plateau": true
         },
         {
           "start": 3,
@@ -499,7 +585,10 @@
             "x0": 1.05
           },
           "score": 0.62892,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.00559,
+          "neighbor_worst_score": 0.617402,
+          "plateau": true
         },
         {
           "start": 4,
@@ -509,7 +598,10 @@
             "x0": 0.8
           },
           "score": 0.627561,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.006443,
+          "neighbor_worst_score": 0.615594,
+          "plateau": true
         },
         {
           "start": 5,
@@ -519,9 +611,13 @@
             "x0": 1.2
           },
           "score": 0.612885,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.011865,
+          "neighbor_worst_score": 0.593424,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 232
     },
     "gompertz": {
@@ -599,7 +695,10 @@
             "x0": 1.05
           },
           "score": 0.624737,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.014503,
+          "neighbor_worst_score": 0.598382,
+          "plateau": true
         },
         {
           "start": 1,
@@ -610,7 +709,10 @@
             "x0": 1.05
           },
           "score": 0.624737,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.014503,
+          "neighbor_worst_score": 0.598382,
+          "plateau": true
         },
         {
           "start": 2,
@@ -621,7 +723,10 @@
             "x0": 1.05
           },
           "score": 0.624737,
-          "rounds": 3
+          "rounds": 3,
+          "neighbor_cv": 0.014503,
+          "neighbor_worst_score": 0.598382,
+          "plateau": true
         },
         {
           "start": 3,
@@ -632,7 +737,10 @@
             "x0": 1.05
           },
           "score": 0.624737,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.014503,
+          "neighbor_worst_score": 0.598382,
+          "plateau": true
         },
         {
           "start": 4,
@@ -643,7 +751,10 @@
             "x0": 0.9
           },
           "score": 0.62913,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.012561,
+          "neighbor_worst_score": 0.604883,
+          "plateau": true
         },
         {
           "start": 5,
@@ -654,9 +765,13 @@
             "x0": 1.2
           },
           "score": 0.62395,
-          "rounds": 5
+          "rounds": 5,
+          "neighbor_cv": 0.021043,
+          "neighbor_worst_score": 0.59514,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 604
     },
     "probit": {
@@ -725,7 +840,10 @@
             "x0": 1.15
           },
           "score": 0.6276,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.003287,
+          "neighbor_worst_score": 0.619858,
+          "plateau": true
         },
         {
           "start": 1,
@@ -735,7 +853,10 @@
             "x0": 1.15
           },
           "score": 0.6276,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.003287,
+          "neighbor_worst_score": 0.619858,
+          "plateau": true
         },
         {
           "start": 2,
@@ -745,7 +866,10 @@
             "x0": 1.15
           },
           "score": 0.6276,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.003287,
+          "neighbor_worst_score": 0.619858,
+          "plateau": true
         },
         {
           "start": 3,
@@ -755,7 +879,10 @@
             "x0": 1.15
           },
           "score": 0.6276,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.003287,
+          "neighbor_worst_score": 0.619858,
+          "plateau": true
         },
         {
           "start": 4,
@@ -765,7 +892,10 @@
             "x0": 0.8
           },
           "score": 0.625605,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.003591,
+          "neighbor_worst_score": 0.618662,
+          "plateau": true
         },
         {
           "start": 5,
@@ -775,9 +905,13 @@
             "x0": 1.2
           },
           "score": 0.614372,
-          "rounds": 2
+          "rounds": 2,
+          "neighbor_cv": 0.024502,
+          "neighbor_worst_score": 0.577776,
+          "plateau": true
         }
       ],
+      "selection_reason": "plateau_first",
       "n_evaluations": 201
     }
   },

@@ -47,9 +47,9 @@ symbols:
   '510300':
     primary: logistic_510300
     report_variants:
-    - logistic_510300
     - constant_510300
-    - rational_510300
+    - power_510300
+    - logistic_510300
     - probit_510300
     families:
     - key: dynamic_floor
@@ -60,7 +60,8 @@ symbols:
       - key: constant_510300
         label: Constant(0.2)
         role: peer
-        note: 函数化调参(tune_function.py)：新评分 0.5938，年化 +10.91%、回撤 -25.32%；邻域CV 0.003，已通过平原检验
+        note: 函数化调参(tune_function.py v2平原优先)：新评分 0.5938，年化 +10.91%、回撤 -25.32%；邻域CV
+          0.003，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
@@ -68,43 +69,46 @@ symbols:
           strategy.dynamic_floor.formula_ref_source: median_tuning_window
           strategy.dynamic_floor.formula_ref: 4.004
           strategy.dynamic_floor.formula_c: 0.2
-      - key: rational_510300
-        label: Rational(0.95, 3.1)
+      - key: power_510300
+        label: Power(0.3, 0.5)
         role: peer
-        note: 函数化调参(tune_function.py)：新评分 0.6122，年化 +12.64%、回撤 -26.24%；邻域CV 0.015，已通过平原检验
+        note: 函数化调参(tune_function.py v2平原优先)：新评分 0.5957，年化 +11.36%、回撤 -25.97%；邻域CV
+          0.004，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
-          strategy.dynamic_floor.formula_type: rational
+          strategy.dynamic_floor.formula_type: power
           strategy.dynamic_floor.formula_ref_source: median_tuning_window
           strategy.dynamic_floor.formula_ref: 4.004
-          strategy.dynamic_floor.formula_c: 0.95
-          strategy.dynamic_floor.formula_lambda: 3.1
+          strategy.dynamic_floor.formula_c: 0.3
+          strategy.dynamic_floor.formula_alpha: 0.5
       - key: logistic_510300
-        label: Logistic(0.5, 1.6, 0.95)
+        label: Logistic(0.45, 4.5, 1)
         role: primary
-        note: 函数化调参(tune_function.py)：新评分 0.6130，年化 +12.89%、回撤 -26.53%；邻域CV 0.017，已通过平原检验
+        note: 函数化调参(tune_function.py v2平原优先)：新评分 0.6107，年化 +12.58%、回撤 -26.33%；邻域CV
+          0.013，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
           strategy.dynamic_floor.formula_type: logistic
           strategy.dynamic_floor.formula_ref_source: median_tuning_window
           strategy.dynamic_floor.formula_ref: 4.004
-          strategy.dynamic_floor.formula_c: 0.5
-          strategy.dynamic_floor.formula_lambda: 1.6
-          strategy.dynamic_floor.formula_x0: 0.95
+          strategy.dynamic_floor.formula_c: 0.45
+          strategy.dynamic_floor.formula_lambda: 4.5
+          strategy.dynamic_floor.formula_x0: 1.0
       - key: probit_510300
-        label: Probit(0.45, 1.1, 1.05)
+        label: Probit(0.4, 3, 1.05)
         role: peer
-        note: 函数化调参(tune_function.py)：新评分 0.6127，年化 +12.69%、回撤 -26.26%；邻域CV 0.013，已通过平原检验
+        note: 函数化调参(tune_function.py v2平原优先)：新评分 0.6097，年化 +12.51%、回撤 -26.33%；邻域CV
+          0.015，已通过平原检验
         params:
           strategy.dynamic_floor.enabled: true
           strategy.dynamic_floor.mode: formula
           strategy.dynamic_floor.formula_type: probit
           strategy.dynamic_floor.formula_ref_source: median_tuning_window
           strategy.dynamic_floor.formula_ref: 4.004
-          strategy.dynamic_floor.formula_c: 0.45
-          strategy.dynamic_floor.formula_lambda: 1.1
+          strategy.dynamic_floor.formula_c: 0.4
+          strategy.dynamic_floor.formula_lambda: 3.0
           strategy.dynamic_floor.formula_x0: 1.05
     benchmarks: &id001
     - key: atm_roll
