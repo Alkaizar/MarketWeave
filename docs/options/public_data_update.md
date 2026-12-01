@@ -53,10 +53,12 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 
 | 路径 | 内容 | 初始体积 | 增长 |
 |---|---|---|---|
-| `data/github_feed/{sym}/option_daily.csv` | 期权逐合约日行情 | 0.9–1.4M | +约 30KB/日（四标的合计） |
+| `data/github_feed/{sym}/option_daily.csv` | 期权逐合约日行情 | 0.9–1.4M | +约 40KB/日（五标的合计） |
 | `data/github_feed/{sym}/etf_daily.csv` | ETF 日线 | 12K | +1 行/日 |
 | `data/github_feed/{sym}/option_contracts.csv` | 合约静态信息（行权价/到期日/乘数） | 0.3–0.5M | 基本不变 |
-| `outputs/backtest/advice.json` | 当前开仓建议 | 4K | 每日覆盖 |
+| `outputs/backtest/advice.json` | 当前开仓建议 | 5K | 每日覆盖 |
+
+**合约元数据来源**：四个老标的由本地 Tushare 取数生成后入库；588000 于 2026-12-01 将其 Tushare 静态基线复制到 feed 后入库（合约元数据长期稳定，非每日增量）。该文件是 `generate_advice.py` 选 ATM 合约的必需输入——fetch/merge 只抓日行情、不生成此文件，新标的须先补齐才能进建议链。
 
 - **初始基线**：近 90 天数据（一次性从本地 Tushare 导入，已随首次 commit 入库）。
 - **只存增量**：按 `ts_code + trade_date` 去重，重复运行不产生重复行；一年约 5.7MB。
@@ -91,7 +93,7 @@ python scripts/options/generate_advice.py                 # 生成开仓建议
 
 - **方案**：`report_data.json` 的 primary（已定稿主方案）
 - **权益**：该方案回测末日权益（策略运行到今天的应有资金）
-- **策略比例**：`resolve_floor(spot, floor_cfg)`，与回测同源；`floor_cfg` 由注册表 primary 参数构造，含 band/formula 两种模式（当前四标的均为 formula，如 510300 的 ref=4.004、λ=1.6、510050 的 ref=2.716）。见 `scripts/options/generate_advice.py`。
+- **策略比例**：`resolve_floor(spot, floor_cfg)`，与回测同源；`floor_cfg` 由注册表 primary 参数构造，含 band/formula 两种模式（当前五标的均为 formula，如 510300 的 ref=4.004、λ=1.6、510050 的 ref=2.716）。见 `scripts/options/generate_advice.py`。页面三处（行情卡/明细卡/对照表）均取 advice 的 `floor_ratio` 真值，不从展示曲线采样点反查。
 - **ATM 认沽**：feed 的 `option_contracts.csv` 中最近到期月、|K−spot| 最小的认沽合约
 - **保证金/张**：`Contract.collateral_per_contract`（上交所公式 + margin_buffer），与回测同源
 - **建议张数**：`min(int(equity × floor_ratio ÷ collateral), 80%权益可担保张数)`

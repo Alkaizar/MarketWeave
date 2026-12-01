@@ -29,9 +29,9 @@ from nav import build_nav as _build_nav  # noqa: E402
 from universe import registry_symbols as _registry_symbols  # noqa: E402  标的有序真相源
 
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
-def build_nav(active: str, symbols: list[str] | None = None) -> str:
+def build_nav(active: str) -> str:
     """包装 nav.build_nav，注入本模块配置路径（便于测试 monkeypatch）。"""
-    return _build_nav(active, symbols, config_path=CATEGORY_CONFIG)
+    return _build_nav(active, config_path=CATEGORY_CONFIG)
 DATA_PATH = PROJECT_ROOT / "outputs" / "backtest" / "report_data.json"
 LEDGER_PATH = PROJECT_ROOT / "outputs" / "backtest" / "trial_ledger.json"
 WF_PATH = PROJECT_ROOT / "outputs" / "backtest" / "walk_forward.json"
@@ -413,7 +413,7 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
             )
     s = s_override if s_override is not None else data["symbols"][symbol]
     nav_label = f"shortput_{symbol}"
-    nav = build_nav(nav_label, list(data["symbols"]))
+    nav = build_nav(nav_label)
     variants = s["variants"]
     primary_key = s["primary"]
     primary = variants[primary_key]

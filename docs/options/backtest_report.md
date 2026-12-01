@@ -21,7 +21,7 @@ scripts/options/optimize_bands.py        ← 历史：多轮坐标下降优化�
 scripts/options/scan_direction_controls.py ← 历史：方向性对照（pyramid/procycle/constant/u_shape）
         ↓（写入 direction_controls.json，供拟合页「拟合验证」节展示）
         ↓
-scripts/web/generate_report.py      ← 渲染 5 页（总览 + 四标的详情）
+scripts/web/generate_report.py      ← 渲染 6 页（总览 + 五标的详情）
         ↓
 scripts/web/generate_shortput_scan.py ← 拟合页 report_fit.html（函数定义/选择/验证）
         ↓
@@ -50,7 +50,7 @@ outputs/backtest/report_strangle*.html
 ```bash
 # === 卖沽 ===
 python scripts/options/build_report_data.py              # 全部标的回测 + 实验（可 --symbols 指定单标的）
-python scripts/web/generate_report.py                # 总览 + 四标的详情
+python scripts/web/generate_report.py                # 总览 + 五标的详情
 python scripts/web/generate_shortput_scan.py         # 拟合页（函数定义/选择/验证）
 
 # === 卖宽跨（暂隐：口径待复核，以下命令仅维护用，不生成页面） ===
@@ -118,11 +118,11 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 **页面组织**：3 个详情页（159915/510300/510500）+ 1 个封面式汇总页 `report.html`。
 
-- **统一视觉**：各页（三个标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
-- **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——四标的行情与决策指标（建议张数/权利金/保证金/仓位比例/拟合分）+ 最优拟合分与平均收益汇总，以及卖沽研究入口。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/shared/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
+- **统一视觉**：各页（五标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
+- **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——五标的行情与决策指标（建议张数/权利金/保证金/仓位比例/拟合分）+ 最优拟合分与平均收益汇总，以及卖沽研究入口。仓位图按函数真值密集采样画**连续曲线**（非旧版伪阶梯），当前价圆点与文字标注同用 advice 的 `floor_ratio`。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/shared/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留各标的独立回测。
-- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（6 页：总览/四标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。
-- 报头为纯品牌展示（左品牌、右日期）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/web/generate_report.py`），四个生成脚本统一引用。扩展测试见 `tests/options/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
+- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（7 页：总览/五标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。**标的页展示顺序不取配置里的排列**，而是统一由 `config/shared/display_order.yaml` 决定（波动率从低到高），经 `universe.registry_symbols()` 传给首页、总览页、拟合页与导航，一处改动全站生效。
+- 报头为品牌展示（左品牌、右日期 + HOME 链接，HOME 15px）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/shared/nav.py`），各生成脚本统一引用。扩展测试见 `tests/options/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/拟合分/收益/回撤/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（按 2026-11-30 定稿评分 `g(r)×h(dd)`，与 `select_primary.py` 同公式）的四项画像——标的/收益率/拟合分/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的汇总区为最优拟合分/平均收益与标的-收益-拟合分表（非四栏 KPI）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 函数对照 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
 - **移动端适配**：PC 端布局完全不变；≤900px 标签条横向可滚动；≤640px 走精简版——详情页只保留回测结论、风险收益、权益曲线，隐藏函数对照/策略规则/方法边界/逐日明细；总览页隐藏稳健性矩阵宽表，保留核心发现/标的概览。核心数字与图表在手机端完整可读。
@@ -259,7 +259,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 **入网方案**：primary `logistic_588000`（c=0.15, λ=8, x₀=0.9, ref=1.057），peer `exponential_588000`。分数 0.331 明显低于另四标的（0.36~0.63），且来自定向探索网格，**不可与常规口径横向比较**——注册表 note、报告页与本文档均已标注。分段检验两段均正（+9.59%/+2.59%）。
 
-**未入网标的**：`NO_STRATEGY_SYMBOLS = ()` —— 588000 已入网，说明页逻辑保留供将来无解标的使用。公开源建议链用 `advice_symbols()`（注册表 ∩ 有 feed），588000 因无 feed 快照自动跳过建议张数，首页仅显示行情位。
+**588000 已完整入网**（2026-12-01）：`logistic_588000` 已入注册表并生成 `report_588000.html` 正常详情页；公开源 feed 已建立（`data/github_feed/588000/`，含 ETF 日线、期权日线与合约元数据），advice 链已覆盖该标的。首页显示五标的完整决策卡与明细卡，不再有"无合格方案说明页"（相关死代码已删除）。取数链曾用 `advice_symbols()` 判定抓取范围导致新标的无法建 feed 的死锁，已改为按注册表清单抓取；展示顺序统一由 `config/shared/display_order.yaml` 决定（波动率从低到高：510050/510300/510500/159915/588000）。
 
 
 ## 多策略回测（卖沽之外）

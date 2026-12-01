@@ -24,8 +24,9 @@
 ### 2.1 报头
 
 - 左：`OP` 方块标记 + `ETF OPTIONS RESEARCH`（沿用现有品牌区）。
-- 右：`YYYY-MM-DD · Research Note`（小字灰）+ `HOME`（暗红、字间距拉开、下划线）。
+- 右：`YYYY-MM-DD · Research Note`（10px 小字灰）+ `HOME`（15px 暗红、字间距拉开、下划线；移动端 13px）。字号层级：品牌 20 → HOME 15 → 导航链接 13 → 日期 10。
 - **HOME 从导航行移入报头右侧**，不再作为独立导航项；它是"回全站首页"的入口，语义上归属品牌区。
+- 导航行标的页的展示顺序**不取配置里的排列**，由 `universe.registry_symbols()` 按 `config/shared/display_order.yaml` 动态重排（波动率从低到高）；配置中标的页顺序仅作声明。新增标的只需改注册表与展示清单。
 
 ### 2.2 导航区（核心形态）
 

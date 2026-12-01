@@ -121,7 +121,6 @@ def load_categories() -> list[dict]:
 
 def build_nav(
     active: str,
-    symbols: list[str] | None = None,
     config_path: Path | None = None,
 ) -> str:
     """生成配置驱动的三层导航：报头 HOME + 资产类别块 + 策略族行 + 页面链接。
