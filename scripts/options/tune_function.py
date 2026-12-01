@@ -283,6 +283,8 @@ def main() -> None:
     ap.add_argument("--end", default=None, help="回测结束日，格式 YYYYMMDD（默认全样本）")
     ap.add_argument("--score-mode", choices=("gxh", "annual"), default="gxh",
                     help="评分口径：gxh=全站统一（含回撤惩罚）；annual=仅收益（特殊标的，不可比）")
+    ap.add_argument("--tag", default=None,
+                    help="输出文件名后缀：function_tuning_{sym}_{tag}.json（用于独立实验，不覆盖正式证据）")
     ap.add_argument("--no-dd-limit", action="store_true",
                     help="放宽回撤硬约束（仅用于无可行解的标的；h(dd) 评分惩罚仍生效）")
     args = ap.parse_args()
@@ -358,7 +360,8 @@ def main() -> None:
             "results": results,
             "winner": winner,
         }
-        path = BT / f"function_tuning_{sym}.json"
+        suffix = f"_{args.tag}" if args.tag else ""
+        path = BT / f"function_tuning_{sym}{suffix}.json"
         path.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
         if winner:
             print(f"\n{sym} 胜出: {winner} 分{feasible[winner]['score']:.4f}")
