@@ -6,12 +6,168 @@
     },
     "formula_ref": 2.1695,
     "dd_limit": 1.0,
-    "dd_limit_relaxed": true,
-    "note": "159915固定比例对照：回撤硬约束下无可行解，放宽至1.0后计算；不用于主方案"
+    "note": "159915固定比例：回撤硬约束下无正收益解;放宽后全网格分数为0,取年化最高者作对照;不用于主方案"
   },
-  "result": {
-    "kind": "constant",
-    "feasible": false,
-    "runs": []
+  "grid": [
+    {
+      "c": 0.1,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.137141,
+        "max_drawdown": -0.434501,
+        "calmar_ratio": -0.3156,
+        "total_trades": 46
+      }
+    },
+    {
+      "c": 0.15,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.112371,
+        "max_drawdown": -0.496822,
+        "calmar_ratio": -0.2262,
+        "total_trades": 46
+      }
+    },
+    {
+      "c": 0.2,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.120136,
+        "max_drawdown": -0.516535,
+        "calmar_ratio": -0.2326,
+        "total_trades": 44
+      }
+    },
+    {
+      "c": 0.25,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.149704,
+        "max_drawdown": -0.651419,
+        "calmar_ratio": -0.2298,
+        "total_trades": 43
+      }
+    },
+    {
+      "c": 0.3,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.245957,
+        "max_drawdown": -0.691334,
+        "calmar_ratio": -0.3558,
+        "total_trades": 43
+      }
+    },
+    {
+      "c": 0.35,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.1674,
+        "max_drawdown": -0.714738,
+        "calmar_ratio": -0.2342,
+        "total_trades": 44
+      }
+    },
+    {
+      "c": 0.4,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.170758,
+        "max_drawdown": -0.697514,
+        "calmar_ratio": -0.2448,
+        "total_trades": 45
+      }
+    },
+    {
+      "c": 0.45,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.204884,
+        "max_drawdown": -0.733819,
+        "calmar_ratio": -0.2792,
+        "total_trades": 42
+      }
+    },
+    {
+      "c": 0.5,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.205561,
+        "max_drawdown": -0.760477,
+        "calmar_ratio": -0.2703,
+        "total_trades": 46
+      }
+    },
+    {
+      "c": 0.55,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.201555,
+        "max_drawdown": -0.784824,
+        "calmar_ratio": -0.2568,
+        "total_trades": 45
+      }
+    },
+    {
+      "c": 0.6,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.242619,
+        "max_drawdown": -0.824114,
+        "calmar_ratio": -0.2944,
+        "total_trades": 41
+      }
+    },
+    {
+      "c": 0.65,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.220203,
+        "max_drawdown": -0.816293,
+        "calmar_ratio": -0.2698,
+        "total_trades": 45
+      }
+    },
+    {
+      "c": 0.7,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.256402,
+        "max_drawdown": -0.860097,
+        "calmar_ratio": -0.2981,
+        "total_trades": 43
+      }
+    },
+    {
+      "c": 0.75,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.289024,
+        "max_drawdown": -0.893958,
+        "calmar_ratio": -0.3233,
+        "total_trades": 42
+      }
+    },
+    {
+      "c": 0.8,
+      "score": 0.0,
+      "perf": {
+        "annualized_return": -0.228481,
+        "max_drawdown": -0.921259,
+        "calmar_ratio": -0.248,
+        "total_trades": 43
+      }
+    }
+  ],
+  "best": {
+    "c": 0.15,
+    "score": 0.0,
+    "perf": {
+      "annualized_return": -0.112371,
+      "max_drawdown": -0.496822,
+      "calmar_ratio": -0.2262,
+      "total_trades": 46
+    }
   }
 }

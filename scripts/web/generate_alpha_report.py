@@ -303,6 +303,7 @@ def build_html(nav: str) -> str:
     pos = _load("alpha_positions.json")["symbols"]
     rolls = _load("alpha_roll_stats.json")["symbols"]
     adj = _load("alpha_etf_adjusted.json")["symbols"]
+    const_relaxed = _load("function_exploration_159915_constant_relaxed.json")
 
     rows, summary, const_rows = [], {}, []
     for sym in SYMBOLS:
@@ -350,11 +351,16 @@ def build_html(nav: str) -> str:
                 "</tr>"
             )
         else:
+            # 159915：回撤硬约束下无解，用放宽口径的最优（年化最高）填表并标注
+            cr = const_relaxed["best"]
+            crp = cr["perf"]
             const_rows.append(
                 "<tr>"
-                f"<td><b>{sym}</b></td>"
-                "<td class='num muted' colspan='4'>"
-                "所有固定比例均亏损（年化 −11%~−25%），无可行解</td>"
+                f"<td><b>{sym}</b> <span class='muted'>*</span></td>"
+                f"<td class='num'>{cr['c']:.2f}</td>"
+                f"<td class='num'>{cr['score']:.4f}</td>"
+                f"<td class='num'>{_pct(crp['annualized_return'])}</td>"
+                f"<td class='num'>{_pct(crp['max_drawdown'])}</td>"
                 f"<td>{en}（{zh}）</td>"
                 f"<td class='num'><b>{v['score']:.4f}</b></td>"
                 f"<td class='num'>{_pct(p['annualized_return'])}</td>"
@@ -582,10 +588,13 @@ b {{ font-weight:700; }}
 <th>动态函数</th><th class="num">动态分</th>
 <th class="num">动态年化</th><th class="num">动态回撤</th>
 </tr></thead><tbody>{''.join(const_rows)}</tbody></table></div>
+<p class="hint" style="margin-top:8px">* 159915 在回撤硬约束（−50%）下所有固定比例均亏损，
+表中数值为放宽回撤约束后全网格年化最高者（c=0.15，年化 −11.24%、回撤 −49.68%），
+其综合分为 0（收益非正），与其他标的的正式最优解口径不同，仅供对照。</p>
 <div class="risk">
 <b>结论</b>：低波动标的（510050/510300）用固定仓位就能获得接近动态方案的收益——
 510050 固定 25% 甚至回撤更小（−16.24% vs −18.63%），说明动态调仓在此并非必需。<br>
-高波动标的则相反：159915 所有固定比例均亏损（年化 −11%~−25%，放宽回撤约束亦无解），
+高波动标的则相反：159915 所有固定比例均亏损（放宽回撤后最优仍为 −11.24%），
 510500 固定仓位回撤 −42.56%，
 动态 gompertz 把它压到 −25.49%。<b>动态调仓的核心价值是降回撤，而不是提高收益。</b>
 </div>
