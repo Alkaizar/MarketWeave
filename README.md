@@ -122,7 +122,7 @@ score = g(r) × h(dd)                       乘法，无根号
 
 另有一个独立于 Tushare 的定时任务（`daily_update.yml`）：配置为每交易日 UTC 18:18（周一至周五）从公开行情源抓取增量，累积到仓库 `data/github_feed/`，并测算首页的「当前开仓建议」（`outputs/backtest/advice.json`），随后自动重建 Pages。该数据源与本地 Tushare 数据隔离，无需本地推送，也不使用令牌。
 
-**当前状态（2026-12-01）**：workflow 已启用且手动触发运行正常，但 GitHub 端的 schedule 调度**从未自动触发过**（schedule 触发记录为 0），需在 Actions 页面手动 Run workflow。原因待查（可能新建 workflow 的调度注册延迟或 GitHub 定时任务跳过）。数据链本身已验证完整：五标的（含 588000）都能抓取、入库并生成建议。运行机制与字段口径见 `docs/options/public_data_update.md`。
+**调度状态（2026-12-01）**：workflow 已启用，手动触发与 schedule 自动触发均已验证成功——首次自动运行发生在 2026-12-01 08:33 UTC（晚于 cron 设定的 18:18 UTC，属 GitHub 调度延迟），12 个步骤全部 success。数据链完整：五标的（含 588000）都能抓取、入库并生成建议。若当日数据与仓库已有内容一致，提交步骤会走「建议无变化，跳过提交」分支，不产生新 commit——这是预期行为。运行机制与字段口径见 `docs/options/public_data_update.md`。
 
 ## 可复现约定
 
