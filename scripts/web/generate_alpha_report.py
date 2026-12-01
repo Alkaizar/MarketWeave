@@ -37,6 +37,10 @@ def _pct(v: float) -> str:
 
 
 def build_html(nav: str) -> str:
+    sharpe_data = json.loads((BT / "alpha_sharpe.json").read_text(encoding="utf-8"))["symbols"]
+    # ETF 前复权年化：区间首尾价 + 907 交易日 / 244 每年
+    import pandas as pd
+    years = 907 / 244
     rows = []
     summary = {}
     for sym in SYMBOLS:
@@ -48,6 +52,11 @@ def build_html(nav: str) -> str:
         en, zh, _ = FUNCTION_NAMES.get(w, (w.capitalize(), "", ""))
         plateau_fams = [k for k, r in d["results"].items()
                         if r.get("feasible") and r.get("plateau")]
+        etf = pd.read_csv(PROJECT_ROOT / "data" / sym / "etf_daily.csv", usecols=["date", "close"])
+        etf["date"] = pd.to_datetime(etf["date"])
+        p0 = float(etf.loc[etf.date == "2023-02-01", "close"].iloc[0])
+        p1 = float(etf.loc[etf.date == "2026-10-29", "close"].iloc[0])
+        etf_ann = (p1 / p0) ** (1 / years) - 1
         summary[sym] = v["score"]
         rows.append(
             "<tr>"
@@ -59,6 +68,9 @@ def build_html(nav: str) -> str:
             f"<td class='num'>{p['calmar_ratio']:.2f}</td>"
             f"<td class='num'>{v['neighbor_cv']:.3f}</td>"
             f"<td class='num'>{len(plateau_fams)}/7</td>"
+            f"<td class='num'>{_pct(etf_ann)}</td>"
+            f"<td class='num up'>{_pct(p['annualized_return'] - etf_ann)}</td>"
+            f"<td class='num'>{sharpe_data[sym]['sharpe']:.2f}</td>"
             "</tr>"
         )
     ranked = " > ".join(
@@ -129,7 +141,7 @@ b {{ font-weight:700; }}
 {nav}
 <div class="wrap">
 <div class="kicker">Short Put · Controlled Comparison</div>
-<h1>Alpha · 同归</h1>
+<h1>Alpha · 超额</h1>
 <p class="lede">把四个标的放到同一起跑线：在区间内让各标的 ETF 价格首尾差不超过 {TOL}，
 从而剔除标的净涨跌（beta）的干扰。在同一区间、同一流程下各自调参，
 比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p>
@@ -155,7 +167,8 @@ b {{ font-weight:700; }}
 <p class="hint">各标的自身的平原最优方案 · 综合分 = g(r)×h(dd) · 分数越高越好</p>
 <table><thead><tr><th>标的</th><th>胜出函数</th><th class="num">综合分</th>
 <th class="num">年化收益</th><th class="num">最大回撤</th><th class="num">卡玛</th>
-<th class="num">邻域 CV</th><th class="num">平原族数</th></tr></thead>
+<th class="num">邻域 CV</th><th class="num">平原族数</th>
+<th class="num">ETF 年化</th><th class="num">超额</th><th class="num">夏普</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
 <div class="card"><b>综合分排序</b>：{ranked}<br>
 排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。</div>
@@ -172,14 +185,16 @@ b {{ font-weight:700; }}
 <div class="section"><h2>结论与局限</h2>
 <div class="card">
 <b>结论</b>：排除标的净涨跌后，510050 仍是最佳标的——年化 +16.62%、回撤 −18.63%、
-卡玛 0.89、7 族全部平原；159915 最弱（分数 0.350、回撤 −39.33%、仅 2 族平原）。
+卡玛 0.89、夏普 2.02、7 族全部平原；159915 最弱（分数 0.350、回撤 −39.33%、仅 2 族平原）。
 这说明标的本身的价格特性（波动幅度与路径）对策略上限有实质影响，
 并非"参数调得好不好"的差别。
 </div>
 <div class="card neutral">
 <b>局限</b>：① 仅一个区间，未做区间稳健性对照；② 首尾价格相同不等于路径相同，
-高波动标的依然经历深回撤，策略差异部分来自波动本身；③ 样本内调参，
-本页结果不构成样本外验证；④ 结果既不改变注册表也不改变主方案，仅供方法学参考。
+高波动标的依然经历深回撤，策略差异部分来自波动本身；③ 策略权益曲线峰度极高（64~515），
+正态假设失效——夏普 2.02 会高估风险调整表现，
+DSR 校正后各标的不显著，不要把夏普当作显著性证据；④ 样本内调参，本页结果不构成样本外验证；
+⑤ 结果既不改变注册表也不改变主方案，仅供方法学参考。
 </div>
 </div>
 </div></body></html>"""

@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "window": [
+      "20230201",
+      "20261029"
+    ],
+    "method": "equity曲线日收益均值/样本标准差×√252，rf=0"
+  },
+  "symbols": {
+    "510050": {
+      "winner": "power",
+      "sharpe": 2.022623,
+      "n_obs": 907,
+      "skew": 4.0255,
+      "kurt": 64.6693
+    },
+    "510300": {
+      "winner": "logistic",
+      "sharpe": 0.769612,
+      "n_obs": 907,
+      "skew": -18.6963,
+      "kurt": 514.5742
+    },
+    "510500": {
+      "winner": "gompertz",
+      "sharpe": 1.464248,
+      "n_obs": 907,
+      "skew": -1.9747,
+      "kurt": 166.964
+    },
+    "159915": {
+      "winner": "gompertz",
+      "sharpe": 1.176724,
+      "n_obs": 907,
+      "skew": 1.5763,
+      "kurt": 147.248
+    }
+  }
+}
