@@ -145,6 +145,12 @@ def test_all_strategy_families_have_identical_structure() -> None:
     for g in cfg["groups"]:
         if g.get("disabled", False):
             continue
+        # 期权族的页面结构由标的注册表决定；ETF 现货族是策略/专题页，
+        # 不走"总览 + N 标的页 + 专项页"结构，单独校验。
+        if g["key"] != "options":
+            for f in g["families"]:
+                assert f["pages"], f"{f['key']} 无页面"
+            continue
         structures = []
         for f in g["families"]:
             pages = f["pages"]

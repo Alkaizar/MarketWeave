@@ -54,6 +54,9 @@ groups:
   - key: etf_fund
     label: ETF Funds
     order: 20
-    disabled: true
-    placeholder: Planned
-    families: []            # 有真实 HTML 页面后填入，并去掉 disabled
+    families:
+      - key: etf_spot
+        label: Spot
+        pages:
+          - {key: etf_overview, label: Overview, file: report_etf_overview.html}
+          - {key: etf_grid, label: Grid, file: report_etf_grid.html}

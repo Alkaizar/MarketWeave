@@ -1,0 +1,264 @@
+"""生成 ETF 现货策略报告两页：Overview 与 Grid。
+
+读 outputs/etf/*.json（不入库产物），复用共享导航样式，风格对齐期权报告。
+用法：python scripts/etf/generate_etf_pages.py
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+for sub in ("", "src", "scripts/etf", "scripts/shared"):
+    p = PROJECT_ROOT / sub
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from nav import FAVICON, NAV_CSS  # noqa: E402
+from nav import build_nav as _build_nav  # noqa: E402
+from paths import CATEGORIES_YAML  # noqa: E402
+
+ETF_OUT = PROJECT_ROOT / "outputs" / "etf"
+PAGE_OUT = PROJECT_ROOT / "outputs" / "backtest"   # 与期权页同目录，保证导航链接可用
+
+
+def build_nav(active: str) -> str:
+    return _build_nav(active, config_path=CATEGORIES_YAML)
+
+
+def load(name: str) -> dict | None:
+    p = ETF_OUT / name
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def pct(v: float) -> str:
+    return f"{v * 100:+.1f}%"
+
+
+def sign_cls(v: float) -> str:
+    return "pos" if v > 0 else "neg" if v < 0 else ""
+
+
+PAGE_CSS = (PROJECT_ROOT / "config" / "etf" / "pages.css").read_text(encoding="utf-8")
+
+
+def shell(title: str, active: str, body: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title><style>{NAV_CSS}{PAGE_CSS}</style></head><body>
+{build_nav(active)}
+<div class="wrap">
+{body}
+</div></body></html>
+"""
+
+
+def build_overview() -> str:
+    fixed = load("grid_fixed_start.json")
+    ma = load("price_ma_intervals.json")
+    grid = load("grid_510300_study.json")
+
+    kpis = ""
+    if fixed:
+        summary = fixed["summary"]
+        best = max(summary.values(), key=lambda s: s["mean_grid_alpha"])
+        kpis += (
+            '<div class="k"><div class="kl">最佳网格真实增量</div>'
+            f'<div class="kv pos">{pct(best["mean_grid_alpha"])}</div>'
+            '<div class="ks">扣除 2% 计息后 · 单区间</div></div>'
+        )
+    if ma:
+        alphas = [v["mean_excess"] for v in ma["summary"].values()]
+        kpis += (
+            '<div class="k"><div class="kl">均线策略平均超额</div>'
+            f'<div class="kv neg">{pct(sum(alphas) / len(alphas))}</div>'
+            '<div class="ks">6 组合 · 两标的各 3 区间</div></div>'
+        )
+    if grid:
+        kpis += (
+            '<div class="k"><div class="kl">网格试验次数</div>'
+            f'<div class="kv">{grid["meta"]["n_trials"]}</div>'
+            '<div class="ks">510300 · 首轮参数扫描</div></div>'
+        )
+    kpis += (
+        '<div class="k"><div class="kl">覆盖标的</div><div class="kv">2</div>'
+        '<div class="ks">510300 / 510050</div></div>'
+    )
+
+    rows = ""
+    if fixed:
+        for sym, payload in fixed["matrix"].items():
+            for c in payload["cells"]:
+                rows += (
+                    "<tr>"
+                    f"<td><b>{sym}</b></td><td>{c['sizing']}</td>"
+                    f"<td class='num'>{pct(c['strategy_return'])}</td>"
+                    f"<td class='num'>{pct(c['excess'])}</td>"
+                    f"<td class='num {sign_cls(c['grid_alpha'])}'>{pct(c['grid_alpha'])}</td>"
+                    f"<td class='num'>{c['trades']}</td>"
+                    "</tr>"
+                )
+    table = (
+        '<div class="section"><h2>固定起点网格 <span class="en">Grid · Fixed Boundary</span></h2>'
+        '<p class="hint">区间 2022-09-15~2026-11-25 · 前 1000 日极值锁定边界 · 20 格 · 2% 计息 · '
+        "真实增量 = 策略收益 − 半仓持有+计息</p>"
+        '<table><thead><tr><th>标的</th><th>仓位</th><th class="num">策略收益</th>'
+        '<th class="num">超额</th><th class="num">真实增量</th>'
+        '<th class="num">交易</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div>"
+    ) if rows else ""
+
+    findings = (
+        '<div class="section"><h2>核心结论 <span class="en">Findings</span></h2>'
+        '<div class="finding"><span class="fnum">01</span><div>'
+        '<span class="flag good">首次正 alpha</span>'
+        '固定起点极值网格在两标的的等金额仓位上，扣除 2% 计息后真实增量为 +3.6% / +3.1%，'
+        "是本系列唯一出现正向超额的组合。</div></div>"
+        '<div class="finding"><span class="fnum">02</span><div>'
+        '<span class="flag">单区间</span>'
+        "该结果仅来自 2022–2026 一段，按事先约定不做稳健性推断；"
+        "不能据此认定策略普遍有效。</div></div>"
+        '<div class="finding"><span class="fnum">03</span><div>'
+        '<span class="flag">计息陷阱</span>'
+        "20 格含计息版表面超额 +2%~+4.5%，但扣除计息后网格增量为负——"
+        "任何收益假设都必须设无策略动作的对照组，否则会把假设收益误算成 alpha。</div></div>"
+        '<div class="finding"><span class="fnum">04</span><div>'
+        '<span class="flag">一致结论</span>'
+        "网格、双均线、价格穿越均线在 510300/510050 上普遍表现为降回撤、不增收益；"
+        "多区间对比中六个组合平均超额全为负。</div></div>"
+        "</div>"
+    )
+
+    src = (
+        '<div class="src">数据来源：本地 ETF 日线'
+        '（510050 已补数至 2005-02-23，16 天重叠校验通过）；'
+        "产物 JSON 位于 outputs/etf/，不入库。所有指标为回测结果，非投资建议。</div>"
+    )
+
+    return shell(
+        "ETF Funds · Overview",
+        "etf_overview",
+        '<div class="kicker">ETF Spot Strategies · Research Overview</div>'
+        "<h1>ETF 现货策略 · 回测总览</h1>"
+        '<div class="deck">在沪深300与上证50ETF上，系统检验网格、趋势跟踪与仓位再平衡类策略。'
+        "以扣息后的真实增量为判断核心，避免把资金收益误算成策略能力。</div>"
+        f'<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
+        f'<div class="kpis">{kpis}</div>'
+        f"{findings}{table}{src}",
+    )
+
+
+def build_grid() -> str:
+    fixed = load("grid_fixed_start.json")
+    extreme = load("grid_extreme.json")
+
+    cells = []
+    if fixed:
+        for sym, payload in fixed["matrix"].items():
+            for c in payload["cells"]:
+                cells.append((sym, c))
+
+    rows = ""
+    for sym, c in cells:
+        rows += (
+            "<tr>"
+            f"<td><b>{sym}</b></td><td>{c['sizing']}</td>"
+            f"<td class='num'>{c['boundary_lower']:.3f}–{c['boundary_upper']:.3f}</td>"
+            f"<td class='num'>{c['boundary_width_pct']:.1f}%</td>"
+            f"<td class='num'>{pct(c['strategy_return'])}</td>"
+            f"<td class='num'>{pct(c['benchmark_return'])}</td>"
+            f"<td class='num {sign_cls(c['grid_alpha'])}'>{pct(c['grid_alpha'])}</td>"
+            f"<td class='num'>{c['trades']}</td>"
+            "</tr>"
+        )
+
+    kpis = ""
+    if fixed:
+        best = max((c for _, c in cells), key=lambda c: c["grid_alpha"])
+        worst = min((c for _, c in cells), key=lambda c: c["grid_alpha"])
+        improve = sum(c["drawdown_improvement"] for _, c in cells) / len(cells)
+        kpis = (
+            '<div class="k"><div class="kl">最佳真实增量</div>'
+            f'<div class="kv pos">{pct(best["grid_alpha"])}</div>'
+            f'<div class="ks">{best["sizing"]} · 单区间</div></div>'
+            '<div class="k"><div class="kl">最差真实增量</div>'
+            f'<div class="kv neg">{pct(worst["grid_alpha"])}</div>'
+            f'<div class="ks">{worst["sizing"]} · 金字塔</div></div>'
+            '<div class="k"><div class="kl">平均回撤改善</div>'
+            f'<div class="kv pos">{pct(improve)}</div>'
+            '<div class="ks">相对买入持有</div></div>'
+            '<div class="k"><div class="kl">边界窗口</div><div class="kv">1000</div>'
+            '<div class="ks">交易日 · 约一个牛熊</div></div>'
+        )
+
+    table = (
+        '<div class="section"><h2>区间3结果 '
+        '<span class="en">Interval 3 · 2022-09~2026-11</span></h2>'
+        '<p class="hint">边界只用区间起点前 1000 个交易日极值，全区间不更新、无未来函数。'
+        "真实增量 = 策略收益 − 半仓持有+2%计息</p>"
+        '<table><thead><tr><th>标的</th><th>仓位</th><th class="num">边界</th>'
+        '<th class="num">宽度</th><th class="num">策略收益</th><th class="num">基准</th>'
+        '<th class="num">真实增量</th><th class="num">交易</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div>"
+    ) if rows else ""
+
+    contrast = ""
+    if extreme:
+        contrast = (
+            '<div class="section"><h2>边界口径对比 <span class="en">Boundary Regime</span></h2>'
+            '<div class="panel"><p class="note">'
+            "<b>固定起点 vs 月度滚动：</b>同一 1000 日极值口径下，"
+            "月度更新边界的方案每段只有 2–7 笔交易，扣除计息后网格增量为负；"
+            "固定起点锁定边界后交易达 195–239 笔，等金额仓位首次出现正增量。"
+            "格线稳定是触发充分的关键——边界频繁漂移会让价格很少穿越格线。</p></div></div>"
+        )
+
+    method = (
+        '<div class="section"><h2>方法边界 <span class="en">Limitations</span></h2>'
+        '<div class="panel"><p class="note">'
+        "1. 仅一段区间、两个标的，按事先约定只报描述统计，不做显著性推断。<br>"
+        "2. 1000 日极值边界宽度 58%–66%，每格约 2.6%–3.3%；区间过宽时交易会稀疏，"
+        "短周期与长周期各有适用行情。<br>"
+        "3. 2% 计息为假设收益，已通过半仓持有对照组扣除，不代表真实产品收益。<br>"
+        "4. 金字塔仓位在 510300 上真实增量 −5.7%，下跌段弹药消耗过快。<br>"
+        "5. 产物 JSON 不入库，CI/Pages 无法重建本页；当前为本地生成版本。</p></div></div>"
+    )
+
+    src = (
+        '<div class="src">数据来源：outputs/etf/grid_fixed_start.json、'
+        'grid_extreme.json（不入库）；'
+        "510050 日线已补数至 2005-02-23。所有指标为回测结果，非投资建议。</div>"
+    )
+
+    return shell(
+        "ETF Funds · Grid",
+        "etf_grid",
+        '<div class="kicker">ETF Spot Strategies · Grid Trading</div>'
+        "<h1>网格交易 · 固定起点极值边界</h1>"
+        '<div class="deck">用区间起点前 1000 个交易日的最高/最低价锁定网格边界，'
+        "中枢取上下界中点，20 格均分；月内格线固定，收盘价穿越触发。</div>"
+        '<div class="meta">510300 / 510050 · 区间 2022-09-15~2026-11-25 · '
+        '回测研究，非投资建议</div>'
+        f'<div class="kpis">{kpis}</div>'
+        f"{table}{contrast}{method}{src}",
+    )
+
+
+def main() -> None:
+    PAGE_OUT.mkdir(parents=True, exist_ok=True)
+    (PAGE_OUT / "report_etf_overview.html").write_text(
+        build_overview(), encoding="utf-8"
+    )
+    (PAGE_OUT / "report_etf_grid.html").write_text(build_grid(), encoding="utf-8")
+    print(
+        "generated:",
+        PAGE_OUT / "report_etf_overview.html",
+        PAGE_OUT / "report_etf_grid.html",
+    )
+
+
+if __name__ == "__main__":
+    main()
