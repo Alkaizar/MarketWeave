@@ -36,7 +36,7 @@ YEARS = 907 / 244
 
 
 def _pct(v: float) -> str:
-    return f"{v:+.2%}"
+    return f"{v:+.2%}".replace("-", "−")  # 负号统一 Unicode，与正文排版一致
 
 
 def _load(name: str) -> dict:
@@ -491,7 +491,9 @@ b {{ font-weight:700; }}
 </div>
 <div class="figure" style="margin-top:20px"><h3>③ 波动率越低 → 平均仓位越高</h3>
 <p>横轴为 ETF 年化波动率，纵轴为策略在该区间的平均仓位。
-虚线为线性趋势。510050 位于左下角（低波动 + 高仓位）是最有利的位置。</p>
+虚线为线性趋势。510050 位于左下角（低波动 + 高仓位）是最有利的位置。
+159915 略偏离趋势线（波动率最高但仓位 11.63% > 510500 的 7.55%）——
+这是函数形态差异：510500 的 Gompertz 在高位快速衰减，压低了全区间平均仓位，并非波动率规律失效。</p>
 {_svg_scatter(pos, COLORS)}
 </div>
 </div>
