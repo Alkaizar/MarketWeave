@@ -95,10 +95,28 @@ def build_mini_curves(ftype: str) -> str:
         f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
         f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
     ]
-    # 0.5 高度参考线
+    # y 轴刻度（0 / 30% / 60%）与标签
+    for val in (0.0, 0.3, 0.6):
+        y = py(val)
+        parts.append(
+            f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
+            'stroke="#c9c3b4" stroke-dasharray="2 3" opacity=".5"/>'
+            f'<text x="{L-4}" y="{y+3:.1f}" text-anchor="end" font-size="9" '
+            f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
+        )
+    # x 轴刻度（0.5/1.0/1.5）与标签
+    for xv in (0.5, 1.0, 1.5):
+        parts.append(
+            f'<text x="{px(xv):.1f}" y="{T+ph+13}" text-anchor="middle" font-size="9" '
+            f'fill="#6b6659" font-family="Arial">{xv:.1f}</text>'
+        )
+    # 轴标题
     parts.append(
-        f'<line x1="{L}" y1="{py(0.3):.1f}" x2="{L+pw}" y2="{py(0.3):.1f}" '
-        'stroke="#c9c3b4" stroke-dasharray="2 3" opacity=".6"/>'
+        f'<text x="{L+pw/2:.1f}" y="{H-2}" text-anchor="middle" font-size="9" '
+        'fill="#6b6659" font-family="Arial">x = price / ref</text>'
+        f'<text x="2" y="{T+ph/2:.1f}" font-size="9" fill="#6b6659" '
+        'font-family="Arial" transform="rotate(-90 2 '
+        f'{T+ph/2:.1f})">floor ratio</text>'
     )
     for i, (val, _label) in enumerate(variants):
         params = dict(fixed)
@@ -113,16 +131,16 @@ def build_mini_curves(ftype: str) -> str:
         pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
         parts.append(
             f'<polyline points="{pts}" fill="none" stroke="{colors[i]}" '
-            'stroke-width="2.4"/>'
+            'stroke-width="1.4"/>'
         )
     # 图例：参数值
     for i, (_val, label) in enumerate(variants):
         lx = L + 6 + i * 118
         parts.append(
             f'<line x1="{lx}" y1="{T+9}" x2="{lx+20}" y2="{T+9}" '
-            f'stroke="{colors[i]}" stroke-width="2"/>'
-            f'<text x="{lx+25}" y="{T+13}" font-size="11" fill="#6b6659" '
-            f'font-family="Arial">{var_key}={label}</text>'
+            f'stroke="{colors[i]}" stroke-width="1.2"/>'
+            f'<text x="{lx+25}" y="{T+13}" font-size="10" fill="#6b6659" '
+            f'font-family="Arial">{var_key} {label}</text>'
         )
     parts.append("</svg>")
     return "".join(parts)
@@ -261,14 +279,14 @@ def build_html() -> str:
     dsr_html = ""
     if dsr_rows:
         dsr_html = (
-            "<div class='section'><h3>多重检验校正 · DSR</h3>"
+            "<div class='section'><details><summary>多重检验校正 · DSR（点击展开）</summary>"
             "<p class='hint'>Deflated Sharpe Ratio（Bailey &amp; López de Prado 2014）："
             "扣除参数搜索次数带来的多重检验偏差后，检验主方案夏普是否仍显著。"
             "DSR &gt; 0.95 显著，&lt; 0.05 不显著。</p>"
             "<table><thead><tr><th>标的</th><th class='num'>试验次数 N</th>"
             "<th class='num'>年化夏普</th><th class='num'>噪声期望最大夏普</th>"
             "<th class='num'>DSR（判定）</th></tr></thead><tbody>"
-            + "".join(dsr_rows) + "</tbody></table></div>"
+            + "".join(dsr_rows) + "</tbody></table></div></details>"
         )
 
     # ── 节 1：拟合函数库（定义 + 选择理由）──────────────────────────
@@ -373,9 +391,12 @@ def build_html() -> str:
         ftype = p["strategy.dynamic_floor.formula_type"]
         fdef = next((x for x in FUNCTION_LIBRARY if x[0].lower() == ftype), None)
         params = ", ".join(
-            f"{k.replace('formula_', '')}={v}"
+            f"{k.split('formula_')[-1]}={v}"
             for k, v in p.items()
-            if k.startswith("formula_") and k != "formula_ref_source" and k != "formula_ref"
+            if "formula_" in k
+            and not k.endswith("formula_ref_source")
+            and not k.endswith("formula_ref")
+            and not k.endswith("formula_type")
         )
         perf = s["variants"][pk]["perf"]
         ft_path = evidence_path(sym, registry)
@@ -439,14 +460,14 @@ def build_html() -> str:
             )
     if func_rows:
         func_html = (
-            "<div class='section'><h3>参数平原 · 当前主方案</h3>"
+            "<div class='section'><details><summary>参数平原 · 当前主方案（点击展开）</summary>"
             f"<p class='hint'>2026-11-30 {len(SYMBOL_ORDER)} 标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
             "要求邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75%，中心点与邻域回撤均 ≥ −50%。"
             "下表为各组实际结果——当前主方案均为平原，不是孤峰。</p>"
             "<table><thead><tr><th>标的</th><th>函数族</th><th class='num'>邻域 CV</th>"
             "<th class='num'>最差邻居分</th><th class='num'>中心分</th>"
             "<th>平原判定</th></tr></thead><tbody>"
-            + "".join(func_rows) + "</tbody></table></div>"
+            + "".join(func_rows) + "</tbody></table></div></details>"
         )
 
     # 方向性对照：检验「价高仓低」是否数据支持，而非未经检验的先验
@@ -470,7 +491,7 @@ def build_html() -> str:
         winners = {s: r["best_shape"] for s, r in dc["symbols"].items()}
         all_pyramid = all(v == "pyramid" for v in winners.values())
         dir_html = (
-            "<div class='section'><h3>方向性对照 · 仓位-价格关系</h3>"
+            "<div class='section'><details><summary>方向性对照 · 仓位-价格关系（点击展开）</summary>"
             "<p class='hint'>现有方案族均隐含「价高仓低」。本实验保持主方案的价格分档边界，"
             "只改变仓位比例随价格的方向：反向（价高仓高）、常数（价格无信息）、U 型（非线性）。"
             "同一数据、同一目标函数，口径与主回测一致。</p>"
@@ -483,7 +504,7 @@ def build_html() -> str:
                if all_pyramid else
                f"胜出方向：{'、'.join(f'{s}={v}' for s, v in winners.items())}；"
                "需重新审视「价高仓低」这一预设。")
-            + "</p></div>"
+            + "</p></div></details>"
         )
 
     css = f"""
@@ -492,6 +513,10 @@ def build_html() -> str:
   .fn-tab-radio {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
   .fn-tab-bar {{ display:flex; flex-wrap:wrap; gap:2px 0; border-bottom:1px solid var(--rule);
     margin-bottom:14px; }}
+  details {{ margin:8px 0 18px; }}
+  summary {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted);
+    cursor:pointer; padding:6px 0; }}
+  summary:hover {{ color:var(--accent); }}
   .fn-abbr {{ font-size:10px; color:var(--muted); }}
   .fn-tab-label {{ padding:7px 13px; font-family:Arial,sans-serif; font-size:12px;
     line-height:1.2; color:var(--muted); cursor:pointer; user-select:none;
