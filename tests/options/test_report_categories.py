@@ -235,3 +235,28 @@ def test_510300_has_dual_window_views() -> None:
     # DOM id 隔离，避免两视图图表/按钮串台
     assert 'id="equityChart"' in html and 'id="equityChart_full"' in html
     assert 'id="detailBtns"' in html and 'id="detailBtns_full"' in html
+
+
+def test_builders_manifest_covers_all_generators() -> None:
+    """builders 清单非空、脚本均存在、首页排在最后（汇总页依赖其他页就位）。"""
+    from build_all import load_builders
+
+    root = Path(__file__).resolve().parents[2]
+    builders = load_builders()
+    assert len(builders) >= 5
+    assert len(builders) == len(set(builders)), "builders 不应重复"
+    for rel in builders:
+        assert (root / rel).exists(), f"builders 中的脚本不存在: {rel}"
+    assert builders[-1].endswith("generate_home.py"), "首页应最后生成"
+    # 每个启用页面都能由某生成器产出：详情页是运行时拼名 report_{symbol}.html，
+    # 故按"模板是否存在"校验，其余固定名页面按字面量校验。
+    import re
+
+    page_files = {p["file"] for g in load_categories() for f in g["families"] for p in f["pages"]}
+    sources = "\n".join((root / rel).read_text(encoding="utf-8") for rel in builders)
+    has_detail_template = bool(re.search(r'report_\{symbol\}\.html|report_\{sym\}\.html', sources))
+    missing = [
+        f for f in page_files
+        if f not in sources and not (re.fullmatch(r'report_\d{6}\.html', f) and has_detail_template)
+    ]
+    assert not missing, f"以下页面无生成器声明: {missing}"

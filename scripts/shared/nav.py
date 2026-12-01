@@ -86,9 +86,10 @@ img, table, svg, canvas { max-width:100%; }
 .family-link.active { color:var(--ink); }
 .nav-sep { width:1px; height:14px; background:var(--rule); align-self:center; }
 .nav-page { font-family:Georgia,Arial,sans-serif; font-size:13px; color:var(--muted);
-  text-decoration:none; padding:2px 1px; }
+  text-decoration:none; padding:2px 1px; border-bottom:2px solid transparent; }
 .nav-page:hover { color:var(--accent); text-decoration:underline; }
-.nav-page.active { color:var(--accent); font-weight:700; border-bottom:2px solid var(--accent); }
+/* active 只改颜色与下划线颜色：不加粗、不改 border 宽度，避免切换页面时导航行文字位移 */
+.nav-page.active { color:var(--accent); border-bottom-color:var(--accent); }
 .nav-group.disabled .nav-group-label,
 .nav-group.disabled .family-link { color:var(--muted); }
 .family-placeholder { font-family:Georgia,Arial,sans-serif; font-size:13px; color:var(--muted); }

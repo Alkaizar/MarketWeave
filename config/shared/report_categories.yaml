@@ -20,6 +20,16 @@ home:
   label: HOME
   file: report.html
 
+# 页面生成清单（本地 build_all.py 与 CI/Pages 共用，按此顺序执行）
+# 新增页面若由新脚本产出：写脚本后在此追加一行；用现有脚本产出的页面无需改这里。
+# 顺序：先各策略页，最后首页（首页汇总入口，依赖其他页已就位）。
+builders:
+  - scripts/web/generate_report.py
+  - scripts/web/generate_shortput_scan.py
+  - scripts/web/generate_alpha_report.py
+  - scripts/etf/generate_etf_pages.py
+  - scripts/web/generate_home.py
+
 groups:
   - key: options
     label: ETF Options
@@ -56,8 +66,9 @@ groups:
     order: 20
     families:
       - key: etf_spot
-        label: Spot
+        label: Strategies
         pages:
           - {key: etf_overview, label: Overview, file: report_etf_overview.html}
           - {key: etf_grid, label: Grid, file: report_etf_grid.html}
           - {key: etf_trend, label: Trend, file: report_etf_trend.html}
+          - {key: etf_balance, label: Balance, file: report_etf_balance.html}

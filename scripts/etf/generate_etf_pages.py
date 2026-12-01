@@ -379,12 +379,150 @@ def build_trend() -> str:
     )
 
 
+def build_balance() -> str:
+    data = load("balanced_510300.json")
+    if not data:
+        return shell(
+            "ETF Funds · Balance",
+            "etf_balance",
+            "<h1>股债平衡</h1><div class=note>产物尚未生成</div>",
+        )
+
+    bench = data["benchmarks"]
+    strat = data["strategies"]
+    concl = data["conclusions"]
+    q = strat["quarterly"]
+    m = strat["monthly"]
+    qm = q["metrics"]
+    cq = concl["quarterly"]
+    mq = m["metrics"]
+    cm = concl["monthly"]
+
+    pass_q = "通过" if cq["pass"] else "未通过"
+    q_ret = pct(qm["total_return"])
+    q_dd = pct(qm["max_drawdown"])
+    q_contrib = pct(cq["excess_vs_balanced_hold"])
+    n_q = q["n_rebalances"]
+
+    kpis = (
+        '<div class="k"><div class="kl">季度总收益</div>'
+        f'<div class="kv pos">{q_ret}</div>'
+        f'<div class="ks">{n_q} 次再平衡</div></div>'
+        '<div class="k"><div class="kl">最大回撤</div>'
+        f'<div class="kv">{q_dd}</div>'
+        '<div class="ks">满仓股票 −45.1%</div></div>'
+        '<div class="k"><div class="kl">再平衡贡献</div>'
+        f'<div class="kv pos">{q_contrib}</div>'
+        '<div class="ks">相对 50/50 买入持有</div></div>'
+        '<div class="k"><div class="kl">判断标准</div>'
+        f'<div class="kv">{pass_q}</div>'
+        '<div class="ks">三条全过</div></div>'
+    )
+
+    b_rows = ""
+    for key, label in (
+        ("stock_100", "满仓股票"),
+        ("cash_100", "纯理财 2%"),
+        ("balanced_hold", "50/50 买入持有"),
+    ):
+        v = bench[key]
+        b_rows += (
+            "<tr><td>" + label + "</td>"
+            '<td class="num">' + pct(v["total_return"]) + "</td>"
+            '<td class="num">' + pct(v["max_drawdown"]) + "</td>"
+            '<td class="num">' + format(v["sharpe"], ".3f") + "</td></tr>"
+        )
+
+    s_rows = ""
+    for key, label, mm, cc in (
+        ("quarterly", "季度（主）", qm, cq),
+        ("monthly", "月度（对照）", mq, cm),
+    ):
+        flags = "是" if cc["pass"] else "否"
+        s_rows += (
+            "<tr><td>" + label + "</td>"
+            '<td class="num">' + pct(mm["total_return"]) + "</td>"
+            '<td class="num">' + pct(mm["max_drawdown"]) + "</td>"
+            '<td class="num">' + str(strat[key]["n_rebalances"]) + "</td>"
+            '<td class="num">' + format(strat[key]["fees_total"], ".0f") + "</td>"
+            '<td class="num">' + pct(cc["excess_vs_balanced_hold"]) + "</td>"
+            '<td class="num">' + flags + "</td></tr>"
+        )
+
+    bench_table = (
+        '<div class="section"><h2>基准对照 '
+        '<span class="en">Benchmarks</span></h2>'
+        '<p class="hint">同区间、同计息口径；纯理财无风险故回撤为零。</p>'
+        '<table><thead><tr><th>基准</th><th class="num">总收益</th>'
+        '<th class="num">最大回撤</th><th class="num">夏普</th></tr></thead>'
+        "<tbody>" + b_rows + "</tbody></table></div>"
+    )
+
+    strat_table = (
+        '<div class="section"><h2>再平衡结果 '
+        '<span class="en">Rebalance · 50/50</span></h2>'
+        '<p class="hint">季度为主、月度对照；再平衡贡献 = 策略收益 − '
+        "50/50 买入持有收益（+17.81%）。</p>"
+        '<table><thead><tr><th>频率</th><th class="num">总收益</th>'
+        '<th class="num">最大回撤</th><th class="num">次数</th>'
+        '<th class="num">费用</th><th class="num">再平衡贡献</th>'
+        '<th class="num">通过</th></tr></thead>'
+        "<tbody>" + s_rows + "</tbody></table></div>"
+    )
+
+    findings = (
+        '<div class="section"><h2>结论 <span class="en">Findings</span></h2>'
+        '<div class="finding"><span class="fnum">01</span><div>'
+        '<span class="flag good">三条全过</span>'
+        "季度 50/50 总收益 +22.91%，高于纯理财 +1.92%、高于不再平衡 +5.10%，"
+        "回撤比满仓股票低 22.1 个百分点。本系列首个三项判断标准全过的策略。</div></div>"
+        '<div class="finding"><span class="fnum">02</span><div>'
+        '<span class="flag">季度优于月度</span>'
+        "季度多赚 0.47%，再平衡次数只有月度的三分之一（41 对 120），费用 83 对 128。"
+        "月度在 1.3% 的平均漂移上就调仓，多数是无效交易。</div></div>"
+        '<div class="finding"><span class="fnum">03</span><div>'
+        '<span class="flag">贡献可归因</span>'
+        "再平衡贡献 +5.10% 独立于资产配置——同样 50/50 起点、同样理财计息，"
+        "差别只在是否定期恢复到目标权重。</div></div>"
+        "</div>"
+    )
+
+    method = (
+        '<div class="section"><h2>方法边界 '
+        '<span class="en">Limitations</span></h2>'
+        '<div class="panel"><p class="note">'
+        "1. 债券腿用固定年化 2% 理财代替，不含信用风险、申赎限制与利率波动。<br>"
+        "2. 单标的（510300）、单比例（50/50）、单区间（近十年），"
+        "只报描述统计，不做显著性推断。<br>"
+        "3. 再平衡按期末最后一个交易日收盘成交，未计滑点与冲击成本。<br>"
+        "4. 2016 年后区间避开 2015 股灾，结果不代表极端行情下的表现。</p></div></div>"
+    )
+
+    src = (
+        '<div class="src">数据来源：outputs/etf/balanced_510300.json（入库）；'
+        "510300 日线区间 2016-12-01~2026-11-27。所有指标为回测结果，非投资建议。</div>"
+    )
+
+    return shell(
+        "ETF Funds · Balance",
+        "etf_balance",
+        '<div class="kicker">ETF Spot Strategies · Asset Allocation</div>'
+        "<h1>股债平衡 · 50/50</h1>"
+        '<div class="deck">股票腿用 510300，债券腿用固定年化 2% 的理财产品代替。'
+        "定期把股票权重恢复到 50%，检验再平衡本身能否创造价值。</div>"
+        '<div class="meta">510300 · 2016-12-01~2026-11-27 · 回测研究，非投资建议</div>'
+        f'<div class="kpis">{kpis}</div>'
+        f"{findings}{bench_table}{strat_table}{method}{src}",
+    )
+
+
 def main() -> None:
     PAGE_OUT.mkdir(parents=True, exist_ok=True)
     for name, builder in (
         ("report_etf_overview.html", build_overview),
         ("report_etf_grid.html", build_grid),
         ("report_etf_trend.html", build_trend),
+        ("report_etf_balance.html", build_balance),
     ):
         (PAGE_OUT / name).write_text(builder(), encoding="utf-8")
         print("generated:", PAGE_OUT / name)

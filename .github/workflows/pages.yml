@@ -37,14 +37,8 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Generate reports from committed JSON
-        # 卖宽跨暂时隐藏（口径待复核）：不生成宽跨页面，其余脚本保留。
-        # 恢复时取消 config/shared/report_categories.yaml 的 strangle 注释并加回下一行。
-        run: |
-          python scripts/web/generate_report.py
-          python scripts/web/generate_shortput_scan.py
-          python scripts/web/generate_alpha_report.py
-          python scripts/web/generate_home.py
-          python scripts/etf/generate_etf_pages.py
+        # 生成清单由 report_categories.yaml 的 builders 段统一维护（新增页面无需改此处）
+        run: python scripts/web/build_all.py
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

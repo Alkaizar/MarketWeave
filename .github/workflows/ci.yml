@@ -19,13 +19,8 @@ jobs:
       - name: Lint
         run: ruff check src tests scripts
       - name: Generate reports from committed JSON
-        # 卖宽跨暂隐：不加回 generate_strangle_report.py（恢复见 report_categories.yaml）
-        run: |
-          python scripts/web/generate_report.py
-          python scripts/web/generate_shortput_scan.py
-          python scripts/web/generate_alpha_report.py
-          python scripts/web/generate_home.py
-          python scripts/etf/generate_etf_pages.py
+        # 生成清单由 report_categories.yaml 的 builders 段统一维护（新增页面无需改此处）
+        run: python scripts/web/build_all.py
       - name: Test (no raw market data)
         run: pytest -m "not realdata"
       - name: Validate schema modules import
