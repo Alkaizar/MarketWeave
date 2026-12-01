@@ -26,6 +26,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 
 from nav import FAVICON, NAV_CSS  # noqa: E402  全站导航唯一真相源
 from nav import build_nav as _build_nav  # noqa: E402
+from universe import registry_symbols as _registry_symbols  # noqa: E402  标的有序真相源
 
 CATEGORY_CONFIG = PROJECT_ROOT / "config" / "shared" / "report_categories.yaml"
 def build_nav(active: str, symbols: list[str] | None = None) -> str:
@@ -935,7 +936,8 @@ def build_overview_html(kind: str) -> str:
     """生成 Economist 数据新闻风格的封面汇总页（研报语言：暖纸面/衬线/砖红/hairline）。"""
     with DATA_PATH.open("r", encoding="utf-8") as handle:
         data = json.load(handle)
-    symbols = list(data["symbols"])
+    # 展示顺序唯一真相源：注册表（report_data 的键顺序不作为展示依据）
+    symbols = [s for s in _registry_symbols() if s in data["symbols"]]
     primaries = {
         sym: data["symbols"][sym]["variants"][data["symbols"][sym]["primary"]]
         for sym in symbols

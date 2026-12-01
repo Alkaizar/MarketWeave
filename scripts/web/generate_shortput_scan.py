@@ -23,15 +23,14 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
+from universe import registry_symbols  # noqa: E402  标的有序真相源
 
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
 LEDGER = BT / "trial_ledger.json"
 OUTPUT = BT / "report_fit.html"
-# 标的顺序从注册表读（新增标的无需改脚本）
-SYMBOL_ORDER = tuple(yaml.safe_load(
-    (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
-)["symbols"])
+# 标的顺序唯一真相源：注册表（与首页、总览页、导航共用）
+SYMBOL_ORDER = tuple(registry_symbols())
 
 # 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
 # 公式与 docs/options/tuning_system.md 6.4 一致。
@@ -161,7 +160,6 @@ def build_html() -> str:
     )
 
     # ── 节 2：当前拟合结果（各标的选了什么、为什么）────────────────
-    import yaml
 
     report = json.loads((BT / "report_data.json").read_text(encoding="utf-8"))
     registry = yaml.safe_load(

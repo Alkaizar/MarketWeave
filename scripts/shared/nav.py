@@ -11,6 +11,36 @@ from pathlib import Path
 
 import yaml
 from paths import CATEGORIES_YAML as CATEGORY_CONFIG
+from universe import registry_symbols
+
+
+def _order_symbol_pages(pages: list[dict]) -> list[dict]:
+    """把形如 shortput_<6位标的> 的页面按注册表顺序重排。
+
+    其余页面（Overview / Specification 等）保持原位置；标的顺序唯一真相源是
+    universe.registry_symbols()，配置里标的页的先后不再决定展示。
+    """
+    import re
+
+    rank = {s: i for i, s in enumerate(registry_symbols())}
+    symbol_pages = [
+        p for p in pages
+        if re.fullmatch(r"shortput_\d{6}", str(p.get("key", "")))
+        and str(p["key"]).removeprefix("shortput_") in rank
+    ]
+    if not symbol_pages:
+        return pages
+    ordered = sorted(
+        symbol_pages, key=lambda p: rank[str(p["key"]).removeprefix("shortput_")]
+    )
+    symbol_ids = {id(p) for p in symbol_pages}
+    result, cursor = [], 0
+    for p in pages:
+        result.append(ordered[cursor] if id(p) in symbol_ids else p)
+        if id(p) in symbol_ids:
+            cursor += 1
+    return result
+
 
 FAVICON = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%23b8272d%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2242%22%20font-family%3D%22Arial%2Csans-serif%22%20font-size%3D%2228%22%20font-weight%3D%22700%22%20fill%3D%22%23fff%22%20text-anchor%3D%22middle%22%3EOP%3C%2Ftext%3E%3C%2Fsvg%3E"
 
@@ -156,7 +186,10 @@ def build_nav(
                 first_file = f["pages"][0]["file"]
                 fam_cls = " active" if active_family == f["key"] else ""
                 links = []
-                for p in f["pages"]:
+                # 标的页展示顺序由注册表唯一决定（真相源），配置中的排列仅作声明。
+                # 保持首项（Overview）与末项（Specification 等）位置不变，只重排中间的标的页。
+                ordered_pages = _order_symbol_pages(f["pages"])
+                for p in ordered_pages:
                     hit = active_page == p["key"]
                     links.append(
                         f'<a class="nav-page{" active" if hit else ""}" '
