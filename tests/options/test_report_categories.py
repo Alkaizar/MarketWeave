@@ -148,13 +148,18 @@ def test_all_strategy_families_have_identical_structure() -> None:
         structures = []
         for f in g["families"]:
             pages = f["pages"]
-            assert len(pages) == n_symbols + 2, f"{f['key']} 页数与标的不匹配"
-            roles = [p["key"].split("_")[-1] for p in pages[1:-1]]
+            # 专项页 = overview / fit / alpha / scan；其余为标的页
+            special = {"overview", "scan", "fit", "alpha"}
+            specials = [p for p in pages if p["key"].split("_")[-1] in special]
+            symbols_pages = [p for p in pages if p not in specials]
+            assert len(symbols_pages) == n_symbols, f"{f['key']} 标的页数不匹配"
+            roles = [p["key"].split("_")[-1] for p in symbols_pages]
             known = set(reg["symbols"]) | no_strategy
             assert all(r in known for r in roles), f"未知标的页: {roles}"
-            assert pages[-1]["key"].split("_")[-1] in ("scan", "fit")
+            assert specials[0]["key"].split("_")[-1] == "overview"
+            assert any(p["key"].split("_")[-1] in ("scan", "fit") for p in specials)
             structures.append(tuple(
-                k.split("_")[-1] if k.split("_")[-1] in ("overview", "scan", "fit")
+                k.split("_")[-1] if k.split("_")[-1] in special
                 else "symbol" for k in (p["key"] for p in pages)
             ))
         if structures:

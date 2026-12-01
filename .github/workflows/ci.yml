@@ -23,6 +23,7 @@ jobs:
         run: |
           python scripts/web/generate_report.py
           python scripts/web/generate_shortput_scan.py
+          python scripts/web/generate_alpha_report.py
           python scripts/web/generate_home.py
       - name: Test (no raw market data)
         run: pytest -m "not realdata"
