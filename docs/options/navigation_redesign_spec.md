@@ -33,7 +33,7 @@
 按资产类别分块，每块：左侧类别标签（跨行居中），右侧每个策略族一行。
 
 ```
-ETF Options │ Short Put │ Overview  510050  510300  510500  159915  Specification
+ETF Options │ Short Put │ Overview  510050  510300  510500  159915  Method
             │ Short Strangle │（暂隐，不显示）
 ETF Funds   │ Grid · Planned（灰，不可点，无标的链接）
 ```
@@ -49,7 +49,7 @@ ETF Funds   │ Grid · Planned（灰，不可点，无标的链接）
 | ETF 基金 | ETF Funds | 与用户口径一致（项目内部称 ETF 现货） |
 | 卖沽策略 | Short Put | 报告英文副标题 Cash-Secured Short Put |
 | 总览 | Overview | 通用 |
-| 拟合 | Specification | 报告 title 已用 Model Specification，合项目术语约定 |
+| 方法 | Method | 报告 title 用 Short Put · Methodology，与引擎 formula_type 术语一致 |
 | 网格策略 | Grid | — |
 | 规划中 | Planned | — |
 | 卖宽跨（暂隐） | Short Strangle | 暂不显示，配置注释保留 |
@@ -62,7 +62,7 @@ ETF Funds   │ Grid · Planned（灰，不可点，无标的链接）
 
 | 资产类别 | 策略族 | 状态 | 导航行为 |
 |---|---|---|---|
-| ETF Options | Short Put | 已就绪（含 510050） | 4 个标的可点 + Specification |
+| ETF Options | Short Put | 已就绪（含 510050） | 4 个标的可点 + Method |
 | ETF Options | Short Strangle | 口径待复核 | 不显示（留配置注释供恢复） |
 | ETF Funds | Grid | study 框架，无 HTML | 整行置灰 `Grid · Planned`，无链接 |
 

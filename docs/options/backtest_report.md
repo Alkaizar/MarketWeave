@@ -19,11 +19,11 @@ scripts/options/tune_function.py         ← 函数化调参（当前）：8 函
 scripts/options/optimize_bands.py        ← 历史：多轮坐标下降优化离散档位（避免网格边界假终点）
         ↓（写入 band_optimization.json，离散时期方法沿革）
 scripts/options/scan_direction_controls.py ← 历史：方向性对照（pyramid/procycle/constant/u_shape）
-        ↓（写入 direction_controls.json，供拟合页「拟合验证」节展示）
+        ↓（写入 direction_controls.json，供方法页「拟合验证」节展示）
         ↓
 scripts/web/generate_report.py      ← 渲染 6 页（总览 + 五标的详情）
         ↓
-scripts/web/generate_shortput_scan.py ← 拟合页 report_method.html（函数定义/选择/验证）
+scripts/web/generate_shortput_scan.py ← 方法页 report_method.html（函数定义/选择/验证）
         ↓
 outputs/backtest/report_shortput*.html + report_{symbol}.html
 ```
@@ -51,7 +51,7 @@ outputs/backtest/report_strangle*.html
 # === 卖沽 ===
 python scripts/options/build_report_data.py              # 全部标的回测 + 实验（可 --symbols 指定单标的）
 python scripts/web/generate_report.py                # 总览 + 五标的详情
-python scripts/web/generate_shortput_scan.py         # 拟合页（函数定义/选择/验证）
+python scripts/web/generate_shortput_scan.py         # 方法页（函数定义/选择/验证）
 
 # === 卖宽跨（暂隐：口径待复核，以下命令仅维护用，不生成页面） ===
 python scripts/options/scan_strangle.py                  # 跨度×比例×价格调整四组扫描
@@ -68,7 +68,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 `config/options/strategy_registry.yaml` 是方案的唯一来源，顶层结构为 `symbols: {标的: {...}}` + 全局 `benchmarks`：
 
-- **symbols.标的**：每套有独立的 `primary` / `report_variants` / `families`。**函数参数不可跨标的复用**——四标的各自选出函数与参数，绝对价格档位时代已结束（见「新增标的 SOP」）。
+- **symbols.标的**：每套有独立的 `primary` / `report_variants` / `families`。**函数参数不可跨标的复用**——五标的各自选出函数与参数，绝对价格档位时代已结束（见「新增标的 SOP」）。
 - **策略族 families**：一种策略逻辑，如动态保证金率、倒金字塔分档、固定比例。命名遵循期权卖方实务习惯，非监管标准术语（见 `docs/options/assumptions.md`）。
 - **参数组 variants**：族内具体参数，带 `key` / `label` / `role` / `note` / `params`。
   - `role: primary` 主方案（全表唯一）
@@ -100,7 +100,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 ## 新增标的 SOP（重要）
 
-**函数化是标准化的必经之路**：新标的直接走连续函数调参，不再设计离散档位。参数不可跨标的套用——四标的选出三种函数（gompertz/logistic/probit），印证参数不可跨标的套用。
+**函数化是标准化的必经之路**：新标的直接走连续函数调参，不再设计离散档位。参数不可跨标的套用——五标的选出三种函数（gompertz/logistic/probit），印证参数不可跨标的套用。
 
 按以下步骤做新标的：
 
@@ -121,7 +121,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 - **统一视觉**：各页（五标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
 - **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——五标的行情与决策指标（建议张数/权利金/保证金/仓位比例/综合评分）+ 最优综合评分与平均收益汇总，以及卖沽研究入口。仓位图按函数真值密集采样画**连续曲线**（非旧版伪阶梯），当前价圆点与文字标注同用 advice 的 `floor_ratio`。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/shared/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留各标的独立回测。
-- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（7 页：总览/五标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。**标的页展示顺序不取配置里的排列**，而是统一由 `config/shared/display_order.yaml` 决定（波动率从低到高），经 `universe.registry_symbols()` 传给首页、总览页、拟合页与导航，一处改动全站生效。
+- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（7 页：总览/五标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。**标的页展示顺序不取配置里的排列**，而是统一由 `config/shared/display_order.yaml` 决定（波动率从低到高），经 `universe.registry_symbols()` 传给首页、总览页、方法页与导航，一处改动全站生效。
 - 报头为品牌展示（左品牌、右日期 + HOME 链接，HOME 15px）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/shared/nav.py`），各生成脚本统一引用。扩展测试见 `tests/options/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/综合评分/收益/回撤/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（按 2026-11-30 定稿评分 `g(r)×h(dd)`，与 `select_primary.py` 同公式）的四项画像——标的/收益率/综合评分/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的汇总区为最优综合评分/平均收益与标的-收益-综合评分表（非四栏 KPI）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 函数对照 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
@@ -199,8 +199,8 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 - **结果**（2026-11-30 函数化后，当前主方案）：159915 `gompertz_159915`（新分 0.361，年化 +5.42%/回撤 −36.72%）、510300 `logistic_510300`（新分 0.613，年化 +12.89%/回撤 −26.53%，2022-09 起共同区间重调参）、510500 `probit_510500`（0.426，+6.00%/−31.44%）、510050 `gompertz_510050`（0.629，+11.92%/−23.01%，2022-09 起共同区间）。四标的均为**连续函数**（Gompertz/Logistic/Probit），自变量 x = 现价/参考价；159915/510500 参考价为全样本中位数，510300（4.004）/510050（2.716）为共同区间中位数，见各自 `formula_ref_source`。四个标的选出三种不同函数，印证参数不可跨标的套用。离散档位方案已全面删除，族内对照改为不同函数形态。证据见 `outputs/backtest/function_tuning_{symbol}.json`。
   - **510300 的取舍**：函数化初期新分 0.536 曾低于离散 `dyn_300_refined` 的 0.567（后者是孤峰）；用户决定"不保留离散、全部函数化以统一规范"。2026-11-30 按共同区间（2022-09 起）单独重调参后，logistic 达 **0.613**（CV=0.0167），已高于离散方案，取舍结论不变但不再降分。详见 `function_exploration_510300_20220919.json`。
   - **新旧分数不可比**：旧分（卡玛公式）与新分（g×h）公式不同，只用于各自同批方案排序，不能跨版本比较历史数字。
-- **关于聚合方式与局限**：新公式只在**已过滤孤峰的族内**做双指标评分，不是跨策略族的通用综合评价；跨族比较由第一步平原度把关。参考值 5% 与回撤尺度 0.55 的来源：5% 年化为合格线（结合本策略年化分布 −6%~+8.5%，中位 4.93%）；0.55 让拐点落在 40-50% 区间，当前四标的主方案回撤约 23%-37% 正在惩罚加速区。已补做 DSR 校正（四标的不显著）与分段稳定性检验（两段均正），但严格 Walk-Forward 与 PBO 仍未做，详见下方「可信度评估」。
-  - **代码状态（2026-11-30 全面同步）**：`scripts/options/select_primary.py` 已完全适配函数化——① `absolute_score()` 为 `g(r)×h(dd)`，与 `tune_function.py` 的 `new_score()` 严格一致（测试锁定）；② 族筛选若族内含 formula 方案，改用 `function_tuning_{symbol}.json` 中该函数族的邻域 CV（直接证据，只取平原通过的），不再用异质方案的集合 CV——修复了 510300 误选 `count_pyramid_50` 的问题（count 族方案间 CV=0.161 < dynamic_floor 族旧 CV=0.360）；③ 族内若已有 formula 方案则**优先从中选**，离散方案降为对照——这是"规范化优先于样本内最高分"的制度化（510300 早期离散 0.567 > logistic 0.536 仍选后者；共同区间重调参后 logistic 0.613 已反超）。试跑验证四标的选主结果与注册表完全一致（有测试锁定）。不再读旧的 `tuning_{symbol}.json`——其 prototype 多为已淘汰的旧方案（如 510300 的 `dyn_300_boost`），混入会误判。
+- **关于聚合方式与局限**：新公式只在**已过滤孤峰的族内**做双指标评分，不是跨策略族的通用综合评价；跨族比较由第一步平原度把关。参考值 5% 与回撤尺度 0.55 的来源：5% 年化为合格线（结合本策略年化分布 −6%~+8.5%，中位 4.93%）；0.55 让拐点落在 40-50% 区间，当前五标的主方案回撤约 23%-37% 正在惩罚加速区。已补做 DSR 校正（四标的不显著）与分段稳定性检验（两段均正），但严格 Walk-Forward 与 PBO 仍未做，详见下方「可信度评估」。
+  - **代码状态（2026-11-30 全面同步）**：`scripts/options/select_primary.py` 已完全适配函数化——① `absolute_score()` 为 `g(r)×h(dd)`，与 `tune_function.py` 的 `new_score()` 严格一致（测试锁定）；② 族筛选若族内含 formula 方案，改用 `function_tuning_{symbol}.json` 中该函数族的邻域 CV（直接证据，只取平原通过的），不再用异质方案的集合 CV——修复了 510300 误选 `count_pyramid_50` 的问题（count 族方案间 CV=0.161 < dynamic_floor 族旧 CV=0.360）；③ 族内若已有 formula 方案则**优先从中选**，离散方案降为对照——这是"规范化优先于样本内最高分"的制度化（510300 早期离散 0.567 > logistic 0.536 仍选后者；共同区间重调参后 logistic 0.613 已反超）。试跑验证当时四标的选主结果与注册表完全一致（有测试锁定；588000 于 2026-12-01 新增）。不再读旧的 `tuning_{symbol}.json`——其 prototype 多为已淘汰的旧方案（如 510300 的 `dyn_300_boost`），混入会误判。
 - **可信度评估（2026-11-29 补做）**：
   - **试验台账**：`outputs/backtest/trial_ledger.json` 逐标的记录 N = 调参网格点 + 注册方案数（当前 159915=287、510300=1891、510500=1248），口径可审计。
   - **DSR 校正（2026-11-30 函数化口径）**：用 Bailey & López de Prado (2014) 方法，四标的当前主方案观测年化夏普 **0.336/0.627/0.373/0.715**，试验次数 N=**287/1891/1248/1460**（函数化各族去重评估之和 + 注册方案数），噪声期望最大夏普 **2.88/3.43/3.32/3.36**（公式 5 精确分位数），**DSR 全部 ≈ 0（不显著）**；即使取最乐观 N=1 仍为 0——结论由夏普水平本身决定，非 N 口径所致。扣除多重检验偏差后，当前夏普不足以认定为真实优势。台账由 `scripts/options/update_trial_ledger.py` 重建。**算法修正**：早期 SR\* 用渐进展开近似，在 N=38~262 时高估 17~24%（系统性压低 DSR）；已改用 `scipy.stats.norm.ppf` 精确分位数，结论不变但算法正确，见 `tests/test_deflated_sharpe.py`。
@@ -224,7 +224,7 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 **全域档位优化（2026-11-30，`scripts/options/optimize_bands.py`）**：原整数扫描的网格中心设在旧方案附近，漏掉网格外的最优点——510300 档3 真最优 24% 不在旧网格 [26,27,28] 内。用**多轮坐标下降**重扫：每轮逐档在 1~60% 全域扫描（价高仓低约束），迭代至收敛。结果：510300 [36,36,27,15,9]→**[36,36,24,15,9]**，分 0.4174→0.4251、回撤 −28.53%→−26.22%、卡玛 0.353→0.375，邻域 CV=0.032 为平原，当时设为新 primary（`dyn_300_refined`）——该方案现已被函数化方案取代并从注册表删除（仅 git 历史可回溯）。510500 虽扫出 [50,46,25,8] 分 0.3789，但邻域 CV=0.205、档3+2 暴跌至 0.106——**孤峰，按平原法淘汰，维持原方案**。159915 为小数档位，本脚本整数化后起点失真，结果不采纳。证据见 `outputs/backtest/band_optimization.json`。
 
-**方向性对照（2026-11-30，`scripts/options/scan_direction_controls.py`）**：现有三族都隐含「价高仓低」这一先验——在该先验划定的空间里选最优，无法证明先验本身成立。实验保持各标的**主方案的价格分档边界**，只改变仓位比例随价格的方向：`pyramid`（价高仓低，基准）/ `procycle`（价高仓高）/ `constant`（全价位同一比例）/ `u_shape`（两端高中间低）。同一数据、同一预处理、同一目标函数（当时的绝对综合分几何平均，2026-11-29 口径）。证据见 `outputs/backtest/direction_controls.json`，拟合页「方向性对照」节展示。该实验验证的是"价高仓低"方向本身，结论对后续函数化方案仍成立；其分数数值为历史口径，不可与当前综合评分比较。
+**方向性对照（2026-11-30，`scripts/options/scan_direction_controls.py`）**：现有三族都隐含「价高仓低」这一先验——在该先验划定的空间里选最优，无法证明先验本身成立。实验保持各标的**主方案的价格分档边界**，只改变仓位比例随价格的方向：`pyramid`（价高仓低，基准）/ `procycle`（价高仓高）/ `constant`（全价位同一比例）/ `u_shape`（两端高中间低）。同一数据、同一预处理、同一目标函数（当时的绝对综合分几何平均，2026-11-29 口径）。证据见 `outputs/backtest/direction_controls.json`，方法页「方向性对照」节展示。该实验验证的是"价高仓低"方向本身，结论对后续函数化方案仍成立；其分数数值为历史口径，不可与当前综合评分比较。
 
 结果：三标的均为 `pyramid` 胜出——510300 综合分 0.425（全域优化后）vs 次优 u_shape 0.319；510500 0.288 vs constant 0.250；159915 0.262，而反向/常数/U 型综合分均为 0（年化收益为负）。**结论：「价高仓低」在本样本中由数据支持，而非仅是不经检验的先验**。这不改变主方案选择，但补上了原先缺失的反向对照。
 
