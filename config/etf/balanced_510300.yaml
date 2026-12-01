@@ -1,0 +1,32 @@
+# 股债平衡回测：510300 + 2% 理财腿，50/50 固定比例
+#
+# 债券腿用固定年化 2% 的理财产品代替，按日复利；不依赖债券 ETF 数据。
+# 季度为主方案，月度作对照；三个基准用于判断再平衡是否创造价值。
+
+family: allocation
+specification: balanced_50_50
+
+setup:
+  symbol: "510300"
+  data: "data/510300/etf_daily.csv"
+  start: "2016-12-01"        # 近十年，避开 2015 股灾
+  end: "2026-11-27"
+  capital: 1000000
+  commission: 0.0001         # 佣金万 1
+  min_commission: 0          # 免五
+  cash_interest: 0.02        # 理财腿年化 2%，按日复利
+
+fixed:
+  stock_ratio: 0.50
+  rebalance_options: ["quarterly", "monthly"]   # 季度为主，月度对照
+  rebalance_timing: period_end_close            # 期末最后一个交易日收盘
+
+benchmarks:
+  - {key: stock_100, label: "满仓股票买入持有"}
+  - {key: cash_100, label: "纯理财 2%"}
+  - {key: balanced_hold, label: "50/50 买入持有不再平衡"}
+
+criteria:
+  min_drawdown_advantage: 0.10      # 回撤至少比满仓股票低 10pp
+  min_excess_vs_cash: 0.0           # 收益须高于纯理财
+  min_excess_vs_balanced_hold: 0.0  # 再平衡本身须有正贡献
