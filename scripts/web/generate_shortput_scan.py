@@ -26,6 +26,9 @@ import tune_function as tf  # noqa: E402  调参网格真相源
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 from universe import registry_symbols  # noqa: E402  标的有序真相源
 
+from optionlab.backtest.config import DynamicFloorParams  # noqa: E402
+from optionlab.backtest.contracts import resolve_floor  # noqa: E402
+
 BT = PROJECT_ROOT / "outputs" / "backtest"
 DATA = BT / "local_perturbation.json"
 LEDGER = BT / "trial_ledger.json"
@@ -39,6 +42,78 @@ NAME_TO_TYPE = {
     "指数": "exponential", "幂律": "power", "Logistic": "logistic",
     "Gompertz": "gompertz", "Probit": "probit",
 }
+
+# 每个函数展示 3 条典型曲线：关键参数低/中/高，其余固定。
+# 格式：(变动参数名, [(值, 显示标签), ...], 其余固定参数)
+CURVE_PRESETS = {
+    "constant": ("c", [(0.1, "0.1"), (0.3, "0.3"), (0.5, "0.5")], {}),
+    "reciprocal": ("k", [(0.3, "0.3"), (0.5, "0.5"), (0.7, "0.7")], {}),
+    "rational": ("lambda", [(1.0, "1"), (5.0, "5"), (12.0, "12")], {"c": 0.5}),
+    "exponential": ("lambda", [(1.0, "1"), (5.0, "5"), (12.0, "12")], {"c": 0.5}),
+    "power": ("alpha", [(1.0, "1"), (3.0, "3"), (6.0, "6")], {"c": 0.5}),
+    "logistic": ("lambda", [(2.0, "2"), (6.0, "6"), (15.0, "15")],
+                 {"c": 0.5, "x0": 1.0}),
+    "gompertz": ("b", [(0.5, "0.5"), (2.0, "2"), (4.0, "4")],
+                 {"c": 0.5, "lambda": 3.0, "x0": 1.0}),
+    "probit": ("lambda", [(2.0, "2"), (6.0, "6"), (15.0, "15")],
+               {"c": 0.5, "x0": 1.0}),
+}
+
+
+def build_mini_curves(ftype: str) -> str:
+    """为单个函数生成 3 条典型参数曲线的迷你 SVG（复用引擎，纯静态）。"""
+    preset = CURVE_PRESETS.get(ftype)
+    if not preset:
+        return ""
+    var_key, variants, fixed = preset
+    W, H, L, R, T, B = 220, 72, 22, 6, 8, 16
+    pw, ph = W - L - R, H - T - B
+    xs = [0.5 + 1.0 * i / 60 for i in range(61)]  # x = 现价/参考价 0.5~1.5
+    colors = ["#b8272d", "#5a7d8c", "#9a7b6b"]
+
+    def px(x):
+        return L + (x - 0.5) / 1.0 * pw
+
+    def py(v):
+        return T + ph - v / 0.6 * ph
+
+    parts = [
+        f'<svg class="fn-svg" viewBox="0 0 {W} {H}" role="img" '
+        f'aria-label="{ftype} 三种参数下的仓位曲线">',
+        f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
+        f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
+    ]
+    # 0.5 高度参考线
+    parts.append(
+        f'<line x1="{L}" y1="{py(0.3):.1f}" x2="{L+pw}" y2="{py(0.3):.1f}" '
+        'stroke="#c9c3b4" stroke-dasharray="2 3" opacity=".6"/>'
+    )
+    for i, (val, _label) in enumerate(variants):
+        params = dict(fixed)
+        params[var_key] = val
+        kwargs = {
+            "enabled": True, "mode": "formula", "formula_type": ftype,
+            "formula_ref": 1.0,
+        }
+        for k, v in params.items():
+            kwargs[f"formula_{k}"] = v
+        cfg = DynamicFloorParams(**kwargs)
+        pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
+        parts.append(
+            f'<polyline points="{pts}" fill="none" stroke="{colors[i]}" '
+            'stroke-width="1.8"/>'
+        )
+    # 图例：参数值
+    for i, (_val, label) in enumerate(variants):
+        lx = L + 4 + i * 52
+        parts.append(
+            f'<line x1="{lx}" y1="{T+6}" x2="{lx+10}" y2="{T+6}" '
+            f'stroke="{colors[i]}" stroke-width="2"/>'
+            f'<text x="{lx+13}" y="{T+9}" font-size="9" fill="#6b6659" '
+            f'font-family="Arial">{var_key}={label}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
 
 
 def evidence_path(sym: str, registry: dict) -> Path:
@@ -207,7 +282,8 @@ def build_html() -> str:
             "<div class='fn-card'>"
             f"<div class='fn-head'><b>{name}</b><span class='fn-usage'>{usage}</span></div>"
             f"<p>{detail}</p>"
-            f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div>"
+            + build_mini_curves(ftype)
+            + f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div>"
         )
     detail_html = (
         "<div class='fn-grid'>" + "".join(detail_cards) + "</div>"
@@ -389,6 +465,7 @@ def build_html() -> str:
     color:var(--muted); margin:0; }}
   .fn-grid-line {{ margin-top:6px !important; padding-top:6px;
     border-top:0.5px solid var(--rule); color:var(--ink) !important; }}
+  .fn-svg {{ display:block; width:100%; max-width:230px; height:auto; margin:8px 0; }}
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
