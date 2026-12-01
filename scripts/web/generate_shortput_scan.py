@@ -362,7 +362,6 @@ def build_html() -> str:
         (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     )
     fit_rows = []
-    chosen_funcs: list[str] = []
     for sym in SYMBOL_ORDER:
         s = report["symbols"][sym]
         pk = s["primary"]
@@ -372,7 +371,6 @@ def build_html() -> str:
         )
         p = variant["params"]
         ftype = p["strategy.dynamic_floor.formula_type"]
-        chosen_funcs.append(f"{sym} {ftype}")
         fdef = next((x for x in FUNCTION_LIBRARY if x[0].lower() == ftype), None)
         params = ", ".join(
             f"{k.replace('formula_', '')}={v}"
@@ -517,8 +515,6 @@ body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"
 .kicker {{ font-family:Arial,sans-serif; font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }}
 h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2; margin:0 0 18px; font-weight:700; }}
 .lede {{ font-size:17px; line-height:1.8; max-width:760px; color:#333; }}
-.takeaway {{ border-left:3px solid var(--accent); background:rgba(184,39,45,.04);
-  padding:14px 18px; margin:30px 0; font-family:Arial,sans-serif; font-size:13px; line-height:1.85; }}
 .section {{ margin-top:40px; }}
 .section h2 {{ font-family:Arial,sans-serif; font-size:14px; letter-spacing:1.5px;
   border-bottom:1px solid var(--ink); padding-bottom:8px; margin:0 0 6px; }}
@@ -534,7 +530,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
 .src {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); font-style:italic; margin-top:30px; }}
 @media (max-width:640px) {{ .mast,.wrap {{ padding-left:16px; padding-right:16px; }}
   h1 {{ font-size:26px; }} table {{ font-size:11px; }}
-  .lede, .hint, .takeaway {{ overflow-wrap:anywhere; }} }}
+  .lede, .hint {{ overflow-wrap:anywhere; }} }}
 """
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -544,7 +540,6 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <div class="kicker">Short Put Methodology · Position Function</div>
   <h1>卖沽 · 方法</h1>
   <div class="lede">仓位函数怎么定、为什么这么定。先看函数库定义与调参方法，再看各标的当前方案，最后用参数平原、多重检验校正（DSR）与方向对照验证稳健性。</div>
-  <div class="takeaway"><strong>一句话</strong>：{len(SYMBOL_ORDER)} 标的均以平原合格的连续函数为方案（{'、'.join(chosen_funcs)}），均为平原、回撤约束内。离散档位方案已全面移除；下方「稳健性验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
 {library_html}
 {result_html}
   <div class="section"><h2>稳健性验证 · 平原、多重检验与方向对照</h2>
