@@ -32,6 +32,17 @@ OUTPUT = BT / "report_fit.html"
 # 标的顺序唯一真相源：注册表（与首页、总览页、导航共用）
 SYMBOL_ORDER = tuple(registry_symbols())
 
+
+def evidence_path(sym: str, registry: dict) -> Path:
+    """调参证据路径：注册表 note 标注 --steep 的标的用定向探索证据。
+
+    不硬编码标的——由注册表内容驱动，与 build_report_data 口径一致。
+    """
+    variants = registry["symbols"][sym]["families"][0]["variants"]
+    if any("--steep" in v.get("note", "") for v in variants):
+        return BT / f"function_exploration_{sym}_steep.json"
+    return BT / f"function_tuning_{sym}.json"
+
 # 拟合函数库：定稿 8 类（引擎已实现 8 类，含 reciprocal 历史兼容）。
 # 公式与 docs/options/tuning_system.md 6.4 一致。
 FUNCTION_LIBRARY = [
@@ -144,9 +155,11 @@ def build_html() -> str:
         )
     library_html = (
         "<div class='section'><h2>拟合函数库 · 定义</h2>"
-        "<p class='hint'>自变量 x = 现价 / 参考价（参考价取全样本中位数，"
-        "存 `formula_ref_source: median_full_sample`）；因变量是保证金占用率。"
-        "全部函数单调递减、无 if/clip 分段。x 越大（价越高）仓位越低——"
+        "<p class='hint'>自变量 x = 现价 / 参考价（参考价取中位数：159915/510500/588000 为全样本中位数 "
+        "`median_full_sample`，510300/510050 为共同区间（2022-09 起）中位数 `median_tuning_window`）；"
+        "因变量是保证金占用率。全部函数单调递减、无 if/clip 分段。"
+        "588000 的解来自陡峭 S 型定向网格（λ 8~30），分数与常规口径不可横比。"
+        "x 越大（价越高）仓位越低——"
         "「价高仓低」的方向已由方向性对照（末节）验证。</p>"
         "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
         "<th>形状 / 用途</th></tr></thead><tbody>"
@@ -184,7 +197,7 @@ def build_html() -> str:
             if k.startswith("formula_") and k != "formula_ref_source" and k != "formula_ref"
         )
         perf = s["variants"][pk]["perf"]
-        ft_path = BT / f"function_tuning_{sym}.json"
+        ft_path = evidence_path(sym, registry)
         ft = json.loads(ft_path.read_text(encoding="utf-8")) if ft_path.exists() else {}
         # 探索版调参结果只有 kind/feasible/runs，没有定稿 score。
         # 数据缺口留「—」，不用估计值填充（真实性优先）。
@@ -204,6 +217,7 @@ def build_html() -> str:
         "<div class='section'><h2>当前拟合结果 · 各标的</h2>"
         "<p class='hint'>各标的选出不同函数——印证参数不可跨标的套用。"
         "分数为定稿评分 score = g(r)×h(dd)，各标的仅在自己的函数族内比较；"
+        "588000 来自陡峭 S 型定向网格，分数不可与其余四标的横比；"
         "邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75% 判为平原。"
         "「—」表示该标的仅有探索版调参结果、尚无定稿评分，待复核后补齐。</p>"
         "<table><thead><tr><th>标的</th><th>函数</th><th>公式</th><th>参数</th>"
@@ -220,14 +234,19 @@ def build_html() -> str:
     func_html = ""
     func_rows = []
     for sym in SYMBOL_ORDER:
-        path = BT / f"function_tuning_{sym}.json"
+        path = evidence_path(sym, registry)
         if not path.exists():
             continue
         ft = json.loads(path.read_text(encoding="utf-8"))
         for kind, res in ft["results"].items():
             if not res.get("feasible"):
                 continue
-            is_primary = kind == ft.get("winner")
+            pk = report["symbols"][sym]["primary"]
+            primary_kind = next((
+                v["params"]["strategy.dynamic_floor.formula_type"]
+                for f in registry["symbols"][sym]["families"] for v in f["variants"]
+                if v["key"] == pk), None)
+            is_primary = kind == primary_kind
             cls = "pos" if is_primary and res.get("plateau") else ""
             mark = " ← 当前主方案" if is_primary else ""
             func_rows.append(
