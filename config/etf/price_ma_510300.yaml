@@ -1,0 +1,52 @@
+# 价格 vs 均线（price_ma_cross）study 配置（510300，walk-forward）
+#
+# family=trend，specification=price_ma_cross；与双均线交叉 trend_510300.yaml 并排比较。
+# 信号：收盘价上穿 MA(N) 买入、下穿 MA(N) 卖出，次日开盘成交。
+
+family: trend
+specification: price_ma_cross
+
+setup:
+  symbol: "510300"
+  data: "data/510300/etf_daily.csv"
+  capital: 1000000
+  commission: 0.0001        # 佣金万 1
+  min_commission: 0         # 免五
+  slippage: 0.0             # 无滑点
+  stamp_tax: 0.0            # ETF 免印花税
+  benchmark: buy_and_hold
+
+fixed:
+  signal_confirm: close     # 收盘确认
+  fill: next_open           # 次日开盘成交，避开未来函数
+  position: binary          # 持有/空仓两态，无做空/加仓/止损
+  cash_interest: 0.0
+
+# 搜索空间：均线周期 N ∈ {20,60,120}，3 个 trial
+search:
+  periods: [20, 60, 120]
+  ma_type: sma              # min_periods=N 预热
+
+# walk-forward：与双均线 study 完全相同的 6 段，保证可比
+walk_forward:
+  is_years: 5
+  oos_years: 5
+  segments:
+    - {is: ["2012-01-01", "2016-12-31"], oos: ["2017-01-01", "2021-12-31"]}
+    - {is: ["2013-01-01", "2017-12-31"], oos: ["2018-01-01", "2022-12-31"]}
+    - {is: ["2014-01-01", "2018-12-31"], oos: ["2019-01-01", "2023-12-31"]}
+    - {is: ["2015-01-01", "2019-12-31"], oos: ["2020-01-01", "2024-12-31"]}
+    - {is: ["2016-01-01", "2020-12-31"], oos: ["2021-01-01", "2025-12-31"]}
+    - {is: ["2017-01-01", "2021-12-31"], oos: ["2022-01-01", "2026-11-27"]}
+
+selection:
+  fitness: calmar
+  plateau:
+    cv_max: 0.15
+    worst_neighbor_ratio: 0.75
+  dsr:
+    n_trials: 3
+
+locked_baseline:
+  enabled: true
+  from_segment: 0
