@@ -1,0 +1,35 @@
+# 价格穿越均线：510300 / 510050 多区间对比配置
+#
+# 与 walk-forward 不同，这里不做 IS/OOS 划分，而是三段对齐区间并排比较。
+# 复用 src/optionlab/etf/price_ma.py 引擎，不 import 期权模块。
+
+family: trend
+specification: price_ma_cross
+
+setup:
+  symbols: ["510300", "510050"]
+  capital: 1000000          # 每个标的各自独立 100 万，不混算
+  commission: 0.0001        # 佣金万 1
+  min_commission: 0         # 免五
+  slippage: 0.0             # 无滑点
+  stamp_tax: 0.0            # ETF 免印花税
+
+fixed:
+  signal_confirm: close
+  fill: next_open
+  position: binary          # 持有/空仓两态，无做空/加仓/止损
+
+search:
+  periods: [20, 60, 120]
+
+# 三段对齐区间（起止日期对两个标的相同）
+# 覆盖 2830 行（共同日历 2867 行的 98.7%），段间重叠 ≤30%，基准方向三段全互补
+intervals:
+  - {start: "2015-04-07", end: "2020-06-29"}
+  - {start: "2018-12-10", end: "2024-02-06"}
+  - {start: "2022-09-15", end: "2026-11-25"}
+
+# 判断标准（事先定死，避免事后找理由）
+criteria:
+  acceptable_max_drawdown: -0.20
+  require_nonnegative_return: true
