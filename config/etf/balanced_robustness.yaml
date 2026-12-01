@@ -1,0 +1,27 @@
+# 股债平衡稳健性验证：3 比例 × 2 标的 × 3 区间
+#
+# 验证 50/50 季度方案 +5.1% 的再平衡贡献是否稳定，
+# 而非单标的单比例单区间的假阳性。
+
+family: allocation
+specification: balanced_robustness
+
+setup:
+  symbols: ["510300", "510050"]
+  capital: 1000000
+  commission: 0.0001
+  min_commission: 0
+  cash_interest: 0.02
+
+fixed:
+  stock_ratios: [0.40, 0.50, 0.60]
+  rebalance: quarterly          # 季度为主；月度已证略逊，不重复
+
+intervals:
+  - {key: full, start: "2016-12-01", end: "2026-11-27"}   # 近十年
+  - {key: first_half, start: "2016-12-01", end: "2021-11-30"}
+  - {key: second_half, start: "2021-12-01", end: "2026-11-27"}
+
+criteria:
+  min_contribution_positive_rate: 0.67   # 再平衡贡献为正的组合占比至少 2/3
+  min_drawdown_advantage: 0.10           # 相对满仓股票的回撤优势至少 10pp

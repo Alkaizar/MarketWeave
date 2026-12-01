@@ -487,20 +487,69 @@ def build_balance() -> str:
         "</div>"
     )
 
+    robust = load("balanced_robustness.json")
+    robust_section = ""
+    if robust:
+        r_rows = ""
+        for sym in robust["matrix"]:
+            for key, iv in robust["matrix"][sym].items():
+                cell50 = next(c for c in iv["cells"] if c["ratio"] == 0.5)
+                contrib = pct(cell50["contribution"])
+                ddadv = pct(cell50["dd_advantage"])
+                r_rows += (
+                    "<tr><td>" + sym + "</td><td>" + key + "</td>"
+                    '<td class="num">' + str(iv["rows"]) + "</td>"
+                    '<td class="num pos">' + contrib + "</td>"
+                    '<td class="num">' + ddadv + "</td></tr>"
+                )
+        s_rows2 = ""
+        for tag, s in robust["summary"].items():
+            v = robust["verdict"][tag]
+            s_rows2 += (
+                "<tr><td>" + tag + "%</td>"
+                '<td class="num">' + str(s["positive_count"]) + "/" + str(s["n"]) + "</td>"
+                '<td class="num">' + pct(s["mean_contribution"]) + "</td>"
+                '<td class="num">' + pct(s["min_contribution"]) + "</td>"
+                '<td class="num">' + str(s["dd_advantage_pass_count"]) + "/" + str(s["n"]) + "</td>"
+                '<td class="num">' + ("是" if v["pass"] else "否") + "</td></tr>"
+            )
+        robust_section = (
+            '<div class="section"><h2>稳健性验证 '
+            '<span class="en">Robustness · 3×2×3</span></h2>'
+            "<p class=\"hint\">3 比例 × 2 标的 × 3 区间，共 18 组。"
+            "再平衡贡献 = 策略收益 − 同比例买入持有；"
+            "回撤优势 = 策略回撤 − 满仓股票回撤。</p>"
+            '<table><thead><tr><th>标的</th><th>区间</th><th class="num">交易日</th>'
+            '<th class="num">贡献</th><th class="num">回撤优势</th></tr></thead>'
+            "<tbody>" + r_rows + "</tbody></table>"
+            '<div class="panel"><p class="note">'
+            "<b>按比例汇总：</b>再平衡贡献为正的组合数、均值与最差值。"
+            "三个比例全部通过——18/18 组贡献为正、回撤优势均达标。</p>"
+            '<table><thead><tr><th>股票比例</th><th class="num">为正</th>'
+            '<th class="num">平均贡献</th><th class="num">最差贡献</th>'
+            '<th class="num">回撤达标</th><th class="num">稳健</th></tr></thead>'
+            "<tbody>" + s_rows2 + "</tbody></table></div>"
+            '<div class="panel"><p class="note">'
+            "<b>关键观察：</b>十年整体的贡献 +4.1%~+5.1% 明显高于两个五年段"
+            "（+1.1%~+1.9%）。再平衡的价值主要来自跨周期的大幅偏离回归；"
+            "短区间里贡献较小但始终为正，说明这不是单一区间的偶然结果。</p></div></div>"
+        )
+
     method = (
         '<div class="section"><h2>方法边界 '
         '<span class="en">Limitations</span></h2>'
         '<div class="panel"><p class="note">'
         "1. 债券腿用固定年化 2% 理财代替，不含信用风险、申赎限制与利率波动。<br>"
-        "2. 单标的（510300）、单比例（50/50）、单区间（近十年），"
-        "只报描述统计，不做显著性推断。<br>"
+        "2. 现已扩展至 2 标的 × 3 比例 × 3 区间共 18 组压测，"
+        "但两段五年区间有重叠，只报描述统计，不做显著性推断。<br>"
         "3. 再平衡按期末最后一个交易日收盘成交，未计滑点与冲击成本。<br>"
         "4. 2016 年后区间避开 2015 股灾，结果不代表极端行情下的表现。</p></div></div>"
     )
 
     src = (
-        '<div class="src">数据来源：outputs/etf/balanced_510300.json（入库）；'
-        "510300 日线区间 2016-12-01~2026-11-27。所有指标为回测结果，非投资建议。</div>"
+        '<div class="src">数据来源：outputs/etf/balanced_510300.json、'
+        "balanced_robustness.json（入库）；510300/510050 日线区间 "
+        "2016-12-01~2026-11-27。所有指标为回测结果，非投资建议。</div>"
     )
 
     return shell(
@@ -508,11 +557,12 @@ def build_balance() -> str:
         "etf_balance",
         '<div class="kicker">ETF Spot Strategies · Asset Allocation</div>'
         "<h1>股债平衡 · 50/50</h1>"
-        '<div class="deck">股票腿用 510300，债券腿用固定年化 2% 的理财产品代替。'
-        "定期把股票权重恢复到 50%，检验再平衡本身能否创造价值。</div>"
-        '<div class="meta">510300 · 2016-12-01~2026-11-27 · 回测研究，非投资建议</div>'
+        '<div class="deck">股票腿用宽基 ETF，债券腿用固定年化 2% 的理财产品代替。'
+        "定期把股票权重恢复到目标比例，检验再平衡本身能否创造价值——"
+        "并用 18 组压测验证结果是否稳健。</div>"
+        '<div class="meta">510300 / 510050 · 2016-12-01~2026-11-27 · 回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
-        f"{findings}{bench_table}{strat_table}{method}{src}",
+        f"{findings}{bench_table}{strat_table}{robust_section}{method}{src}",
     )
 
 
