@@ -247,17 +247,147 @@ def build_grid() -> str:
     )
 
 
+def build_trend() -> str:
+    dual = load("trend_510300_wf.json")
+    single = load("price_ma_510300_wf.json")
+    multi = load("price_ma_intervals.json")
+
+    kpis = ""
+    if dual:
+        s = dual["summary"]
+        kpis += (
+            '<div class="k"><div class="kl">双均线 OOS 均值</div>'
+            f'<div class="kv neg">{pct(s["oos_mean"])}</div>'
+            '<div class="ks">6 段滚动 · 胜率 '
+            f'{s["oos_win_rate"] * 100:.0f}%</div></div>'
+        )
+    if single:
+        s = single["summary"]
+        kpis += (
+            '<div class="k"><div class="kl">价格穿越 OOS 均值</div>'
+            f'<div class="kv neg">{pct(s["oos_mean"])}</div>'
+            f'<div class="ks">胜率 {s["oos_win_rate"] * 100:.0f}% · '
+            f'平原 {s["plateau_pass_count"]}/6</div></div>'
+        )
+    if multi:
+        vals = [v["mean_excess"] for v in multi["summary"].values()]
+        kpis += (
+            '<div class="k"><div class="kl">多区间平均超额</div>'
+            f'<div class="kv neg">{pct(sum(vals) / len(vals))}</div>'
+            '<div class="ks">6 组合 · 两标的各 3 区间</div></div>'
+        )
+    kpis += (
+        '<div class="k"><div class="kl">重校准净贡献</div>'
+        f'<div class="kv neg">{pct(dual["recalibration"]["gain"]) if dual else "—"}</div>'
+        '<div class="ks">滚动 vs 锁定参数</div></div>'
+    )
+
+    rows = ""
+    if dual:
+        for seg in dual["segments"]:
+            sel = seg["selected"]
+            plateau = (
+                '<td class="num">是</td>'
+                if seg["plateau"]["pass"]
+                else '<td class="num">否</td>'
+            )
+            rows += (
+                "<tr>"
+                f'<td>{seg["segment"]}</td>'
+                f'<td>{seg["oos"][0]}~{seg["oos"][1]}</td>'
+                f'<td>MA{sel["fast"]}/{sel["slow"]}</td>'
+                f'<td class="num {sign_cls(seg["is_metrics"]["calmar"])}">'
+                f'{seg["is_metrics"]["calmar"]:.3f}</td>'
+                f'<td class="num {sign_cls(seg["oos_metrics"]["total_return"])}">'
+                f'{pct(seg["oos_metrics"]["total_return"])}</td>'
+                f'<td class="num">{pct(seg["oos_buy_hold"]["total_return"])}</td>'
+                f"{plateau}</tr>"
+            )
+    table = (
+        '<div class="section"><h2>双均线 walk-forward '
+        '<span class="en">MA Cross · 6 Segments</span></h2>'
+        '<p class="hint">IS 5 年调参 / OOS 5 年验证，逐年推进；每段时间参数独立选定，'
+        "OOS 只验证一次。平原检验 0/6 通过。</p>"
+        '<table><thead><tr><th>段</th><th>OOS 区间</th><th>选中</th>'
+        '<th class="num">IS 卡玛</th><th class="num">OOS 收益</th>'
+        '<th class="num">买入持有</th><th class="num">平原</th></tr></thead>'
+        f"<tbody>{rows}</tbody></table></div>"
+    ) if rows else ""
+
+    multi_rows = ""
+    if multi:
+        for key, v in multi["summary"].items():
+            multi_rows += (
+                "<tr>"
+                f"<td>{key.split('_')[0]}</td>"
+                f"<td>{key.split('_')[-1]}</td>"
+                f'<td class="num">{v["excess_positive_count"]}/{v["n_intervals"]}</td>'
+                f'<td class="num {sign_cls(v["mean_excess"])}">'
+                f'{pct(v["mean_excess"])}</td>'
+                f'<td class="num pos">{pct(v["mean_drawdown_improvement"])}</td>'
+                "</tr>"
+            )
+    multi_table = (
+        '<div class="section"><h2>多区间对比 '
+        '<span class="en">Price × MA · 2 Symbols × 3 Intervals</span></h2>'
+        '<p class="hint">用价格穿越均线，三段对齐区间并排比较；'
+        "超额 = 策略收益 − 买入持有，回撤改善 = 策略回撤 − 基准回撤。</p>"
+        '<table><thead><tr><th>标的</th><th>均线</th>'
+        '<th class="num">超额为正</th><th class="num">平均超额</th>'
+        '<th class="num">回撤改善</th></tr></thead>'
+        f"<tbody>{multi_rows}</tbody></table></div>"
+    ) if multi_rows else ""
+
+    findings = (
+        '<div class="section"><h2>负面结果的价值 '
+        '<span class="en">Why Negative Results Matter</span></h2>'
+        '<div class="finding"><span class="fnum">01</span><div>'
+        '<span class="flag">收益为负</span>'
+        "双均线 OOS 均值 −3.0%、价格穿越 −11.2%，两种趋势规格在 510300 上都没有正超额。"
+        "这不代表实现错误，而是趋势信号在慢牛 + 震荡市中天然滞后。</div></div>"
+        '<div class="finding"><span class="fnum">02</span><div>'
+        '<span class="flag">重校准无效</span>'
+        "按 IS 卡玛逐段重选参数，净贡献 −2.8%；锁定首段 10/60 反而更好。"
+        "频繁重校准把参数追到阶段性噪声上。</div></div>"
+        '<div class="finding"><span class="fnum">03</span><div>'
+        '<span class="flag">回撤改善</span>'
+        "多区间对比中六个组合平均超额全负，但回撤改善全为正（+10~+15pp）——"
+        "趋势策略同样表现为降回撤、不增收益。</div></div>"
+        '<div class="finding"><span class="fnum">04</span><div>'
+        '<span class="flag">标的差异</span>'
+        "510300 上 MA120 有 2/3 段超额为正，510050 三个参数全部 0/3——"
+        "基准方向刻意设计成相反，差异来自标的属性而非市场方向。</div></div>"
+        "</div>"
+    )
+
+    src = (
+        '<div class="src">数据来源：outputs/etf/trend_510300_wf.json、'
+        "price_ma_510300_wf.json、price_ma_intervals.json（不入库）。"
+        "所有指标为回测结果，非投资建议。</div>"
+    )
+
+    return shell(
+        "ETF Funds · Trend",
+        "etf_trend",
+        '<div class="kicker">ETF Spot Strategies · Trend Following</div>'
+        "<h1>趋势跟踪 · 双均线与价格穿越</h1>"
+        '<div class="deck">用 walk-forward 与多区间对比检验趋势族在 510300/510050 上的表现。'
+        "两种规格的收益均为负，如实呈现——负面结果同样约束后续方向。</div>"
+        '<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
+        f'<div class="kpis">{kpis}</div>'
+        f"{findings}{table}{multi_table}{src}",
+    )
+
+
 def main() -> None:
     PAGE_OUT.mkdir(parents=True, exist_ok=True)
-    (PAGE_OUT / "report_etf_overview.html").write_text(
-        build_overview(), encoding="utf-8"
-    )
-    (PAGE_OUT / "report_etf_grid.html").write_text(build_grid(), encoding="utf-8")
-    print(
-        "generated:",
-        PAGE_OUT / "report_etf_overview.html",
-        PAGE_OUT / "report_etf_grid.html",
-    )
+    for name, builder in (
+        ("report_etf_overview.html", build_overview),
+        ("report_etf_grid.html", build_grid),
+        ("report_etf_trend.html", build_trend),
+    ):
+        (PAGE_OUT / name).write_text(builder(), encoding="utf-8")
+        print("generated:", PAGE_OUT / name)
 
 
 if __name__ == "__main__":

@@ -60,3 +60,4 @@ groups:
         pages:
           - {key: etf_overview, label: Overview, file: report_etf_overview.html}
           - {key: etf_grid, label: Grid, file: report_etf_grid.html}
+          - {key: etf_trend, label: Trend, file: report_etf_trend.html}
