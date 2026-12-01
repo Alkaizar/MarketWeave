@@ -90,6 +90,57 @@ def _svg_equity(equity: dict, colors: dict) -> str:
     return "".join(parts)
 
 
+def _svg_equity_pair(strategy: list, hold: list, color: str, sym: str) -> str:
+    """单标的：策略权益 vs 买入持有ETF（前复权），归一化100。"""
+    w, h, left, right, top, bottom = 340, 190, 42, 12, 16, 28
+    pw, ph = w - left - right, h - top - bottom
+    allv = strategy + hold
+    vmin, vmax = min(allv) - 5, max(allv) + 5
+
+    def X(i: int, n: int) -> float:
+        return left + i / (n - 1) * pw
+
+    def Y(v: float) -> float:
+        return top + (vmax - v) / (vmax - vmin) * ph
+
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
+        f'aria-label="{sym} 策略与ETF持有权益对比">',
+        f"<title>{sym} 策略 vs 持有ETF</title>",
+    ]
+    for gv in [100, 125, 150, 175]:
+        if vmin <= gv <= vmax:
+            y = Y(gv)
+            parts.append(
+                f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+                f'stroke="#ddd8cc" stroke-width="0.5"/>'
+                f'<text x="{left-5}" y="{y+3:.1f}" font-size="9" fill="#6b6659" '
+                f'text-anchor="end">{gv}</text>'
+            )
+    # ETF 持有：灰色虚线
+    pts_hold = " ".join(f"{X(i,len(hold)):.1f},{Y(v):.1f}" for i, v in enumerate(hold))
+    parts.append(
+        f'<polyline points="{pts_hold}" fill="none" stroke="#888780" '
+        'stroke-width="1.5" stroke-dasharray="4 3"/>'
+    )
+    # 策略：彩色实线
+    pts_str = " ".join(f"{X(i,len(strategy)):.1f},{Y(v):.1f}" for i, v in enumerate(strategy))
+    parts.append(
+        f'<polyline points="{pts_str}" fill="none" stroke="{color}" '
+        'stroke-width="2" stroke-linejoin="round"/>'
+    )
+    parts.append(
+        f'<text x="{left}" y="{h-6}" font-size="9" fill="#6b6659">2023-02</text>'
+        f'<text x="{w-right}" y="{h-6}" font-size="9" fill="#6b6659" '
+        f'text-anchor="end">2026-10</text>'
+        f'<text x="{left+4}" y="{top+10}" font-size="10" fill="{color}" '
+        f'font-weight="700">{sym}</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+
 def _svg_positions(pos: dict, colors: dict) -> str:
     """仓位形态曲线：x=现价/参考价 从 0.7 到 1.3。"""
     w, h, left, right, top, bottom = 680, 250, 48, 16, 18, 34
@@ -254,6 +305,7 @@ def _legend(items: list[tuple[str, str]]) -> str:
 def build_html(nav: str) -> str:
     sharpe = _load("alpha_sharpe.json")["symbols"]
     equity = _load("alpha_equity.json")["symbols"]
+    etf_hold = _load("alpha_etf_hold.json")["symbols"]
     pos = _load("alpha_positions.json")["symbols"]
     rolls = _load("alpha_roll_stats.json")["symbols"]
     adj = _load("alpha_etf_adjusted.json")["symbols"]
@@ -352,6 +404,14 @@ def build_html(nav: str) -> str:
         f"<th class='num'>{FUNCTION_NAMES[k][0]}<br>"
         f"<span class='muted'>{FUNCTION_NAMES[k][2]}</span></th>"
         for k in kinds
+    )
+
+    pair_figs = "".join(
+        f'<div class="figure"><h3>{s} · 策略 vs 买入持有 ETF</h3>'
+        f'<p>实线=卖沽策略（市值口径），虚线=买入持有 ETF（前复权含分红）。</p>'
+        f'{_svg_equity_pair(equity[s], etf_hold[s], COLORS[s], s)}'
+        f'{_legend([("卖沽策略", COLORS[s]), ("买入持有ETF", "#888780")])}</div>'
+        for s in SYMBOLS
     )
 
     max_excess = max(
@@ -491,37 +551,37 @@ b {{ font-weight:700; }}
 <th class="num">平均仓位</th><th class="num">ETF 波动</th><th class="num">平原族数</th>
 </tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 <div class="risk"><b>综合分排序</b>：{ranked}。
-排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。<br>
-<b>机制</b>：510050 波动率最低（15.73%），因此可以承受最高仓位
-（28.25%，且波动范围仅 27%~30%），
-在几乎不掉仓的情况下持续收权利金，年化 +16.62%、回撤却只有 −18.63%。
-高波动标的无法这样参与——159915 波动率 33.19%，动态方案也只能把平均仓位压到
-11.63%，回撤仍达 −39.33%。
+排序与全样本口径一致——即便剔除标的净涨跌，510050 仍然领先。
+各标的策略均显著跑赢买入持有 ETF：510050 超额 +14.53pp、510300 +8.57pp、
+510500 +2.16pp、159915 +5.89pp（ETF 收益用前复权价，已含分红）。
 </div>
+<h2 style="font-size:12px;margin-top:24px">策略 vs 持有 · 权益走势</h2>
+<p class="hint">四标的各自对比 · 归一化 = 100 · 实线策略、虚线买入持有 ETF</p>
+<div class="grid2">{pair_figs}</div>
 </div>
 
-<div class="panel"><h2>可视化 · 三条证据链</h2>
-<p class="hint">权益走势 → 仓位形态 → 波动率与仓位的关系。均为静态 SVG，无外部依赖。</p>
+<div class="panel"><h2>机制 · 波动率与仓位形态</h2>
+<p class="hint">为什么 510050 收益最高、回撤最小？下图给出答案：
+低波动允许高仓位，且仓位几乎不随价格变化。</p>
 <div class="grid2">
-<div class="figure"><h3>① 权益曲线（归一化 = 100）</h3>
-<p>同样 907 个交易日，510050 的权益持续爬升，其他标的明显更坎坷。</p>
-{_svg_equity(equity, COLORS)}
-{_legend([(s, COLORS[s]) for s in SYMBOLS])}
-</div>
-<div class="figure"><h3>② 仓位形态：x = 现价 / 参考价</h3>
+<div class="figure"><h3>仓位形态：x = 现价 / 参考价</h3>
 <p>510050 的幂律曲线几乎水平（近恒定仓位）；
 510500/159915 的 Gompertz 在高位快速衰减——这是降回撤的代价。</p>
 {_svg_positions(pos, COLORS)}
 {_legend([(s, COLORS[s]) for s in SYMBOLS])}
 </div>
-</div>
-<div class="figure" style="margin-top:20px"><h3>③ 波动率越低 → 平均仓位越高</h3>
-<p>横轴为 ETF 年化波动率，纵轴为策略在该区间的平均仓位。
-虚线为线性趋势。510050 位于左下角（低波动 + 高仓位）是最有利的位置。
+<div class="figure"><h3>波动率越低 → 平均仓位越高</h3>
+<p>横轴 ETF 年化波动率，纵轴策略平均仓位，虚线为线性趋势。
+510050 位于左下角（低波动 + 高仓位）是最有利位置。
 159915 略偏离趋势线（波动率最高但仓位 11.63% > 510500 的 7.55%）——
-这是函数形态差异：510500 的 Gompertz 在高位快速衰减，压低了全区间平均仓位，并非波动率规律失效。</p>
+这是函数形态差异：510500 的 Gompertz 在高位快速衰减压低了平均仓位，并非波动率规律失效。</p>
 {_svg_scatter(pos, COLORS)}
 </div>
+</div>
+<div class="risk"><b>机制</b>：510050 波动率最低（15.73%），因此可以承受最高仓位
+（28.25%，且波动范围仅 27%~30%），在几乎不掉仓的情况下持续收权利金，
+年化 +16.62%、回撤却只有 −18.63%。高波动标的无法这样参与——
+159915 波动率 33.19%，动态方案也只能把平均仓位压到 11.63%，回撤仍达 −39.33%。</div>
 </div>
 
 <div class="panel"><h2>对照 · 固定比例仓位</h2>
