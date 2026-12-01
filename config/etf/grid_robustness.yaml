@@ -1,0 +1,33 @@
+# 固定起点极值网格稳健性验证：3 格数 × 2 标的 × 3 区间
+#
+# 验证区间3 的 +3.6% 真实增量是否稳定——与股债平衡同样的压测标准。
+
+family: grid
+specification: grid_fixed_start_robustness
+
+setup:
+  symbols: ["510300", "510050"]
+  capital: 1000000
+  commission: 0.0001
+  min_commission: 0
+  slippage: 0.0
+  stamp_tax: 0.0
+  cash_interest: 0.02
+
+fixed:
+  lookback: 1000            # 固定起点极值窗口，两标的在各区间起点均满足预热
+  grids: [15, 20, 25]
+  sizing: equal_amount      # 主力仓位；等份额/金字塔已在单区间验证为次优
+  init_position: 0.50
+  trigger: close_cross
+  fill: close
+  on_breakout: hold
+
+intervals:
+  - {key: full, start: "2016-12-01", end: "2026-11-27"}
+  - {key: first_half, start: "2016-12-01", end: "2021-11-30"}
+  - {key: second_half, start: "2021-12-01", end: "2026-11-27"}
+
+criteria:
+  min_positive_rate: 0.67   # grid_alpha 为正的组合占比至少 2/3
+  min_mean_alpha: 0.0       # 平均真实增量须为正

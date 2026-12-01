@@ -123,9 +123,15 @@ def yearly_breakdown(res: dict, df: pd.DataFrame) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None, help="仅跑前 N 段（冒烟测试）")
+    ap.add_argument("--symbol", default=None, help="标的，默认读配置；如 510050")
     args = ap.parse_args()
 
-    cfg = yaml.safe_load(CFG_PATH.read_text(encoding="utf-8"))
+    cfg_path = CFG_PATH
+    out_path = OUT_PATH
+    if args.symbol:
+        cfg_path = PROJECT_ROOT / "config" / "etf" / f"trend_{args.symbol}.yaml"
+        out_path = PROJECT_ROOT / "outputs" / "etf" / f"trend_{args.symbol}_wf.json"
+    cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     su = cfg["setup"]
     setup = Setup(
         symbol=su["symbol"],
@@ -299,8 +305,8 @@ def main() -> None:
         "locked_baseline": locked_cmp,
         "segments": all_segments,
     }
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(
@@ -311,7 +317,7 @@ def main() -> None:
                 "oos_worst": round(summary["oos_worst"], 4),
                 "win_rate": round(summary["oos_win_rate"], 4),
                 "recalibration_gain": round(recal["gain"], 4),
-                "out": str(OUT_PATH),
+                "out": str(out_path),
             },
             ensure_ascii=False,
             indent=2,

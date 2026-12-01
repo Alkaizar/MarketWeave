@@ -112,23 +112,35 @@ def build_overview() -> str:
     ) if rows else ""
 
     findings = (
-        '<div class="section"><h2>核心结论 <span class="en">Findings</span></h2>'
+        '<div class="section"><h2>三策略状态 <span class="en">Strategy Status</span></h2>'
+        '<table><thead><tr><th>策略</th><th>证据</th><th class="num">结论</th>'
+        "<th>说明</th></tr></thead><tbody>"
+        "<tr><td><b>网格 Grid</b></td><td>18 组压测</td>"
+        '<td class="num pos">正 alpha</td>'
+        "<td>固定起点极值边界，扣息后增量全为正；格数越多越大</td></tr>"
+        "<tr><td><b>股债平衡 Balance</b></td><td>18 组压测</td>"
+        '<td class="num pos">正贡献</td>'
+        "<td>50/50 季度再平衡，贡献 +1%~+5%，回撤优势稳定</td></tr>"
+        "<tr><td><b>趋势 Trend</b></td><td>两标的各 6 段 + 多区间</td>"
+        '<td class="num neg">负超额</td>'
+        "<td>双均线/价格穿越均不稳定为正，结论跨标的稳健</td></tr>"
+        "</tbody></table>"
+        '<p class="note">三个策略都经过多组合压测，不再依赖单区间结果；'
+        "区间有重叠，均只报描述统计、不做显著性推断。</p></div>"
+        '<div class="section"><h2>方法论结论 <span class="en">Method Notes</span></h2>'
         '<div class="finding"><span class="fnum">01</span><div>'
-        '<span class="flag good">首次正 alpha</span>'
-        '固定起点极值网格在两标的的等金额仓位上，扣除 2% 计息后真实增量为 +3.6% / +3.1%，'
-        "是本系列唯一出现正向超额的组合。</div></div>"
+        '<span class="flag good">扣息对照</span>'
+        "任何收益假设（如 2% 计息）都必须设无策略动作的对照组。"
+        "含计息版表面超额 +2%~+4.5%，扣除后网格一度全为负——"
+        "不做这一步会把假设收益误算成 alpha。</div></div>"
         '<div class="finding"><span class="fnum">02</span><div>'
-        '<span class="flag">单区间</span>'
-        "该结果仅来自 2022–2026 一段，按事先约定不做稳健性推断；"
-        "不能据此认定策略普遍有效。</div></div>"
+        '<span class="flag">边界口径</span>'
+        "同为 1000 日极值，月度滚动边界每段仅 2–7 笔交易、增量为负；"
+        "固定起点锁定边界后 195–239 笔、增量转正。格线稳定是触发充分的关键。</div></div>"
         '<div class="finding"><span class="fnum">03</span><div>'
-        '<span class="flag">计息陷阱</span>'
-        "20 格含计息版表面超额 +2%~+4.5%，但扣除计息后网格增量为负——"
-        "任何收益假设都必须设无策略动作的对照组，否则会把假设收益误算成 alpha。</div></div>"
-        '<div class="finding"><span class="fnum">04</span><div>'
-        '<span class="flag">一致结论</span>'
-        "网格、双均线、价格穿越均线在 510300/510050 上普遍表现为降回撤、不增收益；"
-        "多区间对比中六个组合平均超额全为负。</div></div>"
+        '<span class="flag">降回撤 ≠ 增收益</span>'
+        "趋势策略六组合平均超额全负但回撤改善全为正；"
+        "网格和股债平衡则同时做到正增量与降回撤，靠的是机制而非方向预测。</div></div>"
         "</div>"
     )
 
@@ -143,6 +155,9 @@ def build_overview() -> str:
         "etf_overview",
         '<div class="kicker">ETF Spot Strategies · Research Overview</div>'
         "<h1>ETF 现货策略 · 回测总览</h1>"
+        '<div class="grade mixed"><span class="gl">证据等级 · 已分层</span>'
+        '<span class="gd">网格与股债平衡经 18 组压测为正；趋势两标的稳健为负。'
+        "三者均不做显著性推断。</span></div>"
         '<div class="deck">在沪深300与上证50ETF上，系统检验网格、趋势跟踪与仓位再平衡类策略。'
         "以扣息后的真实增量为判断核心，避免把资金收益误算成策略能力。</div>"
         f'<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
@@ -216,20 +231,65 @@ def build_grid() -> str:
             "格线稳定是触发充分的关键——边界频繁漂移会让价格很少穿越格线。</p></div></div>"
         )
 
+    robust = load("grid_robustness.json")
+    robust_section = ""
+    if robust:
+        r_rows = ""
+        for sym in robust["matrix"]:
+            for key, iv in robust["matrix"][sym].items():
+                for c in iv["cells"]:
+                    r_rows += (
+                        "<tr><td>" + sym + "</td><td>" + key + "</td>"
+                        '<td class="num">' + str(c["grids"]) + "</td>"
+                        '<td class="num pos">' + pct(c["grid_alpha"]) + "</td>"
+                        '<td class="num">' + pct(c["dd_improvement"]) + "</td>"
+                        '<td class="num">' + str(c["trades"]) + "</td></tr>"
+                    )
+        s_rows2 = ""
+        for tag, s in robust["summary"].items():
+            v = robust["verdict"][tag]
+            s_rows2 += (
+                "<tr><td>" + tag + " 格</td>"
+                '<td class="num">' + str(s["positive_count"]) + "/" + str(s["n"]) + "</td>"
+                '<td class="num">' + pct(s["mean_alpha"]) + "</td>"
+                '<td class="num">' + pct(s["min_alpha"]) + "</td>"
+                '<td class="num">' + str(s["min_trades"]) + "</td>"
+                '<td class="num">' + ("是" if v["pass"] else "否") + "</td></tr>"
+            )
+        robust_section = (
+            '<div class="section"><h2>稳健性验证 '
+            '<span class="en">Robustness · 3×2×3</span></h2>'
+            "<p class=\"hint\">3 格数 × 2 标的 × 3 区间，共 18 组；"
+            "grid_alpha = 策略收益 − 半仓持有+2%计息。</p>"
+            '<table><thead><tr><th>标的</th><th>区间</th><th class="num">格数</th>'
+            '<th class="num">真实增量</th><th class="num">回撤改善</th>'
+            '<th class="num">交易</th></tr></thead>'
+            "<tbody>" + r_rows + "</tbody></table>"
+            '<div class="panel"><p class="note">'
+            "<b>按比例汇总：</b>18 组真实增量全部为正；格数越多 alpha 越大"
+            "（15 格均值 +4.0%、20 格 +5.1%、25 格 +6.5%），"
+            "但交易次数也同步上升（最少 178 / 240 / 317 笔）。</p>"
+            '<table><thead><tr><th>格数</th><th class="num">为正</th>'
+            '<th class="num">平均增量</th><th class="num">最差增量</th>'
+            '<th class="num">最少交易</th><th class="num">稳健</th></tr></thead>'
+            "<tbody>" + s_rows2 + "</tbody></table></div></div>"
+        )
+
     method = (
         '<div class="section"><h2>方法边界 <span class="en">Limitations</span></h2>'
         '<div class="panel"><p class="note">'
-        "1. 仅一段区间、两个标的，按事先约定只报描述统计，不做显著性推断。<br>"
+        "1. 现已扩展至 2 标的 × 3 格数 × 3 区间共 18 组压测，"
+        "但区间有重叠，只报描述统计，不做显著性推断。<br>"
         "2. 1000 日极值边界宽度 58%–66%，每格约 2.6%–3.3%；区间过宽时交易会稀疏，"
         "短周期与长周期各有适用行情。<br>"
         "3. 2% 计息为假设收益，已通过半仓持有对照组扣除，不代表真实产品收益。<br>"
         "4. 金字塔仓位在 510300 上真实增量 −5.7%，下跌段弹药消耗过快。<br>"
-        "5. 产物 JSON 不入库，CI/Pages 无法重建本页；当前为本地生成版本。</p></div></div>"
+        "5. 格数越多 alpha 越大，但手续费与冲击成本也随交易次数上升，未计后者。</p></div></div>"
     )
 
     src = (
         '<div class="src">数据来源：outputs/etf/grid_fixed_start.json、'
-        'grid_extreme.json（不入库）；'
+        "grid_extreme.json、grid_robustness.json（入库）；"
         "510050 日线已补数至 2005-02-23。所有指标为回测结果，非投资建议。</div>"
     )
 
@@ -238,12 +298,15 @@ def build_grid() -> str:
         "etf_grid",
         '<div class="kicker">ETF Spot Strategies · Grid Trading</div>'
         "<h1>网格交易 · 固定起点极值边界</h1>"
+        '<div class="grade strong"><span class="gl">证据等级 · 已验证</span>'
+        '<span class="gd">18 组压测（3 格数 × 2 标的 × 3 区间）真实增量全为正；'
+        "但区间有重叠，仅作描述性证据。</span></div>"
         '<div class="deck">用区间起点前 1000 个交易日的最高/最低价锁定网格边界，'
         "中枢取上下界中点，20 格均分；月内格线固定，收盘价穿越触发。</div>"
         '<div class="meta">510300 / 510050 · 区间 2022-09-15~2026-11-25 · '
         '回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
-        f"{table}{contrast}{method}{src}",
+        f"{table}{contrast}{robust_section}{method}{src}",
     )
 
 
@@ -281,6 +344,40 @@ def build_trend() -> str:
         f'<div class="kv neg">{pct(dual["recalibration"]["gain"]) if dual else "—"}</div>'
         '<div class="ks">滚动 vs 锁定参数</div></div>'
     )
+
+    dual50 = load("trend_510050_wf.json")
+
+    # 结论矩阵：两标的并列，看负收益是否跨标的稳定
+    matrix = ""
+    if dual and dual50:
+        s300, s50 = dual["summary"], dual50["summary"]
+        matrix = (
+            '<div class="section"><h2>结论矩阵 '
+            '<span class="en">Cross-Symbol Summary</span></h2>'
+            '<p class="hint">双均线 walk-forward 在两标的上的对照；'
+            "OOS 段间重叠 4 年，非独立样本。</p>"
+            '<table><thead><tr><th>指标</th><th class="num">510300</th>'
+            '<th class="num">510050</th></tr></thead><tbody>'
+            "<tr><td>OOS 收益均值</td>"
+            '<td class="num neg">' + pct(s300["oos_mean"]) + "</td>"
+            '<td class="num neg">' + pct(s50["oos_mean"]) + "</td></tr>"
+            "<tr><td>OOS 收益中位数</td>"
+            '<td class="num">' + pct(s300["oos_median"]) + "</td>"
+            '<td class="num">' + pct(s50["oos_median"]) + "</td></tr>"
+            "<tr><td>最差段</td>"
+            '<td class="num neg">' + pct(s300["oos_worst"]) + "</td>"
+            '<td class="num neg">' + pct(s50["oos_worst"]) + "</td></tr>"
+            "<tr><td>胜率</td>"
+            '<td class="num">' + f"{s300['oos_win_rate'] * 100:.0f}%" + "</td>"
+            '<td class="num">' + f"{s50['oos_win_rate'] * 100:.0f}%" + "</td></tr>"
+            "<tr><td>平原检验通过</td>"
+            '<td class="num">' + f"{s300['plateau_pass_count']}/6" + "</td>"
+            '<td class="num">' + f"{s50['plateau_pass_count']}/6" + "</td></tr>"
+            "<tr><td>重校准净贡献</td>"
+            '<td class="num neg">' + pct(dual["recalibration"]["gain"]) + "</td>"
+            '<td class="num neg">' + pct(dual50["recalibration"]["gain"]) + "</td></tr>"
+            "</tbody></table></div>"
+        )
 
     rows = ""
     if dual:
@@ -342,9 +439,10 @@ def build_trend() -> str:
         '<div class="section"><h2>负面结果的价值 '
         '<span class="en">Why Negative Results Matter</span></h2>'
         '<div class="finding"><span class="fnum">01</span><div>'
-        '<span class="flag">收益为负</span>'
-        "双均线 OOS 均值 −3.0%、价格穿越 −11.2%，两种趋势规格在 510300 上都没有正超额。"
-        "这不代表实现错误，而是趋势信号在慢牛 + 震荡市中天然滞后。</div></div>"
+        '<span class="flag">两标的均为负</span>'
+        "双均线 OOS 均值 510300 −3.0%、510050 −14.8%；价格穿越 −11.2%。"
+        "换标的后负收益更显著，排除了单标的偶然性——"
+        "趋势信号在慢牛 + 震荡市中天然滞后。</div></div>"
         '<div class="finding"><span class="fnum">02</span><div>'
         '<span class="flag">重校准无效</span>'
         "按 IS 卡玛逐段重选参数，净贡献 −2.8%；锁定首段 10/60 反而更好。"
@@ -362,8 +460,8 @@ def build_trend() -> str:
 
     src = (
         '<div class="src">数据来源：outputs/etf/trend_510300_wf.json、'
-        "price_ma_510300_wf.json、price_ma_intervals.json（不入库）。"
-        "所有指标为回测结果，非投资建议。</div>"
+        "trend_510050_wf.json、price_ma_510300_wf.json、"
+        "price_ma_intervals.json（入库）。所有指标为回测结果，非投资建议。</div>"
     )
 
     return shell(
@@ -371,11 +469,14 @@ def build_trend() -> str:
         "etf_trend",
         '<div class="kicker">ETF Spot Strategies · Trend Following</div>'
         "<h1>趋势跟踪 · 双均线与价格穿越</h1>"
+        '<div class="grade mixed"><span class="gl">证据等级 · 稳定为负</span>'
+        '<span class="gd">两标的各 6 段 walk-forward 加多区间对比，'
+        "结论一致指向负超额；负面结果同样有参考价值。</span></div>"
         '<div class="deck">用 walk-forward 与多区间对比检验趋势族在 510300/510050 上的表现。'
         "两种规格的收益均为负，如实呈现——负面结果同样约束后续方向。</div>"
         '<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
-        f"{findings}{table}{multi_table}{src}",
+        f"{findings}{matrix}{table}{multi_table}{src}",
     )
 
 
@@ -557,6 +658,9 @@ def build_balance() -> str:
         "etf_balance",
         '<div class="kicker">ETF Spot Strategies · Asset Allocation</div>'
         "<h1>股债平衡 · 50/50</h1>"
+        '<div class="grade strong"><span class="gl">证据等级 · 已验证</span>'
+        '<span class="gd">18 组压测（3 比例 × 2 标的 × 3 区间）再平衡贡献全为正；'
+        "单区间结论已扩展验证。</span></div>"
         '<div class="deck">股票腿用宽基 ETF，债券腿用固定年化 2% 的理财产品代替。'
         "定期把股票权重恢复到目标比例，检验再平衡本身能否创造价值——"
         "并用 18 组压测验证结果是否稳健。</div>"
