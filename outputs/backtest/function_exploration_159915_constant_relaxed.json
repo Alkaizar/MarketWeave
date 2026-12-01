@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "window": {
+      "start": "20230201",
+      "end": "20261029"
+    },
+    "formula_ref": 2.1695,
+    "dd_limit": 1.0,
+    "dd_limit_relaxed": true,
+    "note": "159915固定比例对照：回撤硬约束下无可行解，放宽至1.0后计算；不用于主方案"
+  },
+  "result": {
+    "kind": "constant",
+    "feasible": false,
+    "runs": []
+  }
+}

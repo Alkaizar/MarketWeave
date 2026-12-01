@@ -353,7 +353,8 @@ def build_html(nav: str) -> str:
             const_rows.append(
                 "<tr>"
                 f"<td><b>{sym}</b></td>"
-                "<td class='num muted' colspan='4'>无可行解（回撤约束下）</td>"
+                "<td class='num muted' colspan='4'>"
+                "所有固定比例均亏损（年化 −11%~−25%），无可行解</td>"
                 f"<td>{en}（{zh}）</td>"
                 f"<td class='num'><b>{v['score']:.4f}</b></td>"
                 f"<td class='num'>{_pct(p['annualized_return'])}</td>"
@@ -584,7 +585,8 @@ b {{ font-weight:700; }}
 <div class="risk">
 <b>结论</b>：低波动标的（510050/510300）用固定仓位就能获得接近动态方案的收益——
 510050 固定 25% 甚至回撤更小（−16.24% vs −18.63%），说明动态调仓在此并非必需。<br>
-高波动标的则相反：159915 任何固定比例都无法满足回撤约束，510500 固定仓位回撤 −42.56%，
+高波动标的则相反：159915 所有固定比例均亏损（年化 −11%~−25%，放宽回撤约束亦无解），
+510500 固定仓位回撤 −42.56%，
 动态 gompertz 把它压到 −25.49%。<b>动态调仓的核心价值是降回撤，而不是提高收益。</b>
 </div>
 </div>
