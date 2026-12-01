@@ -49,6 +49,11 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 **手动验证**：2026-11-29 首次 `workflow_dispatch` 运行，9 步全部 success，
 并成功提交 `chore: 更新当前持仓建议`。
 
+**自动调度记录**：新建 workflow 的 schedule 有注册延迟——2026-12-01 首次自动触发（run #3，
+08:33 UTC，晚于 cron 设定 18:18 UTC，属 GitHub 调度延迟），12 步全部 success。数据无变化时
+提交步骤走「建议无变化，跳过提交」分支，不产生新 commit——预期行为。若数据与仓库已有内容
+一致，不产生新 commit 是正常的；等下一交易日有新行情才会更新 advice 并触发 Pages 重建。
+
 ## 存储位置与内容
 
 全部在 GitHub 仓库，不需要本地推送：
