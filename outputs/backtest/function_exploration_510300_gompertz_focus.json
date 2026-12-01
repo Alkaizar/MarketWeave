@@ -1,0 +1,208 @@
+{
+  "meta": {
+    "window": {
+      "start": "20230201",
+      "end": "20261029"
+    },
+    "formula_ref": 4.011,
+    "selection_logic": "v2_plateau_first",
+    "ranges": {
+      "gompertz": {
+        "c": [
+          0.3,
+          0.7,
+          0.1
+        ],
+        "b": [
+          1.0,
+          4.0,
+          0.5
+        ],
+        "lambda": [
+          2.0,
+          10.0,
+          1.0
+        ],
+        "x0": [
+          1.0,
+          1.2,
+          0.05
+        ]
+      }
+    },
+    "starts": [
+      {
+        "c": 0.5,
+        "b": 3.0,
+        "lambda": 8.0,
+        "x0": 1.1
+      },
+      {
+        "c": 0.4,
+        "b": 2.0,
+        "lambda": 5.0,
+        "x0": 1.05
+      },
+      {
+        "c": 0.6,
+        "b": 3.5,
+        "lambda": 10.0,
+        "x0": 1.15
+      },
+      {
+        "c": 0.5,
+        "b": 1.5,
+        "lambda": 3.0,
+        "x0": 1.0
+      }
+    ],
+    "note": "510300 专门 gompertz 高位快减网格；不改变主方案"
+  },
+  "result": {
+    "kind": "gompertz",
+    "feasible": true,
+    "params": {
+      "c": 0.7,
+      "b": 3.0,
+      "lambda": 8.0,
+      "x0": 1.1
+    },
+    "score": 0.542295,
+    "perf": {
+      "annualized_return": 0.088243,
+      "max_drawdown": -0.266235,
+      "calmar_ratio": 0.3314,
+      "total_trades": 46
+    },
+    "n_params": 4,
+    "plateau": false,
+    "neighbor_cv": 0.6151,
+    "neighbor_worst_score": 0.0,
+    "neighbor_over_limit": false,
+    "neighbors": [
+      {
+        "param": "c",
+        "delta": -0.1,
+        "score": 0.524447,
+        "dd": -0.25803,
+        "over_limit": false
+      },
+      {
+        "param": "b",
+        "delta": -0.5,
+        "score": 0.15002,
+        "dd": -0.404037,
+        "over_limit": false
+      },
+      {
+        "param": "b",
+        "delta": 0.5,
+        "score": 0.522997,
+        "dd": -0.257927,
+        "over_limit": false
+      },
+      {
+        "param": "lambda",
+        "delta": -1.0,
+        "score": 0.525254,
+        "dd": -0.258725,
+        "over_limit": false
+      },
+      {
+        "param": "lambda",
+        "delta": 1.0,
+        "score": 0.168291,
+        "dd": -0.391209,
+        "over_limit": false
+      },
+      {
+        "param": "x0",
+        "delta": -0.05,
+        "score": 0.506787,
+        "dd": -0.20768,
+        "over_limit": false
+      },
+      {
+        "param": "x0",
+        "delta": 0.05,
+        "score": 0.0,
+        "dd": -0.37508,
+        "over_limit": false
+      }
+    ],
+    "runs": [
+      {
+        "start": 0,
+        "params": {
+          "c": 0.7,
+          "b": 3.0,
+          "lambda": 8.0,
+          "x0": 1.1
+        },
+        "score": 0.542295,
+        "rounds": 2,
+        "neighbor_cv": 0.615122,
+        "neighbor_worst_score": 0.0,
+        "plateau": false
+      },
+      {
+        "start": 1,
+        "params": {
+          "c": 0.7,
+          "b": 1.5,
+          "lambda": 5.0,
+          "x0": 1.05
+        },
+        "score": 0.533295,
+        "rounds": 2,
+        "neighbor_cv": 0.748098,
+        "neighbor_worst_score": 0.0,
+        "plateau": false
+      },
+      {
+        "start": 3,
+        "params": {
+          "c": 0.7,
+          "b": 1.5,
+          "lambda": 6.0,
+          "x0": 1.0
+        },
+        "score": 0.529418,
+        "rounds": 2,
+        "neighbor_cv": 0.579315,
+        "neighbor_worst_score": 0.0,
+        "plateau": false
+      },
+      {
+        "start": 4,
+        "params": {
+          "c": 0.5,
+          "b": 1.0,
+          "lambda": 10.0,
+          "x0": 1.0
+        },
+        "score": 0.538398,
+        "rounds": 2,
+        "neighbor_cv": 0.672861,
+        "neighbor_worst_score": 0.0,
+        "plateau": false
+      },
+      {
+        "start": 5,
+        "params": {
+          "c": 0.4,
+          "b": 4.0,
+          "lambda": 9.0,
+          "x0": 1.2
+        },
+        "score": 0.540804,
+        "rounds": 2,
+        "neighbor_cv": 0.448162,
+        "neighbor_worst_score": 0.0,
+        "plateau": false
+      }
+    ],
+    "selection_reason": "all_spikes_fallback",
+    "n_evaluations": 148
+  }
+}
