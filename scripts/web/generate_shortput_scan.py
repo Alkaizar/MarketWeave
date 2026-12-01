@@ -22,6 +22,7 @@ for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DI
         sys.path.insert(0, str(_d))
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
+import tune_function as tf  # noqa: E402  调参网格真相源
 from generate_report import FAVICON, NAV_CSS, build_nav  # noqa: E402
 from universe import registry_symbols  # noqa: E402  标的有序真相源
 
@@ -31,6 +32,13 @@ LEDGER = BT / "trial_ledger.json"
 OUTPUT = BT / "report_fit.html"
 # 标的顺序唯一真相源：注册表（与首页、总览页、导航共用）
 SYMBOL_ORDER = tuple(registry_symbols())
+
+# 中文函数名 → 引擎 formula_type（用于从调参脚本读真实网格）
+NAME_TO_TYPE = {
+    "常数": "constant", "反比例": "reciprocal", "有理": "rational",
+    "指数": "exponential", "幂律": "power", "Logistic": "logistic",
+    "Gompertz": "gompertz", "Probit": "probit",
+}
 
 
 def evidence_path(sym: str, registry: dict) -> Path:
@@ -184,10 +192,22 @@ def build_html() -> str:
             f"<tr><td>{name}</td><td class='code'>{formula}</td>"
             f"<td>{params}</td><td>{shape}</td></tr>"
         )
+        # 调参网格：从 tune_function.RANGES 读真实值，不硬编码
+        ftype = NAME_TO_TYPE.get(name, "")
+        rng = tf.RANGES.get(ftype)
+        if rng:
+            grid_txt = " · ".join(
+                f"{pk} {v[0]}~{v[1]}（步长 {v[2]}）" for pk, v in rng.items()
+            )
+        elif ftype == "reciprocal":
+            grid_txt = "历史兼容，无函数化调参网格"
+        else:
+            grid_txt = "—"
         detail_cards.append(
             "<div class='fn-card'>"
             f"<div class='fn-head'><b>{name}</b><span class='fn-usage'>{usage}</span></div>"
-            f"<p>{detail}</p></div>"
+            f"<p>{detail}</p>"
+            f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div>"
         )
     detail_html = (
         "<div class='fn-grid'>" + "".join(detail_cards) + "</div>"
@@ -203,6 +223,16 @@ def build_html() -> str:
         "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
         "<th>形状 / 用途</th></tr></thead><tbody>"
         + "".join(lib_rows) + "</tbody></table>"
+        "<h3 class='fn-sub'>调参流程 · 怎么找到这些参数</h3>"
+        "<div class='fn-card' style='margin-bottom:14px'><p>"
+        "每个函数独立调参：多起点坐标下降（4 个起点，每轮逐参数全域扫描，最多 20 轮收敛），"
+        "在预设网格内按拟合分 score = g(r)×h(dd) 取最优；"
+        "再对最优参数每个维度 ±1 步长扰动做平原检验——"
+        "要求邻域 CV &lt; 0.15、最差邻居分 ≥ 最优×75%、且邻域回撤不越 −50% 缓冲带。"
+        "高分但邻域暴跌者判为孤峰、不予采纳。"
+        "以下各卡片列出该函数实际使用的网格范围与步长；"
+        "588000 另用陡峭 S 型定向网格（λ 8~30、x₀ 锁中位数附近），属特殊探索，见其卡片说明。"
+        "</p></div>"
         "<h3 class='fn-sub'>逐个函数 · 参数怎么读</h3>"
         + detail_html
         + "<p class='hint' style='margin-top:14px'><b>被否候选</b>："
@@ -356,6 +386,8 @@ def build_html() -> str:
   .fn-usage {{ font-size:10px; color:var(--muted); text-align:right; }}
   .fn-card p {{ font-family:Arial,sans-serif; font-size:11px; line-height:1.7;
     color:var(--muted); margin:0; }}
+  .fn-grid-line {{ margin-top:6px !important; padding-top:6px;
+    border-top:0.5px solid var(--rule); color:var(--ink) !important; }}
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
 * {{ box-sizing:border-box; }}
 body {{ margin:0; background:var(--paper); color:var(--ink); font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif; }}
