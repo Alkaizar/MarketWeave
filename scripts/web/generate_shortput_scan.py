@@ -168,6 +168,7 @@ def build_html() -> str:
         (PROJECT_ROOT / "config" / "options" / "strategy_registry.yaml").read_text(encoding="utf-8")
     )
     fit_rows = []
+    chosen_funcs: list[str] = []
     for sym in SYMBOL_ORDER:
         s = report["symbols"][sym]
         pk = s["primary"]
@@ -177,6 +178,7 @@ def build_html() -> str:
         )
         p = variant["params"]
         ftype = p["strategy.dynamic_floor.formula_type"]
+        chosen_funcs.append(f"{sym} {ftype}")
         fdef = next((x for x in FUNCTION_LIBRARY if x[0].lower() == ftype), None)
         params = ", ".join(
             f"{k.replace('formula_', '')}={v}"
@@ -240,7 +242,7 @@ def build_html() -> str:
     if func_rows:
         func_html = (
             "<div class='section'><h2>函数化参数平原 · 当前主方案</h2>"
-            "<p class='hint'>2026-11-30 四标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
+            f"<p class='hint'>2026-11-30 {len(SYMBOL_ORDER)} 标的已全部函数化。每函数在最优参数每个维度 ±1 步长扰动，"
             "要求邻域 CV &lt; 0.15 且最差邻居 ≥ 最优×75%，中心点与邻域回撤均 ≥ −50%。"
             "下表为各组实际结果——当前主方案均为平原，不是孤峰。</p>"
             "<table><thead><tr><th>标的</th><th>函数族</th><th class='num'>邻域 CV</th>"
@@ -322,7 +324,7 @@ td {{ border-bottom:1px solid var(--rule); padding:10px 8px; }}
   <div class="kicker">Short Put Model Specification · Function Fitting</div>
   <h1>卖沽 · 拟合</h1>
   <div class="lede">仓位函数怎么定、为什么这么定。先列函数库定义与当前拟合结果，再给验证证据——参数平原、多重检验校正（DSR）、方向性对照。</div>
-  <div class="takeaway"><strong>一句话</strong>：四标的均以平原合格的连续函数为方案（159915/510050 gompertz、510300 logistic、510500 probit），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
+  <div class="takeaway"><strong>一句话</strong>：{len(SYMBOL_ORDER)} 标的均以平原合格的连续函数为方案（{'、'.join(chosen_funcs)}），均为平原、回撤约束内。离散档位方案已全面移除；下方「拟合验证」节的 DSR 与方向对照用于佐证选择的稳健性。</div>
 {library_html}
 {result_html}
   <div class="section"><h2>拟合验证 · 参数平原与稳健性</h2>

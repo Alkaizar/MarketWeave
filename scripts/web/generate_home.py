@@ -213,8 +213,8 @@ def build_html() -> str:
     advice = json.loads(advice_path.read_text(encoding="utf-8")) if advice_path.exists() else None
 
     symbols = list(put["symbols"])
-    # 顺序按 universe 配置，只显示有回测数据的标的
-    order = [s for s in _universe_symbols() if s in symbols]
+    # 展示顺序统一按注册表（与总览页、拟合页同一真相源），只显示有回测数据的标的
+    order = [s for s in _registry_symbols() if s in symbols]
 
     # ===== 回测证据（下移作为依据）=====
     put_perfs = {
