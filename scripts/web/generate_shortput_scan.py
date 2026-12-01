@@ -43,6 +43,18 @@ NAME_TO_TYPE = {
     "Gompertz": "gompertz", "Probit": "probit",
 }
 
+# 函数显示名：英文全称为主（与引擎 formula_type 一致），中文译名 + 英文简称辅助
+DISPLAY_NAMES = {
+    "常数": ("Constant", "常数", "Const"),
+    "反比例": ("Reciprocal", "反比例", "Recip"),
+    "有理": ("Rational", "有理", "Rat"),
+    "指数": ("Exponential", "指数", "Exp"),
+    "幂律": ("Power", "幂律", "Pow"),
+    "Logistic": ("Logistic", "逻辑斯蒂", "Logi"),
+    "Gompertz": ("Gompertz", "龚珀兹", "Gomp"),
+    "Probit": ("Probit", "概率单位", "Prob"),
+}
+
 # 每个函数展示 3 条典型曲线：关键参数低/中/高，其余固定。
 # 格式：(变动参数名, [(值, 显示标签), ...], 其余固定参数)
 CURVE_PRESETS = {
@@ -266,8 +278,10 @@ def build_html() -> str:
     tab_contents = []
     tab_css_rules = []
     for i, (name, formula, params, shape, detail, usage) in enumerate(FUNCTION_LIBRARY):
+        en, zh, abbr = DISPLAY_NAMES[name]
         lib_rows.append(
-            f"<tr><td>{name}</td><td class='code'>{formula}</td>"
+            f"<tr><td><b>{en}</b></td><td>{zh}<br><span class='fn-abbr'>{abbr}</span></td>"
+            f"<td class='code'>{formula}</td>"
             f"<td>{params}</td><td>{shape}</td></tr>"
         )
         # 调参网格：从 tune_function.RANGES 读真实值，不硬编码
@@ -286,11 +300,12 @@ def build_html() -> str:
         tab_radios.append(
             f'<input type="radio" name="fn-tab" id="{tid}" class="fn-tab-radio"{checked}>'
         )
-        tab_labels.append(f'<label for="{tid}" class="fn-tab-label">{name}</label>')
+        tab_labels.append(f'<label for="{tid}" class="fn-tab-label">{en}</label>')
         tab_contents.append(
             f'<div class="fn-tab-content" data-tab="{i}">'
             "<div class='fn-card'>"
-            f"<div class='fn-head'><b>{name}</b><span class='fn-usage'>{usage}</span></div>"
+            f"<div class='fn-head'><b>{en}</b> <span class='fn-abbr'>{zh} · {abbr}</span>"
+            f"<span class='fn-usage'>{usage}</span></div>"
             f"<p>{detail}</p>"
             + build_mini_curves(ftype)
             + f"<p class='fn-grid-line'>调参网格：{grid_txt}</p></div></div>"
@@ -316,8 +331,8 @@ def build_html() -> str:
         "588000 的解来自陡峭 S 型定向网格（λ 8~30），分数与常规口径不可横比。"
         "x 越大（价越高）仓位越低——"
         "「价高仓低」的方向已由方向性对照（末节）验证。</p>"
-        "<table><thead><tr><th>函数</th><th>公式</th><th>参数</th>"
-        "<th>形状 / 用途</th></tr></thead><tbody>"
+        "<table><thead><tr><th>函数 Function</th><th>中文 / 简称</th>"
+        "<th>公式</th><th>参数</th><th>形状 / 用途</th></tr></thead><tbody>"
         + "".join(lib_rows) + "</tbody></table>"
         "</div><div class='section'><h2>调参方法 · 怎么找到这些参数</h2>"
         "<h3 class='fn-sub'>调参流程</h3>"
@@ -479,6 +494,7 @@ def build_html() -> str:
   .fn-tab-radio {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
   .fn-tab-bar {{ display:flex; flex-wrap:wrap; gap:2px 0; border-bottom:1px solid var(--rule);
     margin-bottom:14px; }}
+  .fn-abbr {{ font-size:10px; color:var(--muted); }}
   .fn-tab-label {{ padding:7px 13px; font-family:Arial,sans-serif; font-size:12px;
     line-height:1.2; color:var(--muted); cursor:pointer; user-select:none;
     border-bottom:2px solid transparent; }}
