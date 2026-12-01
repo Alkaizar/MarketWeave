@@ -1,0 +1,55 @@
+# 趋势跟踪 study 配置（510300，walk-forward）
+#
+# 术语按 config/etf/README.md：family / specification / configuration。
+# 本文件定义 6 段滚动的 IS/OOS 与 9 组合规格搜索空间。
+
+family: trend
+
+setup:
+  symbol: "510300"
+  data: "data/510300/etf_daily.csv"
+  capital: 1000000
+  commission: 0.0001        # 佣金万 1
+  min_commission: 0         # 免五
+  slippage: 0.0             # 无滑点
+  stamp_tax: 0.0            # ETF 免印花税
+  benchmark: buy_and_hold
+
+# 固定假设：不进搜索空间
+fixed:
+  signal_confirm: close     # 收盘确认信号
+  fill: next_open           # 次日开盘成交，避开未来函数
+  position: binary          # 持有/空仓两态，无做空、无杠杆、无加仓、无止损
+  cash_interest: 0.0
+
+# 规格搜索空间：MA fast/slow 交叉，9 组合
+search:
+  fast: [5, 10, 20]
+  slow: [60, 120, 250]
+  ma_type: sma              # 简单移动平均，min_periods=slow 预热
+
+# walk-forward：6 段，IS 5 年 / OOS 5 年，每年推进
+walk_forward:
+  is_years: 5
+  oos_years: 5
+  segments:
+    - {is: ["2012-01-01", "2016-12-31"], oos: ["2017-01-01", "2021-12-31"]}
+    - {is: ["2013-01-01", "2017-12-31"], oos: ["2018-01-01", "2022-12-31"]}
+    - {is: ["2014-01-01", "2018-12-31"], oos: ["2019-01-01", "2023-12-31"]}
+    - {is: ["2015-01-01", "2019-12-31"], oos: ["2020-01-01", "2024-12-31"]}
+    - {is: ["2016-01-01", "2020-12-31"], oos: ["2021-01-01", "2025-12-31"]}
+    - {is: ["2017-01-01", "2021-12-31"], oos: ["2022-01-01", "2026-11-27"]}
+
+# 选主与检验
+selection:
+  fitness: calmar
+  plateau:
+    cv_max: 0.15
+    worst_neighbor_ratio: 0.75
+  dsr:
+    n_trials: 9
+
+# 锁定对照：用首段选出的规格在所有 OOS 段上不重校准
+locked_baseline:
+  enabled: true
+  from_segment: 0
