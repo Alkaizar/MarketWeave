@@ -107,7 +107,7 @@ score = g(r) × h(dd)                       乘法，无根号
 
 - **数据分析**：期权链构建、定价与 Greeks、隐含波动率曲面、统计检验；缺数据时指标留空，不用估计值填充。
 - **策略回测**：卖沽五标的独立回测（510050/510300/510500/159915/588000）、连续函数拟合（8 函数族）与平原检验；卖宽跨暂隐（口径待复核，脚本与数据保留，恢复见 `config/shared/report_categories.yaml`）。引擎支持任意多腿组合。
-- **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。标的展示顺序由 `config/shared/display_order.yaml` 统一决定（波动率从低到高），一处改动全站生效。仓位图按连续函数真值采样绘制。结构与扩展流程见 `docs/options/report_structure.md`。
+- **报告生成**：配置驱动的导航与页面结构，新增策略大类只改配置、不改导航代码；所有页面数字从回测数据自动读取。当前卖沽族 8 页：总览 + 五标的详情 + 方法 + Alpha（受控对照实验，剔除标的 beta 后比较策略本身）。标的展示顺序由 `config/shared/display_order.yaml` 统一决定（波动率从低到高），一处改动全站生效。仓位图按连续函数真值采样绘制。结构与扩展流程见 `docs/options/report_structure.md`。
 - **研究登记**：每条发现记录数据指纹、参数、假设与结果，登记入 `research/registry.csv`。
 
 回测口径与已知边界见 `docs/options/engineering_notes.md`；具体结果与结论以 `outputs/backtest/report.html` 及各策略页为准，README 不复述数字。

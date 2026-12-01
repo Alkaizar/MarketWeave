@@ -4,15 +4,18 @@
 
 ## 一、统一页面结构
 
-每个策略族固定「1 总览 + N 标的详情 + 1 专项页」结构，顺序一致：
+每个策略族固定「1 总览 + N 标的详情 + 专项页」结构，顺序一致：
 
 | 序 | 页面 | 内容 | 命名规则 |
 |---:|---|---|---|
 | 1 | 总览 | 该策略各标的绩效对比 + 核心结论 + 入口 | `report_{key}.html` |
 | 2..N+1 | 标的详情 | 绩效卡 + 参数对照 + 权益曲线 + 逐笔明细 | `report_{key}_{symbol}.html` |
-| 末页 | 方法 | 该策略的函数定义／选择与稳健性 | `report_method.html` |
+| 专项 | 方法 | 该策略的函数定义／选择与稳健性 | `report_method.html` |
+| 专项 | Alpha | 受控对照实验：剔除标的 beta 后比较策略本身（`report_alpha.html`） | `report_{key}_alpha.html` |
 
-标的数以 `config/options/strategy_registry.yaml` 为准（当前 4 个：510050 / 510300 / 510500 / 159915）；新增标的自动适配，不硬编码页数。
+专项页可多于一个（卖沽现有「方法」「Alpha」两页）。Alpha 页是一次性受控实验：选四标的 ETF 价格首尾差 ≤±2% 的共同区间，各标的同一流程重调参后比较，证据在独立的 `function_tuning_{sym}_alpha_p2.json`，不覆盖正式调参证据。
+
+标的数以 `config/options/strategy_registry.yaml` 为准（当前 5 个：510050 / 510300 / 510500 / 159915 / 588000；Alpha 实验只含四标的，不含后来入网的 588000）；新增标的自动适配，不硬编码页数。
 
 当前展示一个策略族：
 
@@ -50,6 +53,7 @@
 |---|---|
 | `generate_report.py` | 卖沽各标的页、总览页；共享 `NAV_CSS` 与 `build_nav` 的转发层 |
 | `generate_shortput_scan.py` | 卖沽方法页（函数定义/选择/验证，report_method.html） |
+| `generate_alpha_report.py` | 卖沽 Alpha 页（受控对照实验，report_alpha.html） |
 | `generate_strangle_report.py` | 卖宽跨总览、各标的详情、稳健性复核（暂隐，工作流不调用） |
 | `generate_home.py` | 首页 `report.html`（当前为卖沽专属总览） |
 | `generate_multileg_report.py` | 横向研究完整对比页——**暂时停用**，早期回测数据待复核，页面不生成、不入导航 |

@@ -116,15 +116,17 @@ python scripts/web/generate_home.py                  # report.html（须在上�
 
 ## 报告结构（决策漏斗）
 
-**页面组织**：3 个详情页（159915/510300/510500）+ 1 个封面式汇总页 `report.html`。
+**页面组织**：首页 `report.html` + 卖沽族 8 页（总览 `report_shortput.html`、5 个标的详情页、方法页 `report_method.html`、Alpha 页 `report_alpha.html`）。
 
 - **统一视觉**：各页（五标的 / 多策略 / 总览）统一 Economist 数据新闻风格——暖米白纸面、衬线标题、砖红单色强调、hairline 细线、表格去竖线。涨红跌绿语义色保留。
 - **首页**：`report.html` 是全站默认页，由 `scripts/web/generate_home.py` 生成，现为**卖沽专属总览**——五标的行情与决策指标（建议张数/权利金/保证金/仓位比例/综合评分）+ 最优综合评分与平均收益汇总，以及卖沽研究入口。仓位图按函数真值密集采样画**连续曲线**（非旧版伪阶梯），当前价圆点与文字标注同用 advice 的 `floor_ratio`。卖宽跨暂隐（2026-11-29，口径待复核）：页面不生成、不入导航；脚本与数据 JSON 保留，恢复见 `config/shared/report_categories.yaml` 注释。横向研究页 `report_multileg.html` 亦暂停用，同口径处理。
 - **多标的组合已删除**（2026-11-29）：共享资金池的保证金按开仓锁定、未模拟维持保证金活变化与追保强平，口径易错。两个组合引擎、构建脚本、组合页、组合数据、相关测试及 `short_put.py` 中的组合钩子（`CashPool`/`external_budget`）均已删除；只保留各标的独立回测。
-- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（7 页：总览/五标的详情/拟合）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。**标的页展示顺序不取配置里的排列**，而是统一由 `config/shared/display_order.yaml` 决定（波动率从低到高），经 `universe.registry_symbols()` 传给首页、总览页、方法页与导航，一处改动全站生效。
+- **下拉式导航**：导航由 `config/shared/report_categories.yaml` 配置驱动，**新增策略大类或页面只改配置、不改代码**。当前结构为「首页入口 + 卖沽一个大类（8 页：总览/五标的详情/方法/Alpha）」，自动生成 hover 下拉；PC 端 hover 展开，触屏点击展开。卖宽跨大类已注释暂隐（key 仍为 `strangle_*`，恢复时取消注释即可）。页面 key 全表唯一，order 控制大类排序。**标的页展示顺序不取配置里的排列**，而是统一由 `config/shared/display_order.yaml` 决定（波动率从低到高），经 `universe.registry_symbols()` 传给首页、总览页、方法页与导航，一处改动全站生效。
 - 报头为品牌展示（左品牌、右日期 + HOME 链接，HOME 15px）；导航 sticky 贴顶。CSS 抽为共享常量 `NAV_CSS`（`scripts/shared/nav.py`），各生成脚本统一引用。扩展测试见 `tests/options/test_report_categories.py`（含"只改配置即新增多页大类并自动带下拉"的验证）。
 - **总览页**：研究报头 + kicker + 大标题 + KPI + **核心发现（前置）** + 标的概览表（共用表头：排名/标的/主方案/综合评分/收益/回撤/详情，每标的一行）+ 稳健性矩阵 + 目录锚点。卖沽总览页 `report_shortput.html` 的四栏 KPI 展示同一整体最优方案（按 2026-11-30 定稿评分 `g(r)×h(dd)`，与 `select_primary.py` 同公式）的四项画像——标的/收益率/综合评分/最大回撤；不用平均值，不混搭不同标的的最优值。首页 `report.html` 的汇总区为最优综合评分/平均收益与标的-收益-综合评分表（非四栏 KPI）。
 - **详情页**：研报正文结构（回测结论 / 风险收益 / 函数对照 / 权益曲线 / 策略规则 / 逐日明细 / 方法边界），交互控件沿用同一砖红强调色。
+- **方法页**：`report_method.html`（原 `report_fit.html`），由 `generate_shortput_scan.py` 生成——函数定义、各标的拟合结果与参数平原证据、DSR 与方向性对照。
+- **Alpha 页**：`report_alpha.html`，由 `generate_alpha_report.py` 生成的一次性受控对照——选四标的 ETF 价格首尾差 ≤±2% 的共同区间（2023-02-01 ~ 2026-10-29，907 交易日），各标的同一流程重调参，剔除标的净涨跌后比较策略本身。章节：实验设计 / 四标的对比 / 三条可视化证据链 / 固定比例仓位对照 / 净贷记移仓机制 / 各函数族表现 / 结论与局限。证据在独立 `function_tuning_{sym}_alpha_p2.json`，不覆盖正式调参证据；588000 因后入网未参与该实验。
 - **移动端适配**：PC 端布局完全不变；≤900px 标签条横向可滚动；≤640px 走精简版——详情页只保留回测结论、风险收益、权益曲线，隐藏函数对照/策略规则/方法边界/逐日明细；总览页隐藏稳健性矩阵宽表，保留核心发现/标的概览。核心数字与图表在手机端完整可读。
 
 详情页章节按决策漏斗排列：

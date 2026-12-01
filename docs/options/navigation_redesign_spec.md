@@ -87,6 +87,7 @@ ETF Funds   │ Grid · Planned（灰，不可点，无标的链接）
 | `generate_report.py` | report_{symbol}.html | `{symbol} · Short Put Backtest` |
 | `generate_report.py` | 价格-仓位曲线（内联图） | `{symbol} · Price–Position Floor` |
 | `generate_shortput_scan.py` | report_method.html | `Short Put · Methodology` |
+| `generate_alpha_report.py` | report_alpha.html | `Short Put · Controlled Comparison` |
 | `generate_strangle_report.py` | report_strangle.html | `Short Strangle · Multi-Symbol Overview` |
 | `generate_strangle_report.py` | report_strangle_{symbol}.html | `{symbol} · Short Strangle Backtest` |
 | `generate_strangle_report.py` | report_strangle_scan.html | `Short Strangle · Robustness Scan` |
@@ -119,7 +120,9 @@ groups:
           - {key: shortput_510300, label: "510300", file: report_510300.html}
           - {key: shortput_510500, label: "510500", file: report_510500.html}
           - {key: shortput_159915, label: "159915", file: report_159915.html}
+          - {key: shortput_588000, label: "588000", file: report_588000.html}
           - {key: fit, label: Method, file: report_method.html}
+          - {key: alpha, label: Alpha, file: report_alpha.html}
       # 卖宽跨暂隐：保留注释，恢复时取消注释即可
       # - key: strangle
       #   label: Short Strangle
