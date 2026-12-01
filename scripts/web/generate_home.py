@@ -83,8 +83,10 @@ def _load(name: str) -> dict:
 def display_bands(variant: dict, spot: float) -> list[dict]:
     """取方案展示用价格档位。
 
-    band 模式直接用注册表档位；formula 模式在标的价格范围采样函数值，
-    生成等价的展示区间表（当前比例与 advice 一致）。
+    band 模式直接用注册表档位；formula 模式按参考价采样函数值，
+    生成阶梯图用的展示区间。注意：档位 ratio 取上边界的函数值（函数递减），
+    与当前价的真实比例 resolve_floor(spot) 不等——真实比例一律用 advice 的 floor_ratio，
+    不要用本表查表代替（见首页明细卡）。
     """
     params = variant["params"]
     if "strategy.dynamic_floor.bands" in params:
@@ -281,13 +283,14 @@ def build_html() -> str:
             )
 
             # 下方：五列紧凑卡——合约只保留增量信息（月份行权价沽 + 权利金现价）
-            ratio_now = next((b["ratio"] for b in bands if a["spot"] < b["upper"]), 0)
+            # 当前比例用 advice 的真值（与行情卡、方案对照表同源），
+            # 不从展示档位查表——后者取上边界值，函数递减时会系统性偏低。
             cards.append(
                 "<div class='adv-card'>"
                 f"<div class='adv-sym'>{sym} <span>{a['primary_label'].split('（')[0]}</span></div>"
                 f"<div class='adv-action'><b>{compact_atm_name(atm)}</b> · 现价 {atm['current_price']:.4f}</div>"
                 f"<div class='adv-meta'>保证金/张 {a['collateral_per_contract']:,.0f}</div>"
-                f"<div class='adv-thead'>仓位 {a['spot']:.3f} → <b>{ratio_now:.0%}</b></div>"
+                f"<div class='adv-thead'>仓位 {a['spot']:.3f} → <b>{a['floor_ratio']:.0%}</b></div>"
                 f"{band_sparkline(bands, a['spot'], sym, compact=True)}"
                 "</div>"
             )
