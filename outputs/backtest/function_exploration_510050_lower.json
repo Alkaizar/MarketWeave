@@ -1,0 +1,255 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01",
+    "symbol": "510050",
+    "objective": "目标函数：默认 g(r) × h(dd)；annual 模式仅取 g(r)（不含回撤惩罚）。\n\nannual 模式仅供特殊标的探索，分数与默认口径不可横向比较。\n",
+    "wide_ranges": {
+      "constant": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ]
+      },
+      "rational": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "lambda": [
+          0.5,
+          12.0,
+          0.5
+        ]
+      },
+      "exponential": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "lambda": [
+          0.5,
+          12.0,
+          0.5
+        ]
+      },
+      "power": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "alpha": [
+          0.5,
+          6.0,
+          0.25
+        ]
+      },
+      "logistic": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "lambda": [
+          0.5,
+          12.0,
+          0.5
+        ],
+        "x0": [
+          0.8,
+          1.2,
+          0.05
+        ]
+      },
+      "gompertz": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "b": [
+          0.1,
+          4.0,
+          0.25
+        ],
+        "lambda": [
+          0.5,
+          12.0,
+          0.5
+        ],
+        "x0": [
+          0.8,
+          1.2,
+          0.05
+        ]
+      },
+      "probit": {
+        "c": [
+          0.1,
+          0.8,
+          0.05
+        ],
+        "lambda": [
+          0.5,
+          12.0,
+          0.5
+        ],
+        "x0": [
+          0.8,
+          1.2,
+          0.05
+        ]
+      }
+    },
+    "grid": "lower",
+    "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
+    "window": {
+      "start": null,
+      "end": null
+    },
+    "formula_ref": 2.748
+  },
+  "results": {
+    "gompertz": {
+      "kind": "gompertz",
+      "feasible": true,
+      "params": {
+        "c": 0.6,
+        "b": 2.05,
+        "lambda": 4.0,
+        "x0": 1.05
+      },
+      "score": 0.578705,
+      "perf": {
+        "annualized_return": 0.099554,
+        "max_drawdown": -0.250507,
+        "calmar_ratio": 0.3974,
+        "total_trades": 142
+      },
+      "n_params": 4,
+      "plateau": true,
+      "neighbor_cv": 0.0445,
+      "neighbor_worst_score": 0.49821,
+      "neighbor_over_limit": false,
+      "neighbors": [
+        {
+          "param": "c",
+          "delta": -0.05,
+          "score": 0.574893,
+          "dd": -0.231661,
+          "over_limit": false
+        },
+        {
+          "param": "c",
+          "delta": 0.05,
+          "score": 0.576572,
+          "dd": -0.271244,
+          "over_limit": false
+        },
+        {
+          "param": "b",
+          "delta": -0.25,
+          "score": 0.539149,
+          "dd": -0.321916,
+          "over_limit": false
+        },
+        {
+          "param": "b",
+          "delta": 0.25,
+          "score": 0.568913,
+          "dd": -0.221091,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": -0.5,
+          "score": 0.561135,
+          "dd": -0.256188,
+          "over_limit": false
+        },
+        {
+          "param": "lambda",
+          "delta": 0.5,
+          "score": 0.572873,
+          "dd": -0.271849,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": -0.05,
+          "score": 0.553064,
+          "dd": -0.205045,
+          "over_limit": false
+        },
+        {
+          "param": "x0",
+          "delta": 0.05,
+          "score": 0.49821,
+          "dd": -0.36745,
+          "over_limit": false
+        }
+      ],
+      "runs": [
+        {
+          "start": 0,
+          "params": {
+            "c": 0.8,
+            "b": 2.1,
+            "lambda": 3.0,
+            "x0": 1.0
+          },
+          "score": 0.571868,
+          "rounds": 2
+        },
+        {
+          "start": 1,
+          "params": {
+            "c": 0.6,
+            "b": 2.05,
+            "lambda": 4.0,
+            "x0": 1.05
+          },
+          "score": 0.578705,
+          "rounds": 4
+        },
+        {
+          "start": 2,
+          "params": {
+            "c": 0.4,
+            "b": 1.6,
+            "lambda": 6.0,
+            "x0": 1.05
+          },
+          "score": 0.576366,
+          "rounds": 3
+        },
+        {
+          "start": 3,
+          "params": {
+            "c": 0.5,
+            "b": 1.85,
+            "lambda": 5.0,
+            "x0": 1.05
+          },
+          "score": 0.575091,
+          "rounds": 4
+        },
+        {
+          "start": 4,
+          "params": {
+            "c": 0.25,
+            "b": 2.35,
+            "lambda": 11.5,
+            "x0": 1.1
+          },
+          "score": 0.575466,
+          "rounds": 8
+        }
+      ],
+      "n_evaluations": 1035
+    }
+  }
+}

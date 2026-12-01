@@ -73,6 +73,26 @@ STEEP_RANGES = {
     },
     "exponential": {"c": (0.10, 1.00, 0.05), "lambda": (6.0, 30.0, 1.0)},
 }
+# 下界验证：只放宽 c 下界 0.2→0.1、b 下界 0.5→0.1，其余参数保持标准网格。
+# 用于检验贴边最优（如 510050 gompertz λ=0.5/b=0.5）是否为边界截断的假最优。
+LOWER_RANGES = {
+    "constant": {"c": (0.10, 0.80, 0.05)},
+    "rational": {"c": (0.10, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5)},
+    "exponential": {"c": (0.10, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5)},
+    "power": {"c": (0.10, 0.80, 0.05), "alpha": (0.5, 6.0, 0.25)},
+    "logistic": {"c": (0.10, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5), "x0": (0.8, 1.2, 0.05)},
+    "gompertz": {"c": (0.10, 0.80, 0.05), "b": (0.10, 4.0, 0.25),
+                 "lambda": (0.5, 12.0, 0.5), "x0": (0.8, 1.2, 0.05)},
+    "probit": {"c": (0.10, 0.80, 0.05), "lambda": (0.5, 12.0, 0.5), "x0": (0.8, 1.2, 0.05)},
+}
+# 起点与标准网格完全一致，确保对比只反映"边界放宽"这一个变量
+LOWER_STARTS = [
+    {"c": 0.30, "lambda": 3.0},
+    {"c": 0.50, "lambda": 6.0},
+    {"c": 0.70, "lambda": 9.0},
+    {"c": 0.65, "lambda": 1.0},
+]
+
 STEEP_STARTS = [
     {"c": 0.30, "lambda": 12.0, "x0": 1.0},
     {"c": 0.50, "lambda": 18.0, "x0": 1.0},
@@ -87,12 +107,14 @@ def main() -> None:
     ap.add_argument("--kinds", default="logistic,probit,rational,exponential,power")
     ap.add_argument("--start", default=None, help="起始日 YYYYMMDD（默认全样本）")
     ap.add_argument("--end", default=None, help="结束日 YYYYMMDD（默认全样本）")
+    ap.add_argument("--lower", action="store_true",
+                    help="下界验证网格：c 0.1起、b 0.1起，其余保持标准范围")
     ap.add_argument("--steep", action="store_true",
                     help="陡峭S型网格：λ 8~30、x₀ 锁中位数附近（高位仓位极低）")
     args = ap.parse_args()
 
-    tf.RANGES = STEEP_RANGES if args.steep else WIDE_RANGES
-    tf.STARTS = STEEP_STARTS if args.steep else WIDE_STARTS
+    tf.RANGES = STEEP_RANGES if args.steep else (LOWER_RANGES if args.lower else WIDE_RANGES)
+    tf.STARTS = STEEP_STARTS if args.steep else (LOWER_STARTS if args.lower else WIDE_STARTS)
 
     tf.WINDOW["start"], tf.WINDOW["end"] = args.start, args.end
     cfg = load_backtest_config()
@@ -139,14 +161,15 @@ def main() -> None:
             "symbol": args.symbol,
             "objective": tf.new_score.__doc__,
             "wide_ranges": tf.RANGES,
-            "grid": "steep" if args.steep else "wide",
+            "grid": "steep" if args.steep else ("lower" if args.lower else "wide"),
             "note": "扩展网格探索；与正式 function_tuning_{symbol}.json 分开存放",
             "window": {"start": args.start, "end": args.end},
             "formula_ref": tf.ref_for(args.symbol),
         },
         "results": results,
     }
-    suffix = ("_steep" if args.steep else "") + (f"_{args.start}" if args.start else "")
+    grid_suffix = "_steep" if args.steep else ("_lower" if args.lower else "")
+    suffix = grid_suffix + (f"_{args.start}" if args.start else "")
     path = BT / f"function_exploration_{args.symbol}{suffix}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n证据写入: {path}")
