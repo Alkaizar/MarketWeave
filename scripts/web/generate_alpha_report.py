@@ -15,8 +15,6 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import pandas as pd
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 for _d in (SCRIPTS_DIR, SCRIPTS_DIR / "options", SCRIPTS_DIR / "web", SCRIPTS_DIR / "shared"):
@@ -258,6 +256,7 @@ def build_html(nav: str) -> str:
     equity = _load("alpha_equity.json")["symbols"]
     pos = _load("alpha_positions.json")["symbols"]
     rolls = _load("alpha_roll_stats.json")["symbols"]
+    adj = _load("alpha_etf_adjusted.json")["symbols"]
 
     rows, summary, const_rows = [], {}, []
     for sym in SYMBOLS:
@@ -269,12 +268,7 @@ def build_html(nav: str) -> str:
         plateau_fams = [k for k, r in d["results"].items()
                         if r.get("feasible") and r.get("plateau")]
 
-        etf = pd.read_csv(PROJECT_ROOT / "data" / sym / "etf_daily.csv",
-                          usecols=["date", "close"])
-        etf["date"] = pd.to_datetime(etf["date"])
-        p0 = float(etf.loc[etf.date == "2023-02-01", "close"].iloc[0])
-        p1 = float(etf.loc[etf.date == "2026-10-29", "close"].iloc[0])
-        etf_ann = (p1 / p0) ** (1 / YEARS) - 1
+        etf_ann = adj[sym]["ann"]  # 前复权总回报（含分红），见 alpha_etf_adjusted.json
         summary[sym] = v["score"]
 
         rows.append(
@@ -360,6 +354,13 @@ def build_html(nav: str) -> str:
         for k in kinds
     )
 
+    max_excess = max(
+        _load(f"function_tuning_{s}_{TAG}.json")["results"][
+            _load(f"function_tuning_{s}_{TAG}.json")["winner"]]["perf"]["annualized_return"]
+        - adj[s]["ann"] for s in SYMBOLS
+    )
+    max_sharpe = max(sharpe[s]["sharpe"] for s in SYMBOLS)
+
     total_credit = sum(rolls[s].get("净贷记", 0) for s in SYMBOLS)
     total_debit = sum(rolls[s].get("净借记(退化ATM)", 0)
                       + rolls[s].get("净借记(不可达)", 0) for s in SYMBOLS)
@@ -426,11 +427,13 @@ b {{ font-weight:700; }}
 比较的不再是"谁涨得多"，而是策略本身在不同标的上的表现。</p>
 
 <div class="kpis">
-<div class="kpi"><div class="lab">对齐区间</div><div class="val">{DAYS} 天</div></div>
-<div class="kpi"><div class="lab">首尾价格差</div><div class="val">≤ {TOL}</div></div>
+<div class="kpi"><div class="lab">最高超额 · 510050</div>
+<div class="val up">{_pct(max_excess)}</div></div>
+<div class="kpi"><div class="lab">最佳标的</div><div class="val">510050</div></div>
 <div class="kpi"><div class="lab">净贷记移仓</div>
 <div class="val">{total_credit}/{total_credit+total_debit}</div></div>
-<div class="kpi"><div class="lab">标的数</div><div class="val">4</div></div>
+<div class="kpi"><div class="lab">最高夏普 · 510050</div>
+<div class="val">{max_sharpe:.2f}</div></div>
 </div>
 
 <div class="section"><h2>实验设计</h2>
@@ -438,9 +441,11 @@ b {{ font-weight:700; }}
 <div class="card">
 <b>区间选择</b>：{WINDOW}，{DAYS} 个交易日（约 3.6 年）。
 以期权数据的共同交易日（2022-09-19 起）为基准，取 ETF 收盘价首尾差 ≤{TOL} 的最长区间。
-各标的首尾差：510050 +1.45%、510300 −1.89%、510500 +1.80%、159915 −0.08%。
-<br><b>为什么这样选</b>：区间内各标的都经历完整涨跌（最大回撤 −44% ~ −57%），
-但最终几乎回到原点——净 beta 被抵消，路径波动保留，适合检验卖沽策略的收益能力。
+各标的<未复权>首尾差：510050 +1.45%、510300 −1.89%、510500 +1.80%、159915 −0.08%。
+<br><b>口径分离</b>：区间与策略回测均用未复权价（策略运行的价格口径，自洽）；
+而 ETF 持有对照收益用前复权价（含分红再投资，是持有者的真实总回报）。
+前复权后首尾差为 +5%~+8%（分红贡献），因此"排除 beta"指策略价格路径的净涨跌被抵消，
+不代表 ETF 持有者没有获得市场收益——这部分已在超额计算中扣除。
 </div>
 <div class="card neutral">
 <b>调参口径</b>：四标的均用 v2 平原优先逻辑在该区间内重新调参；
@@ -548,8 +553,9 @@ b {{ font-weight:700; }}
 高波动标的依然经历深回撤，策略差异部分来自波动本身；
 ③ 策略权益曲线峰度极高（64~515），正态假设失效——夏普 2.02 会高估风险调整表现，
 DSR 校正后各标的不显著，不要把夏普当作显著性证据；
-④ 样本内调参，本页结果不构成样本外验证；
-⑤ 结果既不改变注册表也不改变主方案，仅供方法学参考。
+④ 权益曲线用市值口径 equity_mtm，与全站报告一致；区间末强平仍可能造成末端回撤；
+⑤ 样本内调参，本页结果不构成样本外验证；
+⑥ 结果既不改变注册表也不改变主方案，仅供方法学参考。
 </div>
 </div>
 </div></body></html>"""
