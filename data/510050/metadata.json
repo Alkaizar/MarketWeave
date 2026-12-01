@@ -9,11 +9,24 @@
     "opt_basic",
     "opt_daily"
   ],
-  "start_date": "20150209",
+  "start_date": "20050223",
   "end_date": "20261127",
-  "etf_daily_rows": 2867,
+  "etf_daily_rows": 5290,
   "option_contract_rows": 5114,
   "option_daily_rows": 364808,
-  "etf_first_date": "20150209",
-  "last_refresh_at": "2026-11-28T19:06:23"
+  "etf_first_date": "20050223",
+  "last_refresh_at": "2026-11-28T19:06:23",
+  "backfilled_at": "2026-12-01T22:25:12.348391",
+  "backfill_overlap_check": {
+    "overlap_days": 16,
+    "mismatches": 0,
+    "fields_checked": [
+      "open",
+      "high",
+      "low",
+      "close",
+      "vol",
+      "amount"
+    ]
+  }
 }
