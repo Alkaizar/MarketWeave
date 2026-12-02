@@ -261,8 +261,10 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
     series_meta = []
     for i, (key, v, _cfg) in enumerate(drawable):
         is_primary = key == primary_key
+        ftype = v["params"].get("strategy.dynamic_floor.formula_type", "")
+        en, zh, _ = FUNCTION_NAMES.get(ftype, (ftype.capitalize() if ftype else v["label"], "", ""))
         series_meta.append({
-            "label": (v["params"].get("strategy.dynamic_floor.formula_type") or v["label"]).capitalize(),
+            "label": f"{en}（{zh}）" if zh else en,
             "color": "#b8272d" if is_primary else palette[i % len(palette)],
             "dash": "" if is_primary else ' stroke-dasharray="5 3"',
             "primary": is_primary,
@@ -331,16 +333,13 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
         tid = f"{uid}-{i}"
         checked = " checked" if meta["visible"] else ""
         toggles.append(f'<input type="checkbox" id="{tid}" class="floor-tg"{checked}>')
-        if i:
-            legend.append('<span class="leg-sep">·</span>')
         legend.append(
             f'<label for="{tid}" class="floor-leg'
             + (" primary" if meta["primary"] else "")
             + ("" if meta["visible"] else " off")
             + f'" title="点击显示/隐藏 {meta["label"]}">'
-            f'<span class="leg-line" style="border-color:{meta["color"]}'
-            + (';border-top-style:dashed' if meta["dash"] else '')
-            + f'"></span>{meta["label"]}</label>'
+            f'<span class="leg-line" style="background:{meta["color"]}"></span>'
+            f'{meta["label"]}</label>'
         )
         css_rules.append(
             f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
@@ -828,15 +827,15 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .fn-params {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
-.floor-legend {{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 9px; margin:0 0 10px; }}
+.floor-legend {{ display:flex; flex-wrap:nowrap; align-items:center; gap:4px 14px;
+  margin:0 0 8px; overflow-x:auto; padding-bottom:4px; }}
 .floor-tg {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
-.leg-sep {{ color:var(--rule); font-size:11px; user-select:none; }}
-.floor-leg {{ display:inline-flex; align-items:center; gap:6px; padding:2px 0;
-  font-family:Arial,sans-serif; font-size:11px; line-height:1.2;
-  color:var(--muted); cursor:pointer; user-select:none; }}
+.floor-leg {{ display:inline-flex; flex:none; align-items:center; gap:6px; padding:2px 0;
+  font-family:Arial,sans-serif; font-size:12px; line-height:1.2;
+  color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }}
 .floor-leg.primary {{ color:var(--ink); font-weight:700; }}
 .floor-leg:hover {{ color:var(--accent); }}
-.leg-line {{ display:inline-block; width:18px; border-top:3px solid; }}
+.leg-line {{ display:inline-block; width:14px; height:8px; border-radius:2px; flex:none; }}
 .leg-score {{ display:none; }}
 .floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
 }}
