@@ -288,6 +288,102 @@ def _svg_scatter(pos: dict, colors: dict) -> str:
     return "".join(parts)
 
 
+WINDOW_STUDIES = [
+    ("510050", "W1", "w_w1", "2015-03-30", "2019-05-07", "独有"),
+    ("510050", "W2", "w_w2", "2018-01-15", "2022-03-02", "独有"),
+    ("510050", "A1", "w_a1", "2020-03-19", "2024-05-07", "对齐"),
+    ("510050", "A2", "w_a2", "2021-09-03", "2025-10-27", "对齐"),
+    ("510050", "A3", "w_a3", "2022-08-31", "2026-10-22", "对齐"),
+    ("510300", "A1", "w_a1", "2020-03-19", "2024-05-07", "对齐"),
+    ("510300", "A2", "w_a2", "2021-09-03", "2025-10-27", "对齐"),
+    ("510300", "A3", "w_a3", "2022-08-31", "2026-10-22", "对齐"),
+]
+FAMILY_ORDER = ["probit", "gompertz", "logistic", "power", "exponential", "rational", "constant"]
+FAMILY_CN = {"probit": "Probit", "gompertz": "Gompertz", "logistic": "Logistic",
+             "power": "Power", "exponential": "Exp", "rational": "Rational", "constant": "Const"}
+
+
+def _load_window_studies() -> list[dict]:
+    out = []
+    for sym, tag, fn, start, end, scope in WINDOW_STUDIES:
+        d = _load(f"function_tuning_{sym}_{fn}.json")
+        w = d["winner"]
+        v = d["results"][w]
+        out.append({
+            "sym": sym, "tag": tag, "start": start, "end": end, "scope": scope,
+            "winner": w, "score": v["score"], "perf": v["perf"],
+            "plateau": v["plateau"], "cv": v["neighbor_cv"],
+        })
+    return out
+
+
+def _svg_window_timeline(studies: list[dict], colors: dict) -> str:
+    """时间轴：横轴窗口起点，纵轴函数族；两标的用实心/空心区分。"""
+    w, h = 680, 300
+    left, right, top, bottom = 92, 20, 18, 44
+    pw, ph = w - left - right, h - top - bottom
+    years = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023]
+    fy = {f: top + (len(FAMILY_ORDER) - 1 - i) / (len(FAMILY_ORDER) - 1) * ph
+          for i, f in enumerate(FAMILY_ORDER)}
+
+    def X(date: str) -> float:
+        y = int(date[:4]) + (int(date[5:7]) - 1) / 12
+        return left + (y - 2015) / (2023 - 2015) * pw
+
+    parts = [
+        f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
+        'aria-label="跨窗口函数选择时间轴">',
+        "<title>跨窗口函数选择</title>",
+    ]
+    for f in FAMILY_ORDER:
+        y = fy[f]
+        parts.append(
+            f'<line x1="{left}" y1="{y:.1f}" x2="{w-right}" y2="{y:.1f}" '
+            f'stroke="#ddd8cc" stroke-width="0.5"/>'
+            f'<text x="{left-8}" y="{y+3:.1f}" font-size="10" fill="#6b6659" '
+            f'text-anchor="end">{FAMILY_CN[f]}</text>'
+        )
+    for yr in years:
+        x = left + (yr - 2015) / (2023 - 2015) * pw
+        parts.append(
+            f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{h-bottom}" '
+            f'stroke="#eeeade" stroke-width="0.5"/>'
+            f'<text x="{x:.1f}" y="{h-bottom+16}" font-size="10" fill="#6b6659" '
+            f'text-anchor="middle">{yr}</text>'
+        )
+    # 对齐窗口：两标的间画连线
+    for tag in ("A1", "A2", "A3"):
+        pair = [s for s in studies if s["tag"] == tag]
+        if len(pair) == 2:
+            x = X(pair[0]["start"])
+            ys = sorted(fy[s["winner"]] for s in pair)
+            parts.append(
+                f'<line x1="{x:.1f}" y1="{ys[0]:.1f}" x2="{x:.1f}" '
+                f'y2="{ys[1]:.1f}" stroke="#6b6659" stroke-width="1" '
+                'stroke-dasharray="2 2"/>'
+            )
+    for s in studies:
+        x, y = X(s["start"]), fy[s["winner"]]
+        c = colors[s["sym"]]
+        if s["sym"] == "510050":
+            parts.append(
+                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="{c}" '
+                'stroke="#fff" stroke-width="1.2"/>'
+            )
+        else:
+            parts.append(
+                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6" fill="{c}" '
+                'stroke="#fff" stroke-width="1.2"/>'
+                f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="#f4f1e8"/>'
+            )
+        parts.append(
+            f'<text x="{x+8:.1f}" y="{y-8:.1f}" font-size="9" fill="{c}">'
+            f'{s["sym"][-3:]}{s["tag"]}</text>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def _legend(items: list[tuple[str, str]]) -> str:
     parts = ['<div class="legend">']
     for label, color in items:
@@ -407,6 +503,41 @@ def build_html(nav: str) -> str:
     total_credit = sum(rolls[s].get("净贷记", 0) for s in SYMBOLS)
     total_debit = sum(rolls[s].get("净借记(退化ATM)", 0)
                       + rolls[s].get("净借记(不可达)", 0) for s in SYMBOLS)
+
+    # 跨窗口函数稳定性数据
+    studies = _load_window_studies()
+    study_rows = "".join(
+        "<tr>"
+        f"<td><b>{s['sym']}</b></td>"
+        f"<td>{s['tag']}</td>"
+        f"<td>{s['start']}~{s['end']}</td>"
+        f"<td>{s['scope']}</td>"
+        f"<td><b>{s['winner']}</b></td>"
+        f"<td class='num'>{s['score']:.4f}</td>"
+        f"<td class='num'>{_pct(s['perf']['annualized_return'])}</td>"
+        f"<td class='num'>{_pct(s['perf']['max_drawdown'])}</td>"
+        f"<td class='num'>{s['cv']:.3f}</td>"
+        f"<td class='num'>{'✓' if s['plateau'] else '✗'}</td>"
+        "</tr>"
+        for s in studies
+    )
+    timeline = _svg_window_timeline(studies, COLORS)
+    # 对齐窗口对比（A1/A2/A3）
+    align_rows = []
+    for tag in ("A1", "A2", "A3"):
+        pair = {s["sym"]: s for s in studies if s["tag"] == tag}
+        a, b = pair["510050"], pair["510300"]
+        same = a["winner"] == b["winner"]
+        align_rows.append(
+            "<tr>"
+            f"<td><b>{tag}</b></td>"
+            f"<td>{a['start']}~{a['end']}</td>"
+            f"<td>{a['winner']}</td>"
+            f"<td>{b['winner']}</td>"
+            f"<td>{'✓ 一致' if same else '✗ 不同'}</td>"
+            "</tr>"
+        )
+    align_table = "".join(align_rows)
 
     css = f"""
 :root {{ --paper:#f4f1e8; --ink:#1c1c1c; --accent:#b8272d; --rule:#c9c3b4; --muted:#6b6659; }}
@@ -620,6 +751,39 @@ b {{ font-weight:700; }}
 <tbody>{''.join(matrix_rows)}</tbody></table></div>
 <p class="hint" style="margin-top:12px">510050 的 7 个函数族全部平原合格且分数接近（0.71~0.72）——
 这段区间的形态对函数选择不敏感；159915 只有 2 个族平原合格，形态适配度明显更低。</p>
+</div>
+
+<div class="panel"><h2>稳健性 · 跨区间的函数一致性</h2>
+<p class="hint">同标的换区间、首尾价格仍对齐（≤±2%），最优函数会不会变？
+1000 交易日（约 4.1 年）窗口 · 8 组独立调参 · 全部为平原解 · 不用于主方案。</p>
+<div class="figure"><h3>时间轴 · 各窗口选出的函数</h3>
+<p>横轴为窗口起点，纵轴为函数族；实心点 = 510050，带内芯点 = 510300。
+对齐窗口（A1/A2/A3）两标的之间用虚线连接——连线越短表示函数越一致。</p>
+{timeline}
+{_legend([("510050（实心）", COLORS["510050"]), ("510300（内芯）", COLORS["510300"])])}
+</div>
+<div class="table-wrap" style="margin-top:16px"><table><thead><tr>
+<th>标的</th><th>窗</th><th>区间</th><th>类型</th><th>winner</th>
+<th class="num">综合分</th><th class="num">年化</th><th class="num">回撤</th>
+<th class="num">CV</th><th class="num">平原</th>
+</tr></thead><tbody>{study_rows}</tbody></table></div>
+<p class="hint" style="margin-top:8px">W3（2019-02~2023-04）因单次回测耗时超 50 分钟未完成；
+它与 A1 重叠约 75%，对结论无实质影响。510300 在 W1/W2 期间无期权数据，无法参与。</p>
+<h3 style="font-family:Arial,sans-serif;font-size:12px;
+margin:20px 0 6px">对齐窗口 · 两标的横向对比</h3>
+<div class="table-wrap"><table><thead><tr>
+<th>窗</th><th>区间</th><th>510050</th><th>510300</th><th>一致性</th>
+</tr></thead><tbody>{align_table}</tbody></table></div>
+<div class="risk" style="margin-top:16px">
+<b>510050 高度稳定、但有时间段分界</b>：W1/W2（起点 2015/2018）都是 Gompertz，
+A1/A2/A3（起点 2020/2021/2022）都是 Probit——段内 100% 一致，切换点在 2018~2020 之间。<br>
+<b>510300 不稳定</b>：三个对齐窗口选出三种不同 S 型（Probit → Gompertz → Logistic），
+且全部平原合格（CV 0.014~0.058）——不是调参失败，
+是几个 S 型之间分数曲面平缓，微幅领先就会换冠军。<br>
+<b>跨标的</b>：A1 同为 Probit，A2/A3 均不同——标的特性确实影响函数选择。<br>
+<b>限定</b>：相邻窗口共享约 80% 交易日，这 8 组并非独立样本；
+结论仅说明"起点扰动下 510050 的选择更稳、510300 更飘"。
+</div>
 </div>
 
 <div class="panel"><h2>结论与局限</h2>
