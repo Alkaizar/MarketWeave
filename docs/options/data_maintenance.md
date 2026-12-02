@@ -20,6 +20,15 @@ optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
 optionlab backtest --help                         # 卖沽移仓回测
 ```
 
+**本地验证顺序**：先重建报告页、再跑测试——
+
+```bash
+python scripts/web/build_all.py    # 从入库 JSON 生成全部 HTML（HTML 不入库）
+pytest -m "not realdata"           # 部分测试读生成的 HTML，顺序不能颠倒
+```
+
+CI 中顺序由 `.github/workflows/ci.yml` 保证（Generate → Test）。报告页的生成清单由 `config/shared/report_categories.yaml` 的 `builders` 段统一维护，CI 与 Pages 共用。
+
 `run` 默认不计算 IV 与 Greeks：无风险利率与分红率在 `config/options/default.yaml` 中默认为空，缺数据时指标留空，不用估计值填充。若已取得可信的利率与分红数据，可通过配置或命令行显式提供。
 
 ## 一、日常增量补全（最常见）
