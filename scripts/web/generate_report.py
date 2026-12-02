@@ -338,8 +338,9 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
             + (" primary" if meta["primary"] else "")
             + ("" if meta["visible"] else " off")
             + f'" title="点击显示/隐藏 {meta["label"]}">'
-            f'<span class="leg-line" style="background:{meta["color"]}"></span>'
-            f'{meta["label"]}</label>'
+            f'<span class="leg-line" style="border-color:{meta["color"]}'
+            + (';border-top-style:dashed' if meta["dash"] else '')
+            + f'"></span>{meta["label"]}</label>'
         )
         css_rules.append(
             f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
@@ -835,7 +836,7 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }}
 .floor-leg.primary {{ color:var(--ink); font-weight:700; }}
 .floor-leg:hover {{ color:var(--accent); }}
-.leg-line {{ display:inline-block; width:14px; height:8px; border-radius:2px; flex:none; }}
+.leg-line {{ display:inline-block; width:18px; border-top:3px solid; flex:none; }}
 .leg-score {{ display:none; }}
 .floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
 }}
