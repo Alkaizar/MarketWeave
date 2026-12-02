@@ -1,0 +1,31 @@
+# 股债平衡扩展验证：9 标的 × 3 比例 × 3 理财利率
+#
+# 检验正贡献是否只对两个大盘宽基成立，以及 2% 理财假设松开后是否稳健。
+# 各标的用各自全区间（数据长短不一，页面须标注）。
+
+family: allocation
+specification: balanced_universe
+
+setup:
+  capital: 1000000
+  commission: 0.0001
+  min_commission: 0
+  rebalance_options: ["quarterly", "monthly"]   # 季度为主，月度对照；两者都跑跨标的验证
+
+symbols:
+  - "510050"
+  - "510300"
+  - "159915"
+  - "159919"
+  - "510500"
+  - "159922"
+  - "159901"
+  - "588000"
+  - "588080"
+
+stock_ratios: [0.40, 0.50, 0.60]
+cash_rates: [0.01, 0.02, 0.03]
+
+criteria:
+  min_positive_rate: 0.67
+  min_mean_contribution: 0.0

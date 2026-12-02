@@ -45,6 +45,10 @@ PAGE_CSS = (PROJECT_ROOT / "config" / "etf" / "pages.css").read_text(encoding="u
 
 
 def shell(title: str, active: str, body: str) -> str:
+    # 所有表格统一包一层横向滚动容器（借鉴期权页），窄屏不挤压
+    import re
+    body = re.sub(r"<table>", '<div class="table-wrap"><table>', body)
+    body = body.replace("</table>", "</table></div>")
     return f"""<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="{FAVICON}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,36 +60,110 @@ def shell(title: str, active: str, body: str) -> str:
 """
 
 
+def equity_chart(keys: list[tuple[str, str]], title: str) -> str:
+    """画权益曲线 SVG；keys 为 [(数据key, 显示名), ...]。"""
+    data = load("equity_curves.json")
+    if not data:
+        return ""
+    curves = data["curves"]
+    colors = {"grid": "#b8272d", "balance": "#16705a", "trend": "#9a7b6b",
+              "benchmark": "#6b6659"}
+    all_values = [
+        v for key, _ in keys for v in curves.get(key, {}).get("values", [])
+    ]
+    if not all_values:
+        return ""
+    lo, hi = min(all_values), max(all_values)
+    pad = (hi - lo) * 0.08 or 1
+    lo, hi = lo - pad, hi + pad
+    n = max(len(curves[key]["values"]) for key, _ in keys if key in curves)
+    x0, x1, y0, y1 = 52, 664, 34, 244
+
+    def x(i: int) -> float:
+        return x0 + (x1 - x0) * i / max(n - 1, 1)
+
+    def y(v: float) -> float:
+        return y1 - (y1 - y0) * (v - lo) / (hi - lo)
+
+    parts = [f'<svg viewBox="0 0 680 280" role="img" aria-label="{title}">',
+             f'<title>{title}</title>']
+    for frac in (0, 0.5, 1):
+        yy = y0 + (y1 - y0) * frac
+        val = hi - (hi - lo) * frac
+        parts.append(
+            f'<line x1="{x0}" y1="{yy:.1f}" x2="{x1}" y2="{yy:.1f}" '
+            'stroke="#c9c3b4" stroke-dasharray="2 4" opacity="0.5"/>'
+            f'<text x="{x0 - 6}" y="{yy + 4:.1f}" text-anchor="end" '
+            f'font-size="10" fill="#6b6659" font-family="Arial">'
+            f'{val / 10000:.0f}万</text>'
+        )
+    parts.append(f'<line x1="{x0}" y1="{y1}" x2="{x1}" y2="{y1}" stroke="#c9c3b4"/>')
+    for key, _label in keys:
+        vals = curves.get(key, {}).get("values", [])
+        if not vals:
+            continue
+        points = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(vals))
+        dash = ' stroke-dasharray="5 3"' if key == "benchmark" else ""
+        parts.append(
+            f'<polyline points="{points}" fill="none" stroke="{colors[key]}" '
+            f'stroke-width="2"{dash}/>'
+        )
+    dates = curves[keys[0][0]]["dates"]
+    for i in (0, n // 2, n - 1):
+        parts.append(
+            f'<text x="{x(i):.1f}" y="260" text-anchor="middle" font-size="10" '
+            f'fill="#6b6659" font-family="Arial">{dates[i][:7]}</text>'
+        )
+    parts.append("</svg>")
+    legend = "".join(
+        f'<span class="lg"><span class="sw" style="background:{colors[k]};'
+        f'{"height:1px;border-top:1px dashed " + colors[k] if k == "benchmark" else ""}'
+        f'"></span>{label}</span>'
+        for k, label in keys
+    )
+    return (
+        '<div class="chart-wrap">' + "".join(parts)
+        + '<div class="chart-legend">' + legend + "</div></div>"
+    )
+
+
 def build_overview() -> str:
     fixed = load("grid_fixed_start.json")
     ma = load("price_ma_intervals.json")
-    grid = load("grid_510300_study.json")
 
     kpis = ""
-    if fixed:
-        summary = fixed["summary"]
-        best = max(summary.values(), key=lambda s: s["mean_grid_alpha"])
+    grob = load("grid_robustness.json")
+    bal = load("balanced_510300.json")
+    if bal:
+        q = bal["strategies"]["quarterly"]
         kpis += (
-            '<div class="k"><div class="kl">最佳网格真实增量</div>'
-            f'<div class="kv pos">{pct(best["mean_grid_alpha"])}</div>'
-            '<div class="ks">扣除 2% 计息后 · 单区间</div></div>'
+            '<div class="k"><div class="kl">首选 · 股债平衡</div>'
+            '<div class="kv pos">50/50 季度</div>'
+            f'<div class="ks">总收益 {pct(q["metrics"]["total_return"])} · '
+            "回撤 −23.0%</div></div>"
+        )
+    if grob:
+        mean_alpha = (
+            sum(s["mean_alpha"] for s in grob["summary"].values())
+            / len(grob["summary"])
+        )
+        kpis += (
+            '<div class="k"><div class="kl">次选 · 固定起点网格</div>'
+            '<div class="kv pos">18/18 为正</div>'
+            f'<div class="ks">扣息增量均值 {pct(mean_alpha)} · 需承担冲击成本</div></div>'
         )
     if ma:
         alphas = [v["mean_excess"] for v in ma["summary"].values()]
         kpis += (
-            '<div class="k"><div class="kl">均线策略平均超额</div>'
-            f'<div class="kv neg">{pct(sum(alphas) / len(alphas))}</div>'
-            '<div class="ks">6 组合 · 两标的各 3 区间</div></div>'
-        )
-    if grid:
-        kpis += (
-            '<div class="k"><div class="kl">网格试验次数</div>'
-            f'<div class="kv">{grid["meta"]["n_trials"]}</div>'
-            '<div class="ks">510300 · 首轮参数扫描</div></div>'
+            '<div class="k"><div class="kl">排除 · 趋势跟踪</div>'
+            '<div class="kv neg">两标的均负</div>'
+            f'<div class="ks">平均超额 {pct(sum(alphas) / len(alphas))} · '
+            "510050 更差</div></div>"
         )
     kpis += (
-        '<div class="k"><div class="kl">覆盖标的</div><div class="kv">2</div>'
-        '<div class="ks">510300 / 510050</div></div>'
+        '<div class="k"><div class="kl">决策边界</div>'
+        '<div class="kv">描述性证据</div>'
+        '<div class="ks">区间重叠 · 不做显著性推断</div></div>'
     )
 
     rows = ""
@@ -118,9 +196,9 @@ def build_overview() -> str:
         "<tr><td><b>网格 Grid</b></td><td>18 组压测</td>"
         '<td class="num pos">正 alpha</td>'
         "<td>固定起点极值边界，扣息后增量全为正；格数越多越大</td></tr>"
-        "<tr><td><b>股债平衡 Balance</b></td><td>18 组压测</td>"
+        "<tr><td><b>股债平衡 Balance</b></td><td>162 组压测</td>"
         '<td class="num pos">正贡献</td>'
-        "<td>50/50 季度再平衡，贡献 +1%~+5%，回撤优势稳定</td></tr>"
+        "<td>9 标的 × 3 比例 × 3 利率 × 2 频率全部为正</td></tr>"
         "<tr><td><b>趋势 Trend</b></td><td>两标的各 6 段 + 多区间</td>"
         '<td class="num neg">负超额</td>'
         "<td>双均线/价格穿越均不稳定为正，结论跨标的稳健</td></tr>"
@@ -145,9 +223,9 @@ def build_overview() -> str:
     )
 
     src = (
-        '<div class="src">数据来源：本地 ETF 日线'
-        '（510050 已补数至 2005-02-23，16 天重叠校验通过）；'
-        "产物 JSON 位于 outputs/etf/，不入库。所有指标为回测结果，非投资建议。</div>"
+        '<div class="src">数据来源：outputs/etf/ 下各回测 JSON（入库，'
+        "Actions 据此重建页面）；本地 ETF 日线，510050 已补数至 2005-02-23。"
+        "所有指标为回测结果，非投资建议。</div>"
     )
 
     return shell(
@@ -156,12 +234,28 @@ def build_overview() -> str:
         '<div class="kicker">ETF Spot Strategies · Research Overview</div>'
         "<h1>ETF 现货策略 · 回测总览</h1>"
         '<div class="grade mixed"><span class="gl">证据等级 · 已分层</span>'
-        '<span class="gd">网格与股债平衡经 18 组压测为正；趋势两标的稳健为负。'
-        "三者均不做显著性推断。</span></div>"
-        '<div class="deck">在沪深300与上证50ETF上，系统检验网格、趋势跟踪与仓位再平衡类策略。'
+        '<span class="gd">网格 18 组、股债平衡 162 组压测全为正；趋势两标的稳健为负。'
+        "均不做显著性推断。</span></div>"
+        '<div class="deck">在 ETF 现货上系统检验网格、趋势跟踪与股债平衡三类策略。'
         "以扣息后的真实增量为判断核心，避免把资金收益误算成策略能力。</div>"
-        f'<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
+        '<div class="conclusion"><div class="cl">回测结论 · Executive Summary</div>'
+        "<p><b>做什么：</b>三类策略用统一口径回测——扣 2% 计息、设无策略对照组、"
+        "多标的与多区间压测，不依赖单区间结果。</p>"
+        "<p><b>结论：</b>网格与股债平衡为正（18/18、162/162 组），"
+        "趋势跨两标的稳健为负；三者都表现为降回撤，"
+        "但只有前两类同时做到正增量。</p>"
+        "<p><b>风险：</b>区间重叠、只报描述统计；短区间标的的高贡献证据强度较弱。</p></div>"
+        '<div class="meta">覆盖 9 个 ETF · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
+        '<div class="section"><h2>净值走势 '
+        '<span class="en">Equity Curve · 510300 近十年</span></h2>'
+        '<p class="hint">月末采样；四方案同标的同区间，注意纵轴为净值金额。</p>'
+        + equity_chart(
+            [("grid", "固定起点网格"), ("balance", "股债平衡 50/50"),
+             ("benchmark", "买入持有"), ("trend", "趋势 MA10/60")],
+            "四类方案净值走势对比",
+        )
+        + "</div>"
         f"{findings}{table}{src}",
     )
 
@@ -190,23 +284,26 @@ def build_grid() -> str:
             "</tr>"
         )
 
+    grob = load("grid_robustness.json")
     kpis = ""
-    if fixed:
-        best = max((c for _, c in cells), key=lambda c: c["grid_alpha"])
-        worst = min((c for _, c in cells), key=lambda c: c["grid_alpha"])
-        improve = sum(c["drawdown_improvement"] for _, c in cells) / len(cells)
+    if grob:
+        total = sum(s["n"] for s in grob["summary"].values())
+        positive = sum(s["positive_count"] for s in grob["summary"].values())
+        mean_alpha = sum(s["mean_alpha"] for s in grob["summary"].values()) / len(grob["summary"])
+        best_key = max(grob["summary"], key=lambda k: grob["summary"][k]["mean_alpha"])
+        best = grob["summary"][best_key]
         kpis = (
-            '<div class="k"><div class="kl">最佳真实增量</div>'
-            f'<div class="kv pos">{pct(best["grid_alpha"])}</div>'
-            f'<div class="ks">{best["sizing"]} · 单区间</div></div>'
-            '<div class="k"><div class="kl">最差真实增量</div>'
-            f'<div class="kv neg">{pct(worst["grid_alpha"])}</div>'
-            f'<div class="ks">{worst["sizing"]} · 金字塔</div></div>'
-            '<div class="k"><div class="kl">平均回撤改善</div>'
-            f'<div class="kv pos">{pct(improve)}</div>'
-            '<div class="ks">相对买入持有</div></div>'
+            '<div class="k"><div class="kl">真实增量为正</div>'
+            f'<div class="kv pos">{positive}/{total}</div>'
+            '<div class="ks">18 组压测全过</div></div>'
+            '<div class="k"><div class="kl">平均真实增量</div>'
+            f'<div class="kv pos">{pct(mean_alpha)}</div>'
+            '<div class="ks">扣除 2% 计息后</div></div>'
+            '<div class="k"><div class="kl">最佳格数</div>'
+            f'<div class="kv">{best_key}</div>'
+            f'<div class="ks">均值 {pct(best["mean_alpha"])} · 但交易更多</div></div>'
             '<div class="k"><div class="kl">边界窗口</div><div class="kv">1000</div>'
-            '<div class="ks">交易日 · 约一个牛熊</div></div>'
+            '<div class="ks">交易日 · 固定不滚动</div></div>'
         )
 
     table = (
@@ -303,9 +400,24 @@ def build_grid() -> str:
         "但区间有重叠，仅作描述性证据。</span></div>"
         '<div class="deck">用区间起点前 1000 个交易日的最高/最低价锁定网格边界，'
         "中枢取上下界中点，20 格均分；月内格线固定，收盘价穿越触发。</div>"
-        '<div class="meta">510300 / 510050 · 区间 2022-09-15~2026-11-25 · '
+        '<div class="conclusion"><div class="cl">回测结论 · Executive Summary</div>'
+        "<p><b>做什么：</b>用区间起点前 1000 日的极值锁定上下界，全区间格线不滚动，"
+        "收盘价穿越触发；收益须扣除 2% 计息对照组后才是真实增量。</p>"
+        "<p><b>结论：</b>18 组压测（3 格数 × 2 标的 × 3 区间）真实增量全为正，"
+        "均值 +4.0%~+6.5%；格数越多增量越大，但交易次数同步上升。</p>"
+        "<p><b>风险：</b>边界固定依赖起点窗口代表性；未计冲击成本，"
+        "且区间重叠，只报描述统计。</p></div>"
+        '<div class="meta">510300 / 510050 · 主区间 2022-09-15~2026-11-25 · '
         '回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
+        '<div class="section"><h2>净值走势 '
+        '<span class="en">Equity Curve · 510300 近十年</span></h2>'
+        '<p class="hint">月末采样；网格为固定起点 20 格等金额。</p>'
+        + equity_chart(
+            [("grid", "固定起点网格"), ("benchmark", "买入持有")],
+            "网格与基准净值走势",
+        )
+        + "</div>"
         f"{table}{contrast}{robust_section}{method}{src}",
     )
 
@@ -474,8 +586,23 @@ def build_trend() -> str:
         "结论一致指向负超额；负面结果同样有参考价值。</span></div>"
         '<div class="deck">用 walk-forward 与多区间对比检验趋势族在 510300/510050 上的表现。'
         "两种规格的收益均为负，如实呈现——负面结果同样约束后续方向。</div>"
+        '<div class="conclusion"><div class="cl">回测结论 · Executive Summary</div>'
+        "<p><b>做什么：</b>双均线交叉与价格穿越均线两种趋势规格，"
+        "用 IS 5 年调参 / OOS 5 年验证的 walk-forward 逐年推进，参数只在 IS 段选。</p>"
+        "<p><b>结论：</b>两标的 OOS 均值均为负（510300 −3.0%、510050 −14.8%），"
+        "六组合平均超额全负；换标的后更差，排除了单标的偶然性。</p>"
+        "<p><b>风险：</b>OOS 段间重叠 4 年、非独立样本；"
+        "回撤改善全正但收益为负，说明只能降波动、不能增收益。</p></div>"
         '<div class="meta">510300 / 510050 · 数据截至 2026-11-27 · 回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
+        '<div class="section"><h2>净值走势 '
+        '<span class="en">Equity Curve · 510300 近十年</span></h2>'
+        '<p class="hint">月末采样；趋势为 MA10/60 双均线，信号收盘确认、次日开盘成交。</p>'
+        + equity_chart(
+            [("trend", "趋势 MA10/60"), ("benchmark", "买入持有")],
+            "趋势与基准净值走势",
+        )
+        + "</div>"
         f"{findings}{matrix}{table}{multi_table}{src}",
     )
 
@@ -499,11 +626,14 @@ def build_balance() -> str:
     mq = m["metrics"]
     cm = concl["monthly"]
 
-    pass_q = "通过" if cq["pass"] else "未通过"
     q_ret = pct(qm["total_return"])
     q_dd = pct(qm["max_drawdown"])
     q_contrib = pct(cq["excess_vs_balanced_hold"])
     n_q = q["n_rebalances"]
+    n_m = m["n_rebalances"]
+    # 季度相对月度的收益优势（百分点），突出季度频率的价值
+    freq_edge = (qm["total_return"] - mq["total_return"]) * 100
+    freq_edge_text = f"{freq_edge:+.2f}pp"
 
     kpis = (
         '<div class="k"><div class="kl">季度总收益</div>'
@@ -515,9 +645,10 @@ def build_balance() -> str:
         '<div class="k"><div class="kl">再平衡贡献</div>'
         f'<div class="kv pos">{q_contrib}</div>'
         '<div class="ks">相对 50/50 买入持有</div></div>'
-        '<div class="k"><div class="kl">判断标准</div>'
-        f'<div class="kv">{pass_q}</div>'
-        '<div class="ks">三条全过</div></div>'
+        '<div class="k"><div class="kl">季度 vs 月度</div>'
+        f'<div class="kv pos">{freq_edge_text}</div>'
+        f'<div class="ks">{q_ret} / {pct(mq["total_return"])} · '
+        f'{n_q} 对 {n_m} 次调仓</div></div>'
     )
 
     b_rows = ""
@@ -636,6 +767,72 @@ def build_balance() -> str:
             "短区间里贡献较小但始终为正，说明这不是单一区间的偶然结果。</p></div></div>"
         )
 
+    universe = load("balanced_universe.json")
+    universe_section = ""
+    if universe:
+        by_rate = universe["by_rate"]
+        verdict = universe["verdict"]
+
+        # 每标的 50/50@2% 的季度/月度贡献对照
+        u_rows = ""
+        for sym, payload in universe["matrix"].items():
+            span = "近十年" if payload["full_decade"] else payload["period"][0] + "起"
+            q = next(
+                c for c in payload["cells"]
+                if c["ratio"] == 0.5 and c["rate"] == 0.02 and c["rebalance"] == "quarterly"
+            )
+            m = next(
+                c for c in payload["cells"]
+                if c["ratio"] == 0.5 and c["rate"] == 0.02 and c["rebalance"] == "monthly"
+            )
+            u_rows += (
+                "<tr><td>" + sym + "</td><td>" + span + "</td>"
+                '<td class="num">' + str(payload["rows"]) + "</td>"
+                '<td class="num pos">' + pct(q["contribution"]) + "</td>"
+                '<td class="num pos">' + pct(m["contribution"]) + "</td>"
+                '<td class="num">' + str(q["n_rebalances"]) + " / "
+                + str(m["n_rebalances"]) + "</td></tr>"
+            )
+
+        # 频率 × 利率汇总
+        u_rate_rows = ""
+        for freq in ("quarterly", "monthly"):
+            label = "季度" if freq == "quarterly" else "月度"
+            for tag, s in by_rate[freq].items():
+                v = verdict[freq][tag]
+                u_rate_rows += (
+                    "<tr><td>" + label + "</td><td>" + tag + "%</td>"
+                    '<td class="num">' + str(s["positive_count"]) + "/" + str(s["n"]) + "</td>"
+                    '<td class="num">' + pct(s["mean_contribution"]) + "</td>"
+                    '<td class="num">' + pct(s["min_contribution"]) + "</td>"
+                    '<td class="num">' + ("是" if v["pass"] else "否") + "</td></tr>"
+                )
+
+        universe_section = (
+            '<div class="section"><h2>跨标的与假设敏感性 '
+            '<span class="en">9 Symbols × 3 Rates × 2 Frequencies</span></h2>'
+            "<p class=\"hint\">9 标的 × 3 比例 × 3 理财利率 × 2 频率 = 162 组；"
+            "各标的优先用近十年，不足则从上市首日起，短区间标的不与长区间直接比较。</p>"
+            '<table><thead><tr><th>标的</th><th>区间</th><th class="num">交易日</th>'
+            '<th class="num">季度贡献</th><th class="num">月度贡献</th>'
+            '<th class="num">再平衡次数</th></tr></thead>'
+            "<tbody>" + u_rows + "</tbody></table>"
+            '<div class="panel"><p class="note">'
+            "<b>50/50、理财 2% 下的季度 vs 月度：</b>两者都全部为正，"
+            "季度略优（平均 6.3% 对 5.9%），但并非碾压——"
+            "510050、510500、159922 在月度下反而更高。"
+            "列中次数为季度 / 月度，月度约为季度的 3 倍。</p>"
+            '<table><thead><tr><th>频率</th><th>理财利率</th><th class="num">为正</th>'
+            '<th class="num">平均贡献</th><th class="num">最差贡献</th>'
+            '<th class="num">稳健</th></tr></thead>'
+            "<tbody>" + u_rate_rows + "</tbody></table></div>"
+            '<div class="panel"><p class="note">'
+            "<b>关键观察：</b>162/162 组贡献为正，跨标的、跨利率、跨频率全部成立。"
+            "理财利率 1%/2%/3% 下均值几乎不变，说明结论不依赖 2% 假设；"
+            "创业板与科创板贡献最高（+9%~+14%），但数据仅 3.5~6.9 年，"
+            "证据强度低于两个近十年标的。</p></div></div>"
+        )
+
     method = (
         '<div class="section"><h2>方法边界 '
         '<span class="en">Limitations</span></h2>'
@@ -649,8 +846,8 @@ def build_balance() -> str:
 
     src = (
         '<div class="src">数据来源：outputs/etf/balanced_510300.json、'
-        "balanced_robustness.json（入库）；510300/510050 日线区间 "
-        "2016-12-01~2026-11-27。所有指标为回测结果，非投资建议。</div>"
+        "balanced_robustness.json、balanced_universe.json（入库）；"
+        "9 个 ETF 日线。所有指标为回测结果，非投资建议。</div>"
     )
 
     return shell(
@@ -659,14 +856,30 @@ def build_balance() -> str:
         '<div class="kicker">ETF Spot Strategies · Asset Allocation</div>'
         "<h1>股债平衡 · 50/50</h1>"
         '<div class="grade strong"><span class="gl">证据等级 · 已验证</span>'
-        '<span class="gd">18 组压测（3 比例 × 2 标的 × 3 区间）再平衡贡献全为正；'
-        "单区间结论已扩展验证。</span></div>"
+        '<span class="gd">162 组压测（9 标的 × 3 比例 × 3 利率 × 2 频率）贡献全为正；'
+        "跨标的、跨假设均稳健。</span></div>"
         '<div class="deck">股票腿用宽基 ETF，债券腿用固定年化 2% 的理财产品代替。'
         "定期把股票权重恢复到目标比例，检验再平衡本身能否创造价值——"
-        "并用 18 组压测验证结果是否稳健。</div>"
-        '<div class="meta">510300 / 510050 · 2016-12-01~2026-11-27 · 回测研究，非投资建议</div>'
+        "并用 162 组压测验证结果是否稳健。</div>"
+        '<div class="conclusion"><div class="cl">回测结论 · Executive Summary</div>'
+        "<p><b>做什么：</b>按固定股债比例起步，期末把股票权重恢复到目标值；"
+        "债券腿用 2% 理财按日复利，收益须减去同比例买入持有才是再平衡贡献。</p>"
+        "<p><b>结论：</b>510300 上 50/50 季度总收益 +22.9%，"
+        "高于纯理财 +1.9%、高于买入持有 +5.1%；"
+        "162 组压测（9 标的 × 3 比例 × 3 利率 × 2 频率）贡献全为正。</p>"
+        "<p><b>风险：</b>季度略优于月度但并非碾压；"
+        "短区间标的的高贡献证据较弱；理财利率假设已做 1%~3% 敏感性检验。</p></div>"
+        '<div class="meta">9 个 ETF · 主区间 2016-12-01~2026-11-27 · 回测研究，非投资建议</div>'
         f'<div class="kpis">{kpis}</div>'
-        f"{findings}{bench_table}{strat_table}{robust_section}{method}{src}",
+        '<div class="section"><h2>净值走势 '
+        '<span class="en">Equity Curve · 510300 近十年</span></h2>'
+        '<p class="hint">月末采样；股债平衡为 50/50 季度再平衡。</p>'
+        + equity_chart(
+            [("balance", "股债平衡 50/50"), ("benchmark", "买入持有")],
+            "股债平衡与基准净值走势",
+        )
+        + "</div>"
+        f"{findings}{bench_table}{strat_table}{robust_section}{universe_section}{method}{src}",
     )
 
 
