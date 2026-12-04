@@ -110,12 +110,25 @@ def main() -> None:
     )
     cfg = load_backtest_config()
 
+    # 回测权益的基准区间：所有标的共用同一回测窗口，取并集范围。
+    # 明确标注可避免把旧权益误认为实时权益——权益来自 fixed 回测，不随行情更新。
+    equity_dates = [
+        d for s in report["symbols"].values()
+        for d in (s.get("equity", {}).get("dates") or [])
+    ]
+    backtest_window = {
+        "start": min(equity_dates) if equity_dates else None,
+        "end": max(equity_dates) if equity_dates else None,
+    }
+
     out = {
         "meta": {
             "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "snapshot_date": snap_dir.name,
             "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
             "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
+            "equity_asof": backtest_window["end"],
+            "equity_window": backtest_window,
             "caveat": "仅供研究，非投资建议。张数按策略规定的仓位规则测算。",
         },
         "symbols": {},

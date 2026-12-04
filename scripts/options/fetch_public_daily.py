@@ -147,6 +147,7 @@ def fetch_option_quotes(codes: list[str]) -> pd.DataFrame:
                 "amount": round(float(f[F["amount"]]) / 1000, 4) if f[F["amount"]] else None,
                 "oi": float(f[F["oi"]]) if f[F["oi"]] else None,
                 "_name": f[F["name"]], "_quote_time": f[F["time"]],
+                "_strike": f[F["strike"]], "_expiry": f[F["expiry"]],
             })
         time.sleep(0.3)
     return pd.DataFrame(rows)
@@ -177,6 +178,25 @@ def validate(new: pd.DataFrame, local: pd.DataFrame, fields: list[str]) -> dict:
         out[fld] = {"max_abs_diff": round(float(diff.max()), 6) if len(diff) else None,
                     "n": len(diff)}
     return out
+
+
+def check_date_alignment(target: str, opt: pd.DataFrame, sym: str) -> None:
+    """校验期权快照日期与目标日一致；不一致时拒绝，避免历史日期混用行情。
+
+    新浪只提供实时期权快照，无法按 --date 抓历史期权。若用户指定了历史日期，
+    期权快照仍是当日的，用它反推 T-1 settle 会把当前 pre_settle 写到历史日期。
+    """
+    if opt.empty or "trade_date" not in opt.columns:
+        raise RuntimeError(f"{sym}: 期权快照为空，无法校验日期一致性")
+    quote_dates = {int(d) for d in opt["trade_date"].unique()}
+    target_int = int(target)
+    if quote_dates != {target_int}:
+        actual = sorted(quote_dates)
+        raise RuntimeError(
+            f"{sym}: 期权快照日期 {actual} 与目标日 {target_int} 不一致——"
+            "新浪只提供实时期权快照，指定历史日期会混用行情，已拒绝。"
+            "如需历史期权数据请使用交易所源或本地 Tushare 数据。"
+        )
 
 
 def main() -> None:
@@ -223,6 +243,7 @@ def main() -> None:
         for ym in months_around(target):
             codes += fetch_option_list(sym, ym)
         opt = fetch_option_quotes(list(dict.fromkeys(codes)))
+        check_date_alignment(target, opt, sym)  # 拒绝历史日期与实时快照混用
         boot_opt = DATA.parent / "data" / "github_feed" / sym / "option_daily.csv"
         cache_opt = DATA / "_exchange_cache" / (
             "SSE_opt_daily.csv" if EX_SYMBOLS[sym] == "SSE" else "SZSE_opt_daily.csv"
@@ -272,4 +293,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as exc:
+        # 日期不一致等明确错误：给用户干净提示，不输出冗长 traceback
+        print(f"错误: {exc}", file=sys.stderr)
+        sys.exit(1)

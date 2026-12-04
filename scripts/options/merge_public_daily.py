@@ -59,13 +59,57 @@ def init_from_bootstrap(sym: str) -> None:
         shutil.copy(etf_src, etf_dst)
 
 
-def append_dedup(existing: pd.DataFrame, incoming: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
-    """追加并去重：incoming 中已存在的 key 覆盖旧行（幂等）。"""
+def append_dedup(
+    existing: pd.DataFrame,
+    incoming: pd.DataFrame,
+    keys: list[str],
+    preserve_cols: list[str] | None = None,
+) -> pd.DataFrame:
+    """追加并去重：incoming 中已存在的 key 覆盖旧行（幂等）。
+
+    preserve_cols 指定的列：若 incoming 值为空而 existing 有非空值，保留 existing 的值。
+    用于 settle——公开源快照无当日结算价（settle 全空），重放历史快照时不能
+    用空值覆盖掉 T+1 已回填的有效结算价（那是静默数据损坏）。
+    """
     if existing.empty:
         return incoming.copy()
+    # 先记录 existing 中 preserve_cols 的非空值（按 key 索引）
+    backup: dict[str, pd.Series] = {}
+    for col in preserve_cols or []:
+        if col in existing.columns:
+            valid = existing.dropna(subset=[col])
+            if not valid.empty:
+                backup[col] = valid.set_index(keys)[col]
+
     combined = pd.concat([existing, incoming], ignore_index=True)
-    combined = combined.drop_duplicates(subset=keys, keep="last")
-    return combined.sort_values(keys).reset_index(drop=True)
+    # incoming 覆盖 existing；但对 preserve_cols，先补回 incoming 的空值
+    for col, series in backup.items():
+        mask = combined[col].isna() if col in combined.columns else True
+        if col not in combined.columns:
+            combined[col] = pd.NA
+            mask = combined[col].isna()
+        key_idx = pd.MultiIndex.from_frame(combined[keys]) if len(keys) > 1 \
+            else pd.Index(combined[keys[0]])
+        filled = key_idx.map(series)
+        combined.loc[mask & pd.notna(filled), col] = filled[mask & pd.notna(filled)]
+
+    return (
+        combined.drop_duplicates(subset=keys, keep="last")
+        .sort_values(keys).reset_index(drop=True)
+    )
+
+
+def find_missing_dates(
+    existing_dates: set[int], snapshot_dates: list[int], target: int
+) -> list[int]:
+    """找出 feed 缺失、但快照 ETF 日线里存在的历史交易日（不含 target）。
+
+    snapshot_dates 来自新浪 30 根 ETF 日 K，是"哪些日子是交易日"的真相源。
+    只返回 < target 的日子——target 当天由正常增量流程处理。
+    注意：只能发现快照 30 根 K 线范围内的缺口（约 1.5 个月）；更早的漏跑
+    快照里没有对应日 K，本函数发现不了，需人工补数。
+    """
+    return sorted(d for d in set(snapshot_dates) if d < target and d not in existing_dates)
 
 
 def main() -> None:
@@ -101,33 +145,75 @@ def main() -> None:
             inc_opt = pub_opt[pub_opt["trade_date"] == target].copy()
         inc_etf = pub_etf[pub_etf["trade_date"].astype(int) == target].copy()
 
+        (FEED_BASE / sym).mkdir(parents=True, exist_ok=True)
+        existing_etf = pd.read_csv(etf_path) if etf_path.exists() else pd.DataFrame()
+        existing_opt = (
+            pd.read_csv(opt_path) if (not quote_only and opt_path.exists())
+            else pd.DataFrame(columns=COLS)
+        )
+
+        # ===== 缺口自检：快照 ETF 日线含近 30 根 K，用它判断漏跑的交易日 =====
+        snap_etf_dates = pub_etf["trade_date"].astype(int).tolist()
+        etf_have = (
+            set(existing_etf["trade_date"].astype(int)) if not existing_etf.empty else set()
+        )
+        missing = find_missing_dates(etf_have, snap_etf_dates, target)
+        if missing:
+            # ETF 缺口从快照补齐（快照里有这些日子的日 K）
+            backfill_etf = pub_etf[pub_etf["trade_date"].astype(int).isin(missing)].copy()
+            inc_etf = pd.concat([backfill_etf, inc_etf], ignore_index=True)
+            print(f"{sym}: 检测到 {len(missing)} 个漏跑交易日 ETF 缺口 {missing}，从快照补齐")
+
+            # 期权缺口：从东财历史 K 线补齐（含结算价）；失败则告警
+            if not quote_only:
+                opt_have = set(existing_opt["trade_date"].astype(int))
+                opt_missing = [d for d in missing if d not in opt_have]
+                if opt_missing:
+                    from fetch_em_option_history import fetch_symbol_history
+
+                    contracts = pd.read_csv(FEED_BASE / sym / "option_contracts.csv")
+                    codes = (
+                        contracts["ts_code"].str.extract(r"^(\d+)")[0].dropna().astype(str).tolist()
+                    )
+                    hist = fetch_symbol_history(
+                        sym, codes, str(min(opt_missing)), str(max(opt_missing))
+                    )
+                    hist = hist[hist["trade_date"].isin(opt_missing)]
+                    if not hist.empty:
+                        inc_opt = pd.concat([inc_opt, hist], ignore_index=True)
+                        print(f"{sym}: 东财补齐 {len(hist)} 行期权历史行情（{opt_missing}）")
+                        # 补齐后仍未覆盖的日期才告警
+                        still = [d for d in opt_missing if d not in set(hist["trade_date"])]
+                    else:
+                        still = opt_missing
+                    if still:
+                        print(
+                            f"警告 [{sym}] 东财无法补齐 {len(still)} 个漏跑交易日的期权数据"
+                            f": {still}——请人工补数（Tushare 源）或确认无需",
+                            file=sys.stderr,
+                        )
+
         if not quote_only:
             # settle 回填：快照的 pre_settle = 前一交易日 settle
             prev = pd.read_csv(snap_dir / f"{sym}_settle_prev.csv")
             prev_day = int(prev["settle_date"].iloc[0])
             if opt_path.exists() and prev_day:
-                existing = pd.read_csv(opt_path)
-                mask = (existing["trade_date"] == prev_day) & existing["settle"].isna()
+                mask = (existing_opt["trade_date"] == prev_day) & existing_opt["settle"].isna()
                 if mask.any():
                     fill = prev.set_index("ts_code")["pre_settle"]
-                    idx = existing.loc[mask, "ts_code"].map(fill)
-                    existing.loc[mask, "settle"] = idx.values
-                    existing = existing.drop_duplicates(
-                        subset=["ts_code", "trade_date"], keep="last"
-                    )
-                    existing.to_csv(opt_path, index=False)
+                    idx = existing_opt.loc[mask, "ts_code"].map(fill)
+                    existing_opt.loc[mask, "settle"] = idx.values
                     print(f"{sym}: 回填 {int(mask.sum())} 条 T-1({prev_day}) settle")
 
-            existing_opt = (
-                pd.read_csv(opt_path) if opt_path.exists() else pd.DataFrame(columns=COLS)
+            merged_opt = append_dedup(
+                existing_opt, inc_opt, ["ts_code", "trade_date"], preserve_cols=["settle"]
             )
-            merged_opt = append_dedup(existing_opt, inc_opt, ["ts_code", "trade_date"])
-            merged_opt[[c for c in COLS if c in merged_opt.columns]].to_csv(opt_path, index=False)
+            merged_opt[[c for c in COLS if c in merged_opt.columns]].to_csv(
+                opt_path, index=False, lineterminator="\n"
+            )
 
-        (FEED_BASE / sym).mkdir(parents=True, exist_ok=True)
-        existing_etf = pd.read_csv(etf_path) if etf_path.exists() else pd.DataFrame()
         merged_etf = append_dedup(existing_etf, inc_etf, ["ts_code", "trade_date"])
-        merged_etf.to_csv(etf_path, index=False)
+        merged_etf.to_csv(etf_path, index=False, lineterminator="\n")
 
         if quote_only:
             print(f"{sym}: 入库 {target} 增量 {len(inc_etf)} ETF行（quote_only，无期权）")
