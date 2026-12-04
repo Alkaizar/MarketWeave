@@ -6,18 +6,20 @@
 ## 〇、本地环境与分析 CLI
 
 ```bash
-python -m venv .venv && source .venv/Scripts/activate   # Windows Git Bash
-pip install -e ".[dev]"
+uv sync --locked --all-extras --dev   # 按 uv.lock 装到 Python 3.15 环境（.venv）
 export TUSHARE_TOKEN="你的令牌"
 ```
+
+项目已统一到 Python 3.15 + uv：`.venv` 由 uv 管理，`uv.lock` 锁定精确版本；
+运行脚本一律用 `uv run python ...`（或激活 `.venv` 后直接 `python`），不要用全局 Python。
 
 完成下方数据补全后，可用引擎 CLI 做单日分析：
 
 ```bash
-optionlab validate                       # 校验 data/ 下原始数据的主键与覆盖
-optionlab chain --symbol 159915 --date 20260924   # 构建某日期权链
-optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
-optionlab backtest --help                         # 卖沽移仓回测
+uv run optionlab validate                       # 校验 data/ 下原始数据的主键与覆盖
+uv run optionlab chain --symbol 159915 --date 20260924   # 构建某日期权链
+uv run optionlab run --symbol 159915 --date 20260924     # 跑通分析并导出产物
+uv run optionlab backtest --help                         # 卖沽移仓回测
 ```
 
 **本地验证顺序**：先重建报告页、再跑测试——

@@ -20,6 +20,11 @@
 
 主方案按**综合评分** `g(r) × h(dd)` 选定，其中 `g(r) = 年化收益 / (年化收益 + 5%)`、`h(dd) = exp(−(|回撤|/0.55)^2.5)`。收益与回撤各进一次，任一项趋 0 总分趋 0。先经参数平原检验过滤孤峰，再在平原方案内按分数选主。报告中标示的"综合评分"即此分数。
 
+## 运行环境
+
+Python 3.15 + uv。装依赖 `uv sync --locked --all-extras --dev`，跑脚本一律 `uv run python scripts/...`（或 `uv run pytest` / `uv run ruff`）。
+版本与依赖由 `pyproject.toml`（`requires-python >=3.15`）和 `uv.lock` 锁定，本地与 CI 一致；详细环境记录见 `docs/environment_setup_uv.md`。
+
 ## 文档地图
 
 | 主题 | 文档 |

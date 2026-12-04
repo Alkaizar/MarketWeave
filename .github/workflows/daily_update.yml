@@ -1,14 +1,15 @@
 name: Daily Portfolio Advice
 
-# 每个交易日更新独立行情数据源与「当前持仓建议」：
+# 每天更新独立行情数据源与「当前持仓建议」：
 #   公开源快照 → 增量入库 data/github_feed/ → advice.json → 提交
 #   （成功完成后由 pages.yml 重建发布）
 # 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:
   schedule:
-    # UTC 18:18 周一至周五（北京时间次日 02:18；抓取当日行情）
-    - cron: "18 18 * * 1-5"
+    # UTC 18:18 每天（北京时间次日 02:18）；周末接口返回最后交易日数据，
+    # merge 幂等不会重复入库
+    - cron: "18 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,30 +26,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: uv sync --locked --all-extras --dev
 
       - name: Fetch public snapshot
         # 拉当日 ETF 日K + 期权链快照；接口偶发抖动由脚本内重试处理
-        run: python scripts/options/fetch_public_daily.py
+        run: uv run python scripts/options/fetch_public_daily.py
 
       - name: Merge incremental data into repo feed
         # 当日增量追加到独立数据源（幂等），T+1 回填前一日 settle
-        run: python scripts/options/merge_public_daily.py
+        run: uv run python scripts/options/merge_public_daily.py
+
+      - name: Sync new option contracts from SSE
+        # 从上交所官方挂牌信息补齐新合约元数据（不依赖 Tushare）；
+        # 查不到的合约显式告警，不静默跳过，避免 advice 内连接漏算
+        run: uv run python scripts/options/sync_option_contracts.py
 
       - name: Generate portfolio advice
         # 从已定稿方案参数 + 最新快照测算新开仓建议张数
-        run: python scripts/options/generate_advice.py
+        run: uv run python scripts/options/generate_advice.py
 
       - name: Validate advice
         # 闸门：无任何标的成功估值则中止，不提交半成品
         run: |
-          python - <<'PY'
+          uv run python - <<'PY'
           import json
           from pathlib import Path
           d = json.loads(Path("outputs/backtest/advice.json").read_text(encoding="utf-8"))

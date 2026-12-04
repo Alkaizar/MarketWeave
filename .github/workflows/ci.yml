@@ -11,22 +11,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install
-        run: pip install -e ".[dev]"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+      - name: Install dependencies
+        run: uv sync --locked --all-extras --dev
       - name: Lint
-        run: ruff check src tests scripts
+        run: uv run ruff check src tests scripts
       - name: Scan for secrets
         # baseline 为空（当前无已知安全密钥）；新增疑似密钥时 hook 返回非零，CI 失败。
         # 排除 data/ 原始 CSV（数字易误报）与 outputs/（机器生成的回测 JSON，非人手编辑）；
         # 令牌可能出现的代码、配置、文档全部覆盖。
-        run: detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(data/.*\.csv|outputs/.*)$')
+        run: uv run detect-secrets-hook --baseline .secrets.baseline $(git ls-files | grep -vE '^(data/.*\.csv|outputs/.*)$')
       - name: Generate reports from committed JSON
         # 生成清单由 report_categories.yaml 的 builders 段统一维护（新增页面无需改此处）
-        run: python scripts/web/build_all.py
+        run: uv run python scripts/web/build_all.py
       - name: Test (no raw market data)
-        run: pytest -m "not realdata"
+        run: uv run pytest -m "not realdata"
       - name: Validate schema modules import
-        run: python -c "import optionlab.config, optionlab.pipeline"
+        run: uv run python -c "import optionlab.config, optionlab.pipeline"
