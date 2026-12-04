@@ -1,15 +1,14 @@
 name: Daily Portfolio Advice
 
-# 每天更新独立行情数据源与「当前持仓建议」：
+# 每个交易日更新独立行情数据源与「当前持仓建议」：
 #   公开源快照 → 增量入库 data/github_feed/ → advice.json → 提交
 #   （成功完成后由 pages.yml 重建发布）
 # 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:
   schedule:
-    # UTC 18:18 每天（北京时间次日 02:18）；周末接口返回最后交易日数据，
-    # merge 幂等不会重复入库
-    - cron: "18 18 * * *"
+    # UTC 18:18 周一至周五（北京时间次日 02:18；抓取当日行情）
+    - cron: "18 18 * * 1-5"
   workflow_dispatch:
 
 permissions:
