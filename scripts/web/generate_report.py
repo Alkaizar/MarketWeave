@@ -210,12 +210,13 @@ def _perf_cells(perf: dict) -> str:
     )
 
 
-def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = None, suffix: str = "") -> str:
-    """生成「价格 → 仓位下限」独立小节（纯 CSS 可切换图例，无 JS 依赖）。
+def build_floor_curve_section(
+    variants: dict, symbol: str, spot: float | None = None, suffix: str = ""
+) -> tuple[str, str]:
+    """生成「价格 → 仓位下限」ECharts 图表，与权益曲线同构。
 
-    - 所有方案都画曲线、都列图例；按综合评分降序，前 3 默认显示，其余默认隐藏但可点击
-    - 图例用 <label for=checkbox> + :checked 兄弟选择器，点击必然生效（不依赖 JS 事件/加载时机）
-    - 图例在 SVG 下方独立 flex 条，不与曲线重叠
+    返回 (html, js)：html 只有空容器与说明文字；js 追加到页面统一 script 块，
+    由 ECharts 同时绘制曲线与图例（图例配置与权益曲线逐字相同，上限 5 个函数）。
     """
     from optionlab.backtest.config import DynamicFloorParams
     from optionlab.backtest.contracts import resolve_floor
@@ -236,132 +237,125 @@ def build_floor_curve_section(variants: dict, symbol: str, spot: float | None = 
                 kwargs[f"formula_{fk}"] = p[k]
         drawable.append((key, v, DynamicFloorParams(**kwargs)))
     if not drawable:
-        return ""
+        return "", ""
 
     def score(item):
         return item[1].get("fit", {}).get("score", 0) or 0
+
     drawable.sort(key=score, reverse=True)
     primary_key = next((k for k, v, _ in drawable if v.get("role") == "primary"), None)
+    # 图例上限 5 个：主方案优先，其余按分数补足
+    picked = []
+    if primary_key:
+        picked += [it for it in drawable if it[0] == primary_key]
+    picked += [it for it in drawable if it[0] != primary_key]
+    picked = picked[:5]
 
-    ref = drawable[0][2].formula_ref
+    ref = picked[0][2].formula_ref
     xs = [ref * (0.5 + i * 1.3 / 80) for i in range(81)]
-    all_ratios = [resolve_floor(x, cfg) for _, _, cfg in drawable for x in xs]
+    all_ratios = [resolve_floor(x, cfg) for _, _, cfg in picked for x in xs]
     y_max = max([*all_ratios, 0.05]) * 1.15
 
-    W, H, L, R, T, B = 680, 280, 52, 16, 34, 36
-    pw, ph = W - L - R, H - T - B
-
-    def px(x: float) -> float:
-        return L + (x - ref * 0.5) / (ref * 1.3) * pw
-
-    def py(v: float) -> float:
-        return T + ph - v / y_max * ph
-
     palette = ["#7f8fa6", "#5a7d8c", "#9a7b6b", "#6b7f6b", "#8a6b8a", "#6b8a7f", "#a38b6b"]
-    series_meta = []
-    for i, (key, v, _cfg) in enumerate(drawable):
+    names, cols, sel, series_data = [], [], {}, []
+    for i, (key, v, cfg) in enumerate(picked):
         is_primary = key == primary_key
         ftype = v["params"].get("strategy.dynamic_floor.formula_type", "")
         en, zh, _ = FUNCTION_NAMES.get(ftype, (ftype.capitalize() if ftype else v["label"], "", ""))
-        series_meta.append({
-            "label": f"{en}（{zh}）" if zh else en,
-            "color": "#b8272d" if is_primary else palette[i % len(palette)],
-            "dash": "" if is_primary else ' stroke-dasharray="5 3"',
-            "primary": is_primary,
-            "score": score((key, v, None)),
-            "visible": i < 3,
+        label = f"{en}（{zh}）" if zh else en
+        color = "#b8272d" if is_primary else palette[i % len(palette)]
+        names.append(label)
+        cols.append(color)
+        sel[label] = i < 3
+        series_data.append({
+            "name": label,
+            "type": "line",
+            "data": [[round(x, 4), round(resolve_floor(x, cfg), 4)] for x in xs],
+            "showSymbol": False,
+            "lineStyle": {
+                "width": 2.4 if is_primary else 1.8,
+                "type": "solid" if is_primary else "dashed",
+            },
+            "itemStyle": {"color": color},
         })
 
-    parts = [
-        '<svg viewBox="0 0 680 280" style="width:100%;height:auto;" '
-        f'role="img" aria-label="{symbol} 标的价格与仓位下限关系曲线">',
-        f'<title>{symbol} · Price–Position Floor</title>',
-        f'<line x1="{L}" y1="{T+ph}" x2="{L+pw}" y2="{T+ph}" stroke="#c9c3b4"/>',
-        f'<line x1="{L}" y1="{T}" x2="{L}" y2="{T+ph}" stroke="#c9c3b4"/>',
-    ]
-    for frac in (0.0, 0.5, 1.0):
-        val = y_max * frac
-        y = py(val)
-        parts.append(
-            f'<line x1="{L}" y1="{y:.1f}" x2="{L+pw}" y2="{y:.1f}" '
-            'stroke="#c9c3b4" stroke-dasharray="2 4" opacity="0.5"/>'
-            f'<text x="{L-6}" y="{y+4:.1f}" text-anchor="end" font-size="10" '
-            f'fill="#6b6659" font-family="Arial">{val:.0%}</text>'
-        )
-    for mult in (0.6, 0.8, 1.0, 1.2, 1.4, 1.6):
-        x = px(ref * mult)
-        parts.append(
-            f'<text x="{x:.1f}" y="{T+ph+16}" text-anchor="middle" font-size="10" '
-            f'fill="#6b6659" font-family="Arial">{ref*mult:.2f}</text>'
-        )
-    parts.append(
-        f'<line x1="{px(ref):.1f}" y1="{T}" x2="{px(ref):.1f}" y2="{T+ph}" '
-        'stroke="#9ca3af" stroke-dasharray="4 3"/>'
-        f'<text x="{px(ref):.1f}" y="{T-8}" text-anchor="middle" font-size="10" '
-        'fill="#6b6659" font-family="Arial">参考价</text>'
+    # 参考价 / 当前价的竖线画在主系列上（markLine），当前点用 markPoint
+    primary_cfg = next((cfg for k, _, cfg in picked if k == primary_key), picked[0][2])
+    mark_lines = [{"xAxis": round(ref, 4), "name": "参考价"}]
+    if spot and ref * 0.5 <= spot <= ref * 1.8:
+        mark_lines.append({"xAxis": round(spot, 4), "name": "当前价"})
+    series_data[0]["markLine"] = {
+        "silent": True,
+        "symbol": "none",
+        "label": {"fontSize": 10, "color": "#6b6659"},
+        "lineStyle": {"color": "#9ca3af", "type": "dashed", "width": 1},
+        "data": mark_lines,
+    }
+    if spot and ref * 0.5 <= spot <= ref * 1.8:
+        cur_ratio = resolve_floor(spot, primary_cfg)
+        series_data[0]["markPoint"] = {
+            "symbol": "circle",
+            "symbolSize": 10,
+            "itemStyle": {"color": "#b8272d", "borderColor": "#fff", "borderWidth": 1.5},
+            "label": {
+                "show": True, "position": "top", "fontSize": 11, "color": "#b8272d",
+                "formatter": f"当前 {spot:.3f} → {cur_ratio:.0%}",
+            },
+            "data": [{"coord": [round(spot, 4), round(cur_ratio, 4)]}],
+        }
+
+    option = {
+        "animation": False,
+        "tooltip": {"trigger": "axis"},
+        "legend": {
+            "data": names, "selected": sel, "top": 8, "type": "scroll",
+            "itemWidth": 14, "itemHeight": 8, "padding": [4, 5, 4, 5],
+            "textStyle": {"fontSize": 12, "lineHeight": 16},
+            "pageTextStyle": {"fontSize": 9},
+        },
+        "grid": {"left": 60, "right": 20, "top": 52, "bottom": 48},
+        "xAxis": {
+            "type": "value", "min": round(ref * 0.5, 4), "max": round(ref * 1.8, 4),
+            "name": "标的价格（元）", "nameLocation": "middle", "nameGap": 30,
+            "axisLabel": {"fontSize": 10, "color": "#6b6659"},
+            "splitLine": {"show": False},
+        },
+        "yAxis": {
+            "type": "value", "min": 0, "max": round(y_max, 4),
+            "name": "仓位下限", "axisLabel": {
+                "fontSize": 10, "color": "#6b6659",
+                "formatter": "(function(v){return (v*100).toFixed(0)+'%'})",
+            },
+            "splitLine": {"lineStyle": {"color": "#ddd8cc", "type": "dashed"}},
+        },
+        "series": series_data,
+    }
+    # 移动端字号：用 window.innerWidth 动态覆盖 textStyle.fontSize
+    js = (
+        f"(function(){{"
+        f"var opt={json.dumps(option, ensure_ascii=False)};"
+        f"opt.legend.textStyle.fontSize=window.innerWidth<640?9:12;"
+        f"try{{"
+        f"if(typeof echarts==='undefined')throw new Error('ECharts 未加载');"
+        f"var c=echarts.init(document.getElementById('floorChart{suffix}'));"
+        f"c.setOption(opt);"
+        f"window.addEventListener('resize',function(){{c.resize()}});"
+        f"}}catch(e){{"
+        f"document.getElementById('floorChart{suffix}').innerHTML="
+        f"'<div style=\"padding:40px;text-align:center;color:#9ca3af;font-size:13px;\">"
+        f"图表加载失败（需联网加载 ECharts）：'+e.message;"
+        f"}}"
+        f"}})();"
     )
-    if spot and ref * 0.5 <= spot <= ref * 1.8:
-        parts.append(
-            f'<line x1="{px(spot):.1f}" y1="{T}" x2="{px(spot):.1f}" y2="{T+ph}" '
-            'stroke="#b8272d" stroke-dasharray="5 3"/>'
-        )
-    for i, ((_key, _v, cfg), meta) in enumerate(zip(drawable, series_meta, strict=False)):
-        pts = " ".join(f"{px(x):.1f},{py(resolve_floor(x, cfg)):.1f}" for x in xs)
-        parts.append(
-            f'<g class="floor-series" data-series="{i}">'
-            f'<polyline points="{pts}" fill="none" stroke="{meta["color"]}" '
-            f'stroke-width="2.4"{meta["dash"]}/></g>'
-        )
-    if spot and ref * 0.5 <= spot <= ref * 1.8:
-        primary_cfg = next((cfg for (k, _, cfg) in drawable if k == primary_key), drawable[0][2])
-        cy = py(resolve_floor(spot, primary_cfg))
-        parts.append(
-            f'<circle cx="{px(spot):.1f}" cy="{cy:.1f}" r="5" fill="#b8272d" '
-            'stroke="#fff" stroke-width="1.5"/>'
-            f'<text x="{px(spot)+9:.1f}" y="{cy-8:.1f}" font-size="11" '
-            f'fill="#b8272d" font-family="Arial">当前 {spot:.3f} → {resolve_floor(spot, primary_cfg):.0%}</text>'
-        )
-    parts.append("</svg>")
-
-    # 纯 CSS：每个系列一个隐藏 checkbox（在 svg 之前），label 在 svg 之后
-    # :checked ~ svg .floor-series[data-series=N] 控制显示；无需 JS
-    uid = f"fl{suffix}"  # 双区间 id 前缀隔离
-    toggles = []
-    legend = ['<div class="floor-legend">']
-    css_rules = []
-    for i, meta in enumerate(series_meta):
-        tid = f"{uid}-{i}"
-        checked = " checked" if meta["visible"] else ""
-        toggles.append(f'<input type="checkbox" id="{tid}" class="floor-tg"{checked}>')
-        legend.append(
-            f'<label for="{tid}" class="floor-leg'
-            + (" primary" if meta["primary"] else "")
-            + ("" if meta["visible"] else " off")
-            + f'" title="点击显示/隐藏 {meta["label"]}">'
-            f'<span class="leg-line" style="border-color:{meta["color"]}'
-            + (';border-top-style:dashed' if meta["dash"] else '')
-            + f'"></span>{meta["label"]}</label>'
-        )
-        css_rules.append(
-            f'#{tid}:not(:checked) ~ svg .floor-series[data-series="{i}"] {{display:none}}'
-            f'#{tid}:not(:checked) ~ .floor-legend label[for="{tid}"] {{'
-            'opacity:.45;color:var(--muted)}'
-        )
-    legend.append("</div>")
-
-    note = (
+    html = (
+        f'<div class="panel"><div id="floorChart{suffix}" '
+        f'style="width:100%;height:380px"></div>'
         '<p class="hint">横轴为标的价格（元），纵轴为仓位下限比例（担保比例，非建议张数；'
-        '实际张数还取决于账户权益与合约保证金）。红线实线为主方案，虚线为族内对照；'
-        '虚竖线为函数参考价，红点为当前行情对应的仓位下限。'
-        '默认显示综合评分最高的 3 个方案，点击图例可显示或隐藏任意曲线。</p>'
+        '实际张数还取决于账户权益与合约保证金）。实线为主方案，虚线为族内对照；'
+        '虚竖线为函数参考价与当前价，红点为当前行情对应的仓位下限。'
+        '默认显示综合评分最高的 3 个方案，点击图例可显示或隐藏任意曲线。</p></div>'
     )
-    return (
-        f'<div class="floor-wrap" id="floor-wrap-{suffix}">'
-        + f'<style>{"".join(css_rules)}</style>'
-        + "".join(toggles) + "".join(legend) + "".join(parts) + note
-        + '</div>'
-    )
-
+    return html, js
 def load_categories() -> list[dict]:
     """加载三层 groups 配置（转发到 nav 模块，保持单一真相源）。"""
     from nav import load_categories as _load_categories
@@ -590,7 +584,8 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
         (display_name(primary), "primary", "#c0392b", 2),
     ]
     peer_colors = ["#16855a", "#b8860b", "#8e44ad", "#d35400", "#2c7fb8", "#7f8c8d"]
-    for idx, key in enumerate(peer_keys):
+    # 图例最多显示 5 个函数（主方案 + 4 个族内对照），ATM/ETF 基准不计入
+    for idx, key in enumerate(peer_keys[:4]):
         curve_specs.append((
             display_name(variants[key]),
             key, peer_colors[idx % len(peer_colors)], 1.5,
@@ -662,12 +657,10 @@ def build_html(symbol: str, s_override: dict | None = None, suffix: str = "") ->
     if advice_path.exists():
         _advice = json.loads(advice_path.read_text(encoding="utf-8"))
         spot_now = _advice.get("symbols", {}).get(symbol, {}).get("spot")
-    floor_body = build_floor_curve_section(variants, symbol, spot_now, suffix=suffix)
+    floor_body, floor_js = build_floor_curve_section(variants, symbol, spot_now, suffix=suffix)
     floor_section = (
         '<h2>仓位函数<span class="en">Position Floor · Price → Ratio</span></h2>'
-        '<div class="panel">'
         + floor_body
-        + '</div>'
     ) if floor_body else ""
 
     page_title = f'<span class="num">{symbol}</span> ETF 卖沽移仓回测报告'
@@ -719,11 +712,11 @@ try {{
   window.__chart{'Full' if suffix else 'Common'} = chart;
   chart.setOption({{
     tooltip: {{ trigger: 'axis' }},
-    legend: {{ data: {json.dumps(legend, ensure_ascii=False)}, top: 0,
-      type: 'scroll', itemWidth: 14, itemHeight: 8,
-      textStyle: {{ fontSize: window.innerWidth < 640 ? 9 : 12 }},
+    legend: {{ data: {json.dumps(legend, ensure_ascii=False)}, top: 8,
+      type: 'scroll', itemWidth: 14, itemHeight: 8, padding: [4, 5, 4, 5],
+      textStyle: {{ fontSize: window.innerWidth < 640 ? 9 : 12, lineHeight: 16 }},
       pageTextStyle: {{ fontSize: 9 }} }},
-    grid: {{ left: 60, right: 20, top: 40, bottom: 40 }},
+    grid: {{ left: 60, right: 20, top: 52, bottom: 40 }},
     xAxis: {{ type: 'category', data: {json.dumps(equity["dates"])} }},
     yAxis: {{ type: 'value', scale: true }},
     series: [{series_js_text}]
@@ -733,7 +726,7 @@ try {{
   document.getElementById('equityChart{suffix}').innerHTML =
     '<div style="padding:40px;text-align:center;color:#9ca3af;font-size:13px;">图表加载失败（需联网加载 ECharts）：' + e.message + '</div>';
 }}
-"""
+""" + floor_js
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -828,17 +821,6 @@ details > summary {{ cursor:pointer; font-family:Arial,sans-serif; font-size:13p
   .fn-params {{ font-family:Arial,sans-serif; font-size:10px; color:var(--muted); }}
   .mobile-hide {{ display:none !important; }}
   .note {{ font-size:12px; }}
-.floor-legend {{ display:flex; flex-wrap:nowrap; align-items:center; gap:4px 14px;
-  margin:0 0 8px; overflow-x:auto; padding-bottom:4px; }}
-.floor-tg {{ position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }}
-.floor-leg {{ display:inline-flex; flex:none; align-items:center; gap:6px; padding:2px 0;
-  font-family:Arial,sans-serif; font-size:12px; line-height:1.2;
-  color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }}
-.floor-leg.primary {{ color:var(--ink); font-weight:700; }}
-.floor-leg:hover {{ color:var(--accent); }}
-.leg-line {{ display:inline-block; width:18px; border-top:3px solid; flex:none; }}
-.leg-score {{ display:none; }}
-.floor-wrap .hint {{ font-size:11px; line-height:1.6; }}
 }}
 </style>
 </head>
