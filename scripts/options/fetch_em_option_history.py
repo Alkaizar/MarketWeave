@@ -38,7 +38,8 @@ FEED_BASE = PROJECT_ROOT / "data" / "github_feed"
 from universe import registry_symbols  # noqa: E402
 
 API = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
-UT = "bd1d9ddb04089700cf9c27f6f7426281"
+# 东财所有网页请求共用的公开 ut token（非密钥），detect-secrets 高熵误报，白名单
+UT = "bd1d9ddb04089700cf9c27f6f7426281"  # pragma: allowlist secret
 FIELDS1 = "f1,f2,f3,f4,f5,f6"
 FIELDS2 = "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65"
 # 交易所 → 东财 secid 市场前缀（上交所期权 10、深交所期权 12）
