@@ -225,6 +225,11 @@ def build_html() -> str:
     snap_date = advice["meta"]["snapshot_date"] if advice else ""
     snap_display = (f"{snap_date[:4]}-{snap_date[4:6]}-{snap_date[6:8]}"
                     if len(snap_date) == 8 else snap_date)
+    # 回测权益基准区间：明确标注"权益来自固定回测"，避免误读为实时权益
+    eq_window = (advice or {}).get("meta", {}).get("equity_window") or {}
+    eq_start, eq_end = eq_window.get("start"), eq_window.get("end")
+    eq_display = (f"回测权益基准 {eq_start} 至 {eq_end}（非实时）"
+                  if eq_start and eq_end else "回测权益基准以 report_data 为准")
 
     # ===== 顶部三列：每标的行情 + 其自身决策指标 =====
     # ===== 下方三卡：方案区间明细（文字上移、区间表下移，保证对齐） =====
@@ -336,7 +341,7 @@ def build_html() -> str:
         )
         advice_html = (
             "<div class='advice-head'><h2>标的方案 · 区间与合约明细</h2>"
-            f"<span>数据基准日 {snap_display} · 按当前点位与策略参数测算，非投资建议</span></div>"
+            f"<span>行情基准 {snap_display} · {eq_display} · 按当前点位测算，非投资建议</span></div>"
             "<div class='advice-list'>" + "".join(cards) + "</div>"
             "<div class='plan-head'><h2>方案对照 · 区间与建议张数</h2></div>"
             "<table class='plan-table'><thead><tr><th>标的</th><th>推荐方案</th><th>方案说明</th>"
