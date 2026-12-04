@@ -36,7 +36,7 @@
 
 配置：`.github/workflows/daily_update.yml`
 
-**运行时间**：UTC 18:18 周一至周五（北京时间次日 02:18），并支持手动触发。
+**运行时间**：UTC 18:18 每天（北京时间次日 02:18），并支持手动触发。周末接口返回最后交易日数据，merge 与 advice 的时间戳均幂等，不产生空提交；缺口自检照常运行，可补漏跑的交易日。
 
 ```
 fetch_public_daily.py   →  抓当日快照到临时目录 data/_public_snapshot/（不入库）
@@ -65,12 +65,12 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 | `data/github_feed/{sym}/option_contracts.csv` | 合约静态信息（行权价/到期日/乘数） | 0.3–0.5M | 基本不变 |
 | `outputs/backtest/advice.json` | 当前开仓建议 | 5K | 每日覆盖 |
 
-**合约元数据来源**：四个老标的由本地 Tushare 取数生成后入库；588000 于 2026-12-01 将其 Tushare 静态基线复制到 feed 后入库（合约元数据长期稳定，非每日增量）。该文件是 `generate_advice.py` 选 ATM 合约的必需输入——fetch/merge 只抓日行情、不生成此文件，新标的须先补齐才能进建议链。
+**合约元数据来源**：初始基线来自本地 Tushare（已入库）；**新上市合约由每日流程自动同步**——`sync_option_contracts.py` 从交易所 API + 新浪快照元数据补齐（沪市上交所挂牌接口、深市新浪快照），元数据缺失时告警。该文件是 `generate_advice.py` 选 ATM 合约的必需输入；新标的首次接入仍需先补基线才能进建议链。
 
 - **初始基线**：近 90 天数据（一次性从本地 Tushare 导入，已随首次 commit 入库）。
 - **只存增量**：按 `ts_code + trade_date` 去重，重复运行不产生重复行；一年约 5.7MB。
-- **合约静态信息**：公开源拿不到行权价/到期日/乘数，只能靠初始基线；**新月份合约上市需手动更新**
-  （`scripts/options/merge_public_daily.py` 的 `init_from_bootstrap` 仅用于本地重建兜底）。
+- **合约静态信息**：初始基线由 Tushare 导入；新月份合约上市由每日 `sync_option_contracts.py` 自动补齐（交易所挂牌接口 + 新浪快照元数据），无需手动更新。`init_from_bootstrap` 仅用于本地重建兜底。
+- **漏跑缺口自检**：merge 每次运行检查 feed 是否有缺失交易日。ETF 从快照 30 根 K 线补齐；期权从东方财富历史 K 线补齐（含当日结算价），抓取失败时显式告警、不静默跳过、不伪造。缺口超出快照 30 根 K 线范围（约 1.5 个月）时无法自动发现，需人工补数。
 - **换行符**：`data/github_feed/**/*.csv` 在 `.gitattributes` 强制 `eol=lf`，
   避免 Windows 本地 CRLF 与 Actions LF 冲突导致全文件 diff。
 

@@ -198,3 +198,35 @@ def test_main_warns_when_em_fails(tmp_path, monkeypatch, capsys) -> None:
 
     err = capsys.readouterr().err
     assert "东财无法补齐" in err and "20261202" in err
+
+
+def test_find_partial_option_dates() -> None:
+    """部分合约缺失：某天只有少数行，应被识别为不完整。"""
+    existing = pd.DataFrame([
+        {"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)
+    ] + [
+        {"trade_date": 20261202, "ts_code": "C0"}  # 只有 1 行，应识别
+    ])
+    out = merge.find_partial_option_dates(
+        existing, [20261201, 20261202, 20261203], target=20261203, ref_count=60
+    )
+    assert out == [20261202]
+
+
+def test_find_partial_option_dates_ignores_complete() -> None:
+    """合约数充足的日子不误报。"""
+    existing = pd.DataFrame([
+        {"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)
+    ])
+    assert merge.find_partial_option_dates(
+        existing, [20261201, 20261203], target=20261203, ref_count=60
+    ) == []
+
+
+def test_find_partial_option_dates_ignores_zero() -> None:
+    """完全没数据的日子（0 行）由 find_missing_dates 处理，这里不重复。"""
+    # 12-02 在 existing 里完全不存在（0 行）→ 不报 partial
+    existing = pd.DataFrame([{"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)])
+    assert merge.find_partial_option_dates(
+        existing, [20261201, 20261202, 20261203], target=20261203, ref_count=60
+    ) == []

@@ -112,6 +112,31 @@ def find_missing_dates(
     return sorted(d for d in set(snapshot_dates) if d < target and d not in existing_dates)
 
 
+def find_partial_option_dates(
+    existing_opt: pd.DataFrame,
+    snapshot_dates: list[int],
+    target: int,
+    ref_count: int,
+    ratio: float = 0.5,
+) -> list[int]:
+    """找出行情不完整的历史日：已有部分期权行，但远少于参考合约数。
+
+    ref_count 是 target 当天的期权合约数（来自快照），作为"完整一天"的参照。
+    低于 ref_count * ratio 视为部分缺失（例如漏跑后只补进了少数合约）。
+    """
+    if existing_opt.empty or ref_count <= 0:
+        return []
+    counts = existing_opt.groupby("trade_date").size()
+    out = []
+    for d in set(snapshot_dates):
+        if d >= target:  # target 当天由正常增量处理
+            continue
+        have = int(counts.get(d, 0))
+        if 0 < have < ref_count * ratio:
+            out.append(int(d))
+    return sorted(out)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="快照日期 YYYYMMDD；默认最新")
@@ -167,7 +192,19 @@ def main() -> None:
             # 期权缺口：从东财历史 K 线补齐（含结算价）；失败则告警
             if not quote_only:
                 opt_have = set(existing_opt["trade_date"].astype(int))
-                opt_missing = [d for d in missing if d not in opt_have]
+                # 不只按"当天有无任意行"判断——部分合约缺失时行数会明显偏少。
+                # 参照同批快照里期权合约数（target 当天），不足一半视为不完整。
+                # 阈值保守（1/2）：临近到期合约自然减少也不会误报；若偶尔误报，
+                # 东财补齐是幂等的（重复行被去重），仅是多余请求，不破坏数据。
+                ref_count = len(inc_opt)  # target 当日期权合约数
+                partial = find_partial_option_dates(
+                    existing_opt, snap_etf_dates, target, ref_count
+                ) if ref_count > 0 else []
+                opt_missing = sorted(set(d for d in missing if d not in opt_have) | set(partial))
+                if partial:
+                    print(
+                        f"{sym}: 检测到 {len(partial)} 个交易日仅部分合约有行情 {partial}，纳入补齐"
+                    )
                 if opt_missing:
                     from fetch_em_option_history import fetch_symbol_history
 
