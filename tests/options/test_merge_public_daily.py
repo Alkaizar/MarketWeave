@@ -200,33 +200,76 @@ def test_main_warns_when_em_fails(tmp_path, monkeypatch, capsys) -> None:
     assert "东财无法补齐" in err and "20261202" in err
 
 
-def test_find_partial_option_dates() -> None:
-    """部分合约缺失：某天只有少数行，应被识别为不完整。"""
+def test_missing_option_rows_uses_contract_identity_not_counts() -> None:
     existing = pd.DataFrame([
-        {"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)
-    ] + [
-        {"trade_date": 20261202, "ts_code": "C0"}  # 只有 1 行，应识别
+        {"trade_date": 20261201, "ts_code": code} for code in ["A", "B", "expired"]
+    ] + [{"trade_date": 20261202, "ts_code": "A"}])
+    current = pd.DataFrame([
+        {"trade_date": 20261203, "ts_code": code} for code in ["A", "B", "new"]
     ])
-    out = merge.find_partial_option_dates(
-        existing, [20261201, 20261202, 20261203], target=20261203, ref_count=60
+    missing, uncertain = merge.find_missing_option_rows(
+        existing, current, [20261201, 20261202, 20261203], 20261203
     )
-    assert out == [20261202]
+    assert missing == {("B", 20261202)}
+    assert uncertain == []
 
 
-def test_find_partial_option_dates_ignores_complete() -> None:
-    """合约数充足的日子不误报。"""
-    existing = pd.DataFrame([
-        {"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)
+def test_missing_option_rows_consecutive_empty_days() -> None:
+    existing = pd.DataFrame([{"trade_date": 20261130, "ts_code": "A"}])
+    current = pd.DataFrame([{"trade_date": 20261203, "ts_code": "A"}])
+    missing, uncertain = merge.find_missing_option_rows(
+        existing, current, [20261130, 20261201, 20261202, 20261203], 20261203
+    )
+    assert missing == {("A", 20261201), ("A", 20261202)}
+    assert uncertain == [20261201, 20261202]
+
+
+def test_main_backfills_partial_options_when_etf_complete(tmp_path, monkeypatch, capsys) -> None:
+    sym, snap, feed = _setup_gap_fixture(tmp_path)
+    etf = pd.read_csv(snap / f"{sym}_etf_daily.csv")
+    etf.iloc[:2].to_csv(feed / sym / "etf_daily.csv", index=False)
+    old = pd.read_csv(feed / sym / "option_daily.csv")
+    a = old.iloc[0].to_dict()
+    b = dict(a, ts_code="10012846.SH")
+    rows = [a, b, dict(a, trade_date=20261202, close=9.0, pre_settle=8.0)]
+    pd.DataFrame(rows).to_csv(feed / sym / "option_daily.csv", index=False)
+    pd.DataFrame([dict(a, trade_date=20261203), dict(b, trade_date=20261203)]).to_csv(
+        snap / f"{sym}_option_daily.csv", index=False
+    )
+    returned = pd.DataFrame([
+        dict(a, trade_date=20261202, close=1.0, pre_settle=None),
+        dict(b, trade_date=20261202, close=2.0, pre_settle=None),
     ])
-    assert merge.find_partial_option_dates(
-        existing, [20261201, 20261203], target=20261203, ref_count=60
-    ) == []
+    import fetch_em_option_history as em
+
+    calls = []
+    monkeypatch.setattr(em, "fetch_symbol_history", lambda *args: calls.append(args) or returned)
+    _patch_paths(monkeypatch, tmp_path, sym, feed)
+    merge.main()
+
+    assert calls == [(sym, ["10012846"], "20261202", "20261202")]
+    result = pd.read_csv(feed / sym / "option_daily.csv")
+    day = result[result["trade_date"] == 20261202].set_index("ts_code")
+    assert day.loc["10012845.SH", "close"] == 9.0
+    assert day.loc["10012845.SH", "pre_settle"] == 8.0
+    assert day.loc["10012846.SH", "close"] == 2.0
+    assert "东财补齐" in capsys.readouterr().out
 
 
-def test_find_partial_option_dates_ignores_zero() -> None:
-    """完全没数据的日子（0 行）由 find_missing_dates 处理，这里不重复。"""
-    # 12-02 在 existing 里完全不存在（0 行）→ 不报 partial
-    existing = pd.DataFrame([{"trade_date": 20261201, "ts_code": f"C{i}"} for i in range(60)])
-    assert merge.find_partial_option_dates(
-        existing, [20261201, 20261202, 20261203], target=20261203, ref_count=60
-    ) == []
+def test_main_warns_and_retries_missing_option_with_etf_complete(tmp_path, monkeypatch, capsys):
+    sym, snap, feed = _setup_gap_fixture(tmp_path)
+    pd.read_csv(snap / f"{sym}_etf_daily.csv").iloc[:2].to_csv(
+        feed / sym / "etf_daily.csv", index=False
+    )
+    import fetch_em_option_history as em
+
+    calls = []
+    monkeypatch.setattr(
+        em, "fetch_symbol_history",
+        lambda *args: calls.append(args) or pd.DataFrame(columns=merge.COLS),
+    )
+    _patch_paths(monkeypatch, tmp_path, sym, feed)
+    merge.main()
+    merge.main()
+    assert len(calls) == 2
+    assert "东财无法补齐" in capsys.readouterr().err

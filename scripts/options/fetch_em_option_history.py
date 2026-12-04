@@ -98,7 +98,7 @@ def _parse_klines(klines: list[str], code: str, exchange: str) -> pd.DataFrame:
             "pre_close": None,
             "open": float(f[1]), "high": float(f[3]), "low": float(f[4]),
             "close": float(f[2]), "settle": float(f[14]),
-            "vol": float(f[5]), "amount": float(f[6]),
+            "vol": float(f[5]), "amount": round(float(f[6]) / 1000, 4),
             "oi": None,           # 接口不提供，不伪造
         })
     return pd.DataFrame(rows, columns=COLS)

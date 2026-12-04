@@ -16,6 +16,74 @@ for _d in (ROOT / "scripts", ROOT / "scripts" / "options", ROOT / "scripts" / "s
 import fetch_public_daily as fetch  # noqa: E402
 
 
+@pytest.mark.parametrize(("day", "expiry", "expected"), [
+    ("20261120", 20261125, ["2611", "2612"]),
+    ("20261125", 20261125, ["2611", "2612"]),
+    ("20261130", 20261125, ["2612", "2701"]),
+    ("20261201", 20261223, ["2612", "2701"]),
+    ("20261228", 20261223, ["2701", "2702"]),
+    ("20260924", 20260925, ["2609", "2610"]),
+    ("20260928", 20260925, ["2610", "2611"]),
+])
+def test_near_months_follow_actual_expiry(day, expiry, expected) -> None:
+    assert fetch.months_around(day, pd.DataFrame({"maturity_date": [expiry]})) == expected
+
+
+def test_near_months_require_unambiguous_expiry() -> None:
+    with pytest.raises(RuntimeError, match="到期日"):
+        fetch.months_around("20261130", pd.DataFrame({"maturity_date": [20261223]}))
+    with pytest.raises(RuntimeError, match="到期日"):
+        fetch.months_around("20261130", pd.DataFrame({"maturity_date": [20261125, 20261126]}))
+
+
+def test_option_list_rejects_missing_side(monkeypatch) -> None:
+    monkeypatch.setattr(
+        fetch, "get",
+        lambda url, **kwargs: (
+            'var hq_str_OP_UP_5103002612="CON_OP_10000001";'
+            if "OP_UP" in url else 'var hq_str_OP_DOWN_5103002612="";'
+        ),
+    )
+    with pytest.raises(RuntimeError, match="合约列表为空"):
+        fetch.fetch_option_list("510300", "2612")
+
+
+def test_main_fetches_unexpired_months_and_rejects_missing_quote(tmp_path, monkeypatch) -> None:
+    sym = "510300"
+    feed = tmp_path / "github_feed" / sym
+    feed.mkdir(parents=True)
+    pd.DataFrame({"maturity_date": [20261125]}).to_csv(
+        feed / "option_contracts.csv", index=False
+    )
+    pd.DataFrame({"ts_code": ["10000001.SH"], "trade_date": [20261127]}).to_csv(
+        feed / "option_daily.csv", index=False
+    )
+    monkeypatch.setattr(fetch, "DATA", tmp_path)
+    monkeypatch.setattr(fetch, "SYMBOLS", {sym: "sh510300"})
+    monkeypatch.setattr(fetch, "QUOTE_SYMBOLS", [])
+    monkeypatch.setattr(sys, "argv", ["fetch_public_daily.py", "--verify-only"])
+    monkeypatch.setattr(fetch, "load_local", lambda *_: pd.DataFrame())
+    monkeypatch.setattr(
+        fetch, "fetch_etf_kline",
+        lambda *_: pd.DataFrame([
+            {"ts_code": "510300.SH", "trade_date": 20261127, "close": 4.0},
+            {"ts_code": "510300.SH", "trade_date": 20261130, "close": 4.0},
+        ]),
+    )
+    months = []
+    monkeypatch.setattr(
+        fetch, "fetch_option_list",
+        lambda _sym, ym: months.append(ym) or (["10000001"] if ym == "2612" else ["10000002"]),
+    )
+    monkeypatch.setattr(
+        fetch, "fetch_option_quotes",
+        lambda _: pd.DataFrame([{"ts_code": "10000001.SH", "trade_date": 20261130}]),
+    )
+    with pytest.raises(RuntimeError, match="10000002"):
+        fetch.main()
+    assert months == ["2612", "2701"]
+
+
 def test_aligned_date_passes() -> None:
     """期权快照日期 == 目标日：通过。"""
     opt = pd.DataFrame([{"trade_date": 20261204, "ts_code": "10012845.SH"}])

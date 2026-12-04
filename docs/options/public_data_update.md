@@ -41,6 +41,7 @@
 ```
 fetch_public_daily.py   →  抓当日快照到临时目录 data/_public_snapshot/（不入库）
 merge_public_daily.py   →  当日增量入库 data/github_feed/（幂等，约 23KB/日）
+sync_option_contracts.py → 同步快照中新增的合约元数据
 generate_advice.py      →  测算新开仓建议张数，写 advice.json（入库）
 校验                    →  无有效标的则中止
 commit + push           →  无变化跳过；有变化则触发 pages.yml 重建发布首页
@@ -70,7 +71,7 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 - **初始基线**：近 90 天数据（一次性从本地 Tushare 导入，已随首次 commit 入库）。
 - **只存增量**：按 `ts_code + trade_date` 去重，重复运行不产生重复行；一年约 5.7MB。
 - **合约静态信息**：初始基线由 Tushare 导入；新月份合约上市由每日 `sync_option_contracts.py` 自动补齐（交易所挂牌接口 + 新浪快照元数据），无需手动更新。`init_from_bootstrap` 仅用于本地重建兜底。
-- **漏跑缺口自检**：merge 每次运行检查 feed 是否有缺失交易日。ETF 从快照 30 根 K 线补齐；期权从东方财富历史 K 线补齐（含当日结算价），抓取失败时显式告警、不静默跳过、不伪造。缺口超出快照 30 根 K 线范围（约 1.5 个月）时无法自动发现，需人工补数。
+- **漏跑缺口自检**：ETF 从快照近 30 根 K 线补齐。期权独立检查：对每个历史交易日，取前后最近有记录的交易日均出现的合约，检测其中缺失的行，再从东方财富补齐；仅追加缺失行，不覆盖已有行情。整日缺失、缺失行未补齐时告警。该推断不能发现只在缺口期间挂牌、到期或摘牌的合约，且无行情不一定等于漏抓，必须人工核对；快照 30 根 K 线范围外的缺口无法自动发现。东财回填的成交额由元转换为千元，`pre_settle`、`pre_close` 和 `oi` 不可恢复。
 - **换行符**：`data/github_feed/**/*.csv` 在 `.gitattributes` 强制 `eol=lf`，
   避免 Windows 本地 CRLF 与 Actions LF 冲突导致全文件 diff。
 
@@ -99,7 +100,7 @@ python scripts/options/generate_advice.py                 # 生成开仓建议
 用户可见文案只说「建议多少张」，不使用口径术语。
 
 - **方案**：`report_data.json` 的 primary（已定稿主方案）
-- **权益**：该方案回测末日权益（策略运行到今天的应有资金）
+- **权益**：该方案回测末日权益（固定回测基准，非实时资金）
 - **策略比例**：`resolve_floor(spot, floor_cfg)`，与回测同源；`floor_cfg` 由注册表 primary 参数构造，含 band/formula 两种模式（当前五标的均为 formula，如 510300 的 ref=4.004、λ=1.6、510050 的 ref=2.716）。见 `scripts/options/generate_advice.py`。页面三处（行情卡/明细卡/对照表）均取 advice 的 `floor_ratio` 真值，不从展示曲线采样点反查。
 - **ATM 认沽**：feed 的 `option_contracts.csv` 中最近到期月、|K−spot| 最小的认沽合约
 - **保证金/张**：`Contract.collateral_per_contract`（上交所公式 + margin_buffer），与回测同源
@@ -112,5 +113,6 @@ python scripts/options/generate_advice.py                 # 生成开仓建议
 - **过期保护**：快照日期超过持仓合约到期日时标记需重跑回测，不拿过期基准给建议。
 - **本地 Tushare 校准**：可比对 `data/github_feed/` 与本地 `data/{sym}/option_daily.csv`，
   差异超阈值时以 Tushare 为准修正 feed。
-- **已知限制**：新浪只保留近 30 天 ETF K 线；期权只抓当月+下月；接口偶发 403 时脚本重试 3 次，
-  失败则该日不产出；持仓量口径差异未解决，回测仍用 Tushare 的 oi。
+- **已知限制**：新浪只保留近 30 根 ETF K 线；期权仅抓最近两个未到期月份，不含后续季月。
+  近月由合约主表实际到期日确定（到期日仍包含该月）；缺少或冲突时中止，需先更新主表。
+  接口偶发 403 时脚本重试 3 次，失败则该日不产出；持仓量口径差异未解决，回测仍用 Tushare 的 oi。

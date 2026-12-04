@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import urllib.parse
@@ -75,17 +76,21 @@ def szse_row_from_snapshot(underlying: str, r: pd.Series) -> dict | None:
     上交所合约这些字段为空——两种交易所正好互补，无需额外请求深交所接口。
     元数据不全时返回 None（显式告警，不伪造）。
     """
-    strike_raw = str(r.get("_strike", "")).strip()
-    name = str(r.get("_name", "")).strip()
-    expiry = str(r.get("_expiry", "")).strip()
-    if not strike_raw or not name or not expiry or float(strike_raw or 0) <= 0:
+    strike = pd.to_numeric(r.get("_strike"), errors="coerce")
+    name = r.get("_name")
+    expiry = pd.to_datetime(str(r.get("_expiry", "")), errors="coerce")
+    code_match = re.fullmatch(r"(\d+)\.SZ", str(r.get("ts_code", "")))
+    if (
+        code_match is None or pd.isna(strike) or not math.isfinite(strike) or strike <= 0
+        or not isinstance(name, str) or ("购" not in name and "沽" not in name)
+        or pd.isna(expiry)
+    ):
         return None
-    code = re.match(r"^(\d+)", str(r["ts_code"])).group(1)
-    strike = float(strike_raw)
+    code = code_match.group(1)
     call_put = "P" if "沽" in name else "C"
     strike_str = f"{round(strike * 1000):06d}"
-    expire = expiry.replace("-", "")
-    ym = expire[2:6] if len(expire) >= 8 else ""
+    expire = expiry.strftime("%Y%m%d")
+    ym = expiry.strftime("%y%m")
     sym = f"{underlying}{call_put}{ym}M{strike_str}"
     return {
         "ts_code": f"{code}.SZ",
