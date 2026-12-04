@@ -34,3 +34,40 @@ def test_equity_window_is_valid_range() -> None:
     w = advice["meta"]["equity_window"]
     assert w["start"] <= w["end"]
     assert len(w["start"]) == 10 and len(w["end"]) == 10
+
+
+def test_generated_at_idempotent_same_snapshot(tmp_path, monkeypatch) -> None:
+    """快照日没变 → 沿用旧 generated_at（周末重算不产生假提交）。"""
+    import sys
+
+    ROOT = Path(__file__).resolve().parents[2]
+    for d in (ROOT / "scripts", ROOT / "scripts" / "options"):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    import generate_advice as ga
+
+    old_stamp = "2026-12-03T19:33:48+00:00"
+    fake = tmp_path / "advice.json"
+    fake.write_text(json.dumps({
+        "meta": {"snapshot_date": "20261203", "generated_at": old_stamp},
+    }), encoding="utf-8")
+    monkeypatch.setattr(ga, "BT", tmp_path)
+    assert ga.resolve_generated_at("20261203", now="2026-12-06T02:18:00+00:00") == old_stamp
+
+
+def test_generated_at_updates_on_new_snapshot(tmp_path, monkeypatch) -> None:
+    """快照日变了 → 用新时间戳。"""
+    import sys
+
+    ROOT = Path(__file__).resolve().parents[2]
+    for d in (ROOT / "scripts", ROOT / "scripts" / "options"):
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+    import generate_advice as ga
+
+    fake = tmp_path / "advice.json"
+    fake.write_text(json.dumps({
+        "meta": {"snapshot_date": "20261203", "generated_at": "old"},
+    }), encoding="utf-8")
+    monkeypatch.setattr(ga, "BT", tmp_path)
+    assert ga.resolve_generated_at("20261204", now="new") == "new"

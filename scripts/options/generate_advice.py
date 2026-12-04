@@ -97,6 +97,20 @@ def pick_atm_put(snap: pd.DataFrame, contracts: pd.DataFrame, spot: float, asof:
     return puts.iloc[0]
 
 
+def resolve_generated_at(snapshot_date: str, now: str | None = None) -> str:
+    """快照日没变就沿用旧 generated_at，避免周末空转产生假提交。"""
+    fresh = now or datetime.now().astimezone().isoformat(timespec="seconds")
+    path = BT / "advice.json"
+    if path.exists():
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))
+            if old.get("meta", {}).get("snapshot_date") == snapshot_date:
+                return old["meta"].get("generated_at") or fresh
+        except (json.JSONDecodeError, KeyError, OSError):
+            pass  # 旧文件损坏时用新时间戳，不阻断
+    return fresh
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="快照日期 YYYYMMDD；默认最新")
@@ -121,9 +135,11 @@ def main() -> None:
         "end": max(equity_dates) if equity_dates else None,
     }
 
+    generated_at = resolve_generated_at(snap_dir.name)
+
     out = {
         "meta": {
-            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "generated_at": generated_at,
             "snapshot_date": snap_dir.name,
             "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
             "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
