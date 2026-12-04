@@ -2,7 +2,7 @@ name: Daily Portfolio Advice
 
 # 每个交易日更新独立行情数据源与「当前持仓建议」：
 #   公开源快照 → 增量入库 data/github_feed/ → advice.json → 提交
-#   （pages.yml 检测到 push 后自动重建发布）
+#   （成功完成后由 pages.yml 重建发布）
 # 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:

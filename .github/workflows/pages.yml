@@ -6,6 +6,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Daily Portfolio Advice"]
+    types: [completed]
+    branches: [main]
 
 # 允许 GITHUB_TOKEN 部署 Pages 并生成 OIDC 令牌
 permissions:
@@ -20,6 +24,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
