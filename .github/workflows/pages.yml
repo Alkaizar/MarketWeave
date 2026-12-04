@@ -5,6 +5,19 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    paths:
+      - "index.html"
+      - "config/**"
+      - "outputs/**/*.json"
+      - "scripts/web/**"
+      - "scripts/etf/**"
+      - "scripts/shared/**"
+      - "scripts/options/universe.py"
+      - "scripts/options/paths.py"
+      - "src/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Daily Portfolio Advice"]
