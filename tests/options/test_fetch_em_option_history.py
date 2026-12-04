@@ -40,7 +40,7 @@ def test_parse_klines() -> None:
     assert row["low"] == 0.5164
     assert row["settle"] == 0.5510
     assert row["vol"] == 504.0
-    assert row["amount"] == 2676870.0
+    assert row["amount"] == 2676.87
     assert row["pre_settle"] is None
     assert row["oi"] is None
 

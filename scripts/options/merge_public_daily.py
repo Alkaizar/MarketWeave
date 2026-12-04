@@ -112,29 +112,32 @@ def find_missing_dates(
     return sorted(d for d in set(snapshot_dates) if d < target and d not in existing_dates)
 
 
-def find_partial_option_dates(
+def find_missing_option_rows(
     existing_opt: pd.DataFrame,
+    current_opt: pd.DataFrame,
     snapshot_dates: list[int],
     target: int,
-    ref_count: int,
-    ratio: float = 0.5,
-) -> list[int]:
-    """找出行情不完整的历史日：已有部分期权行，但远少于参考合约数。
-
-    ref_count 是 target 当天的期权合约数（来自快照），作为"完整一天"的参照。
-    低于 ref_count * ratio 视为部分缺失（例如漏跑后只补进了少数合约）。
-    """
-    if existing_opt.empty or ref_count <= 0:
-        return []
-    counts = existing_opt.groupby("trade_date").size()
-    out = []
-    for d in set(snapshot_dates):
-        if d >= target:  # target 当天由正常增量处理
-            continue
-        have = int(counts.get(d, 0))
-        if 0 < have < ref_count * ratio:
-            out.append(int(d))
-    return sorted(out)
+) -> tuple[set[tuple[str, int]], list[int]]:
+    """用缺口两侧均出现的合约推断缺失行；整日缺口需人工核查。"""
+    data = pd.concat([existing_opt, current_opt], ignore_index=True)
+    codes_by_day = {
+        int(day): set(group["ts_code"].dropna())
+        for day, group in data.groupby("trade_date")
+    }
+    dates = sorted(d for d in set(snapshot_dates) if d <= target)
+    missing: set[tuple[str, int]] = set()
+    uncertain: list[int] = []
+    for i, day in enumerate(dates):
+        if day >= target:
+            break
+        have = codes_by_day.get(day, set())
+        before = next((codes_by_day[d] for d in reversed(dates[:i]) if codes_by_day.get(d)), set())
+        after = next((codes_by_day[d] for d in dates[i + 1:] if codes_by_day.get(d)), set())
+        if before and after:
+            missing.update((code, day) for code in (before & after) - have)
+        if not have:
+            uncertain.append(day)
+    return missing, uncertain
 
 
 def main() -> None:
@@ -189,46 +192,34 @@ def main() -> None:
             inc_etf = pd.concat([backfill_etf, inc_etf], ignore_index=True)
             print(f"{sym}: 检测到 {len(missing)} 个漏跑交易日 ETF 缺口 {missing}，从快照补齐")
 
-            # 期权缺口：从东财历史 K 线补齐（含结算价）；失败则告警
-            if not quote_only:
-                opt_have = set(existing_opt["trade_date"].astype(int))
-                # 不只按"当天有无任意行"判断——部分合约缺失时行数会明显偏少。
-                # 参照同批快照里期权合约数（target 当天），不足一半视为不完整。
-                # 阈值保守（1/2）：临近到期合约自然减少也不会误报；若偶尔误报，
-                # 东财补齐是幂等的（重复行被去重），仅是多余请求，不破坏数据。
-                ref_count = len(inc_opt)  # target 当日期权合约数
-                partial = find_partial_option_dates(
-                    existing_opt, snap_etf_dates, target, ref_count
-                ) if ref_count > 0 else []
-                opt_missing = sorted(set(d for d in missing if d not in opt_have) | set(partial))
-                if partial:
-                    print(
-                        f"{sym}: 检测到 {len(partial)} 个交易日仅部分合约有行情 {partial}，纳入补齐"
-                    )
-                if opt_missing:
-                    from fetch_em_option_history import fetch_symbol_history
+        if not quote_only:
+            missing_rows, uncertain_days = find_missing_option_rows(
+                existing_opt, inc_opt, snap_etf_dates, target
+            )
+            if uncertain_days:
+                print(
+                    f"警告 [{sym}] 期权整日缺口 {uncertain_days}，相邻交易日交集只能部分恢复；"
+                    "请人工核对完整性",
+                    file=sys.stderr,
+                )
+            if missing_rows:
+                from fetch_em_option_history import fetch_symbol_history
 
-                    contracts = pd.read_csv(FEED_BASE / sym / "option_contracts.csv")
-                    codes = (
-                        contracts["ts_code"].str.extract(r"^(\d+)")[0].dropna().astype(str).tolist()
+                dates = sorted({day for _, day in missing_rows})
+                codes = sorted({code.split(".")[0] for code, _ in missing_rows})
+                hist = fetch_symbol_history(sym, codes, str(dates[0]), str(dates[-1]))
+                keys = list(zip(hist["ts_code"], hist["trade_date"], strict=True))
+                hist = hist.loc[pd.Series([key in missing_rows for key in keys], index=hist.index)]
+                recovered = set(zip(hist["ts_code"], hist["trade_date"], strict=True))
+                if not hist.empty:
+                    inc_opt = pd.concat([inc_opt, hist], ignore_index=True)
+                    print(f"{sym}: 东财补齐 {len(recovered)} 行期权历史行情（{dates}）")
+                still = sorted(missing_rows - recovered)
+                if still:
+                    print(
+                        f"警告 [{sym}] 东财无法补齐 {len(still)} 行期权数据: {still[:10]}",
+                        file=sys.stderr,
                     )
-                    hist = fetch_symbol_history(
-                        sym, codes, str(min(opt_missing)), str(max(opt_missing))
-                    )
-                    hist = hist[hist["trade_date"].isin(opt_missing)]
-                    if not hist.empty:
-                        inc_opt = pd.concat([inc_opt, hist], ignore_index=True)
-                        print(f"{sym}: 东财补齐 {len(hist)} 行期权历史行情（{opt_missing}）")
-                        # 补齐后仍未覆盖的日期才告警
-                        still = [d for d in opt_missing if d not in set(hist["trade_date"])]
-                    else:
-                        still = opt_missing
-                    if still:
-                        print(
-                            f"警告 [{sym}] 东财无法补齐 {len(still)} 个漏跑交易日的期权数据"
-                            f": {still}——请人工补数（Tushare 源）或确认无需",
-                            file=sys.stderr,
-                        )
 
         if not quote_only:
             # settle 回填：快照的 pre_settle = 前一交易日 settle

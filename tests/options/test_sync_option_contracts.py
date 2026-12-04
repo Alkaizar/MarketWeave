@@ -88,6 +88,27 @@ def test_szse_row_incomplete_metadata_returns_none() -> None:
     assert row is None
 
 
+def test_snapshot_fallback_rejects_missing_or_wrong_exchange() -> None:
+    valid = {
+        "ts_code": "90008667.SZ", "_strike": 2.45,
+        "_name": "创业板ETF购1月2450", "_expiry": "2027-01-27",
+    }
+    for changes in (
+        {"ts_code": "10012845.SH"}, {"_name": float("nan")},
+        {"_strike": float("nan")}, {"_expiry": "bad"}, {"_name": "未知"},
+    ):
+        assert sync.szse_row_from_snapshot("159915", pd.Series(valid | changes)) is None
+
+
+def test_snapshot_fallback_accepts_numeric_expiry() -> None:
+    row = sync.szse_row_from_snapshot("159915", pd.Series({
+        "ts_code": "90008667.SZ", "_strike": 2.45,
+        "_name": "创业板ETF购1月2450", "_expiry": 20270127,
+    }))
+    assert row is not None
+    assert row["maturity_date"] == 20270127
+
+
 def test_to_master_row_missing_fields_do_not_crash() -> None:
     """可选字段缺失时用默认值，不抛异常（避免单行脏数据阻断全量同步）。"""
     row = sync.to_master_row(pd.Series({

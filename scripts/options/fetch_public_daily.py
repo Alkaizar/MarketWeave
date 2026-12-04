@@ -100,14 +100,19 @@ def fetch_etf_kline(sym: str, n: int = 30) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def months_around(day: str) -> list[str]:
-    """返回当月与下月的 YYMM，用于抓当月+下月合约（移仓需要）。"""
+def months_around(day: str, contracts: pd.DataFrame) -> list[str]:
+    """根据主表中的实际到期日选择最近两个合约月份。"""
     dt = datetime.strptime(day, "%Y%m%d")
-    out = [dt.strftime("%y%m")]
-    nxt = (dt.month % 12) + 1
-    yr = dt.year + (1 if dt.month == 12 else 0)
-    out.append(f"{yr % 100:02d}{nxt:02d}")
-    return out
+    maturity = pd.to_numeric(contracts["maturity_date"], errors="coerce").dropna().astype(int)
+    current = sorted({d for d in maturity if d // 100 == int(dt.strftime("%Y%m"))})
+    if len(current) != 1:
+        raise RuntimeError(f"{day}: 合约主表缺少或存在不一致的当月到期日，无法确定近月")
+    offset = int(int(day) > current[0])
+    months = []
+    for i in (offset, offset + 1):
+        year, month = divmod(dt.year * 12 + dt.month - 1 + i, 12)
+        months.append(f"{year % 100:02d}{month + 1:02d}")
+    return months
 
 
 def fetch_option_list(sym: str, ym: str) -> list[str]:
@@ -116,8 +121,9 @@ def fetch_option_list(sym: str, ym: str) -> list[str]:
     for pre in ("OP_UP_", "OP_DOWN_"):
         text = get(SINA_HQ + f"{pre}{sym}{ym}", encoding="gbk")
         m = re.search(rf'hq_str_{pre}{sym}{ym}="([^"]*)"', text)
-        if m and m.group(1).strip():
-            codes += [c.replace("CON_OP_", "") for c in m.group(1).split(",") if c.strip()]
+        if not m or not m.group(1).strip():
+            raise RuntimeError(f"{sym}: {ym} {pre} 合约列表为空或格式异常")
+        codes += [c.replace("CON_OP_", "") for c in m.group(1).split(",") if c.strip()]
     return list(dict.fromkeys(codes))
 
 
@@ -129,7 +135,7 @@ def fetch_option_quotes(codes: list[str]) -> pd.DataFrame:
         text = get(SINA_HQ + ",".join("CON_OP_" + c for c in chunk), encoding="gbk")
         for m in re.finditer(r'hq_str_CON_OP_(\d+)="([^"]*)"', text):
             num, f = m.group(1), m.group(2).split(",")
-            if len(f) <= F["amount"]:
+            if len(f) <= max(F.values()):
                 continue
             code = f"{num}.{'SH' if num.startswith('1') else 'SZ'}"
             rows.append({
@@ -210,11 +216,17 @@ def main() -> None:
                      "sources": {"etf": KLINE_URL, "option": SINA_HQ + "CON_OP_*"},
                      "symbols": {}}
     payload: dict[str, dict[str, pd.DataFrame]] = {}
+    snapshot_date: str | None = None
 
     for sym in SYMBOLS:
         etf = fetch_etf_kline(sym, args.kline_days)
         target = args.date or str(int(etf["trade_date"].max()))
         df_etf = etf[etf["trade_date"].astype(int) <= int(target)].copy()
+        if df_etf.empty or int(df_etf["trade_date"].max()) != int(target):
+            raise RuntimeError(f"{sym}: ETF 日线缺少目标日 {target}")
+        if snapshot_date is not None and target != snapshot_date:
+            raise RuntimeError(f"{sym}: ETF 目标日 {target} 与其他标的 {snapshot_date} 不一致")
+        snapshot_date = target
         local_etf = load_local(sym, "etf")
         # 验证源优先用仓库内 github_feed（Actions 全新 checkout 时存在），
         # 回退到 Tushare 原始数据（仅本地有）。
@@ -240,10 +252,18 @@ def main() -> None:
             continue
 
         codes = []
-        for ym in months_around(target):
+        master_path = DATA / "github_feed" / sym / "option_contracts.csv"
+        if not master_path.exists():
+            raise RuntimeError(f"{sym}: 缺少合约主表 {master_path}，无法确定近月到期日")
+        contracts = pd.read_csv(master_path)
+        for ym in months_around(target, contracts):
             codes += fetch_option_list(sym, ym)
         opt = fetch_option_quotes(list(dict.fromkeys(codes)))
         check_date_alignment(target, opt, sym)  # 拒绝历史日期与实时快照混用
+        quoted = set(opt["ts_code"].str.extract(r"^(\d+)")[0].dropna())
+        missing_codes = sorted(set(codes) - quoted)
+        if missing_codes:
+            raise RuntimeError(f"{sym}: {len(missing_codes)} 个合约快照缺失: {missing_codes[:10]}")
         boot_opt = DATA.parent / "data" / "github_feed" / sym / "option_daily.csv"
         cache_opt = DATA / "_exchange_cache" / (
             "SSE_opt_daily.csv" if EX_SYMBOLS[sym] == "SSE" else "SZSE_opt_daily.csv"
