@@ -2,7 +2,9 @@
 
 面向 ETF 期权的量化研究工程：以可复现的流水线完成数据核验、策略回测与报告生成，当前聚焦五个 ETF 标的的卖沽移仓策略。
 
-**[在线报告 · GitHub Pages](https://zetaursae.github.io/MarketWeave/)** —— 无需 clone 或准备数据，直接查看最新回测结果。
+**[在线报告 · GitHub Pages](https://alkaizar.github.io/MarketWeave/)** —— 无需 clone 或准备数据，直接查看最新回测结果。
+
+报告由 GitHub Actions 每日自动更新：`Daily Portfolio Advice` 定时任务按 UTC 18:18（北京时间次日 02:18）**每天**抓取公开行情、合并增量并重新测算建议，随后触发 Pages 重建发布。周末接口返回最后交易日快照，数据合并与建议时间戳均幂等，不产生空提交。
 
 ## 报告内容概览
 
