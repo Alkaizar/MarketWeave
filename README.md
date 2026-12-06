@@ -25,7 +25,7 @@
 ## 运行环境
 
 Python 3.15 + uv。装依赖 `uv sync --locked --all-extras --dev`，跑脚本一律 `uv run python scripts/...`（或 `uv run pytest` / `uv run ruff`）。
-版本与依赖由 `pyproject.toml`（`requires-python >=3.15`）和 `uv.lock` 锁定，本地与 CI 一致；uv 环境搭建方法见 `docs/environment_setup_uv.md`。
+版本与依赖由 `pyproject.toml`（`requires-python >=3.15`）和 `uv.lock` 锁定，本地与 CI 一致。若未安装 uv，按[官方安装方式](https://docs.astral.sh/uv/getting-started/installation/)装好即可，项目不依赖全局 Python 环境。
 
 ## 文档地图
 
