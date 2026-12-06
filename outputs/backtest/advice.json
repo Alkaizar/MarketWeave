@@ -1,9 +1,11 @@
 {
   "meta": {
-    "generated_at": "2026-12-05T01:05:23+00:00",
-    "snapshot_date": "20261204",
+    "generated_at": "2026-12-06T21:02:18+08:00",
+    "snapshot_date": "20261130",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
-    "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
+    "source": "方案与业绩来自全样本回测；账户权益统一假设 100 万；点位/合约/保证金要素来自公开源快照",
+    "account_equity": 1000000.0,
+    "equity_basis": "统一按 100 万账户权益测算（非回测权益末值）",
     "equity_asof": "2026-11-27",
     "equity_window": {
       "start": "2022-09-19",
@@ -13,8 +15,8 @@
   },
   "symbols": {
     "510050": {
-      "spot": 2.891,
-      "change_pct": -0.001381692573402371,
+      "spot": 2.971,
+      "change_pct": 0.0030384875084401575,
       "primary": "gompertz_510050",
       "primary_label": "Gompertz(0.3, 0.5, 0.5, 0.9)",
       "performance": {
@@ -22,27 +24,27 @@
         "max_drawdown": -0.230128,
         "calmar_ratio": 0.5182
       },
-      "equity": 1603543.31,
-      "floor_ratio": 0.1743,
+      "equity": 1000000.0,
+      "floor_ratio": 0.1729,
       "atm": {
-        "ts_code": "10011436.SH",
-        "name": "50ETF沽12月2900",
-        "strike": 2.9,
+        "ts_code": "10011437.SH",
+        "name": "50ETF沽12月2950",
+        "strike": 2.95,
         "maturity": "20261223",
-        "current_price": 0.0242,
-        "pre_settle": 0.0215
+        "current_price": 0.0438,
+        "pre_settle": 0.0501
       },
-      "collateral_per_contract": 4426.8,
-      "floor_count": 63,
-      "cap_count": 289,
-      "recommended_min_count": 63,
-      "premium_per_contract": 242.0,
-      "premium_total": 15246.0,
+      "collateral_per_contract": 4722.48,
+      "floor_count": 36,
+      "cap_count": 169,
+      "recommended_min_count": 36,
+      "premium_per_contract": 438.0,
+      "premium_total": 15768.0,
       "status": "ok"
     },
     "510300": {
-      "spot": 4.08,
-      "change_pct": -0.011867280213126552,
+      "spot": 4.183,
+      "change_pct": 0.005045651129264694,
       "primary": "logistic_510300",
       "primary_label": "Logistic(0.45, 4.5, 1)",
       "performance": {
@@ -50,27 +52,27 @@
         "max_drawdown": -0.263325,
         "calmar_ratio": 0.4779
       },
-      "equity": 1643480.01,
-      "floor_ratio": 0.2154,
+      "equity": 1000000.0,
+      "floor_ratio": 0.2024,
       "atm": {
-        "ts_code": "10012434.SH",
-        "name": "300ETF沽12月4100",
-        "strike": 4.1,
+        "ts_code": "10012134.SH",
+        "name": "300ETF沽12月4200",
+        "strike": 4.2,
         "maturity": "20261223",
-        "current_price": 0.0939,
-        "pre_settle": 0.0581
+        "current_price": 0.1028,
+        "pre_settle": 0.118
       },
-      "collateral_per_contract": 6294.96,
-      "floor_count": 56,
-      "cap_count": 208,
-      "recommended_min_count": 56,
-      "premium_per_contract": 939.0,
-      "premium_total": 52584.0,
+      "collateral_per_contract": 7409.28,
+      "floor_count": 27,
+      "cap_count": 107,
+      "recommended_min_count": 27,
+      "premium_per_contract": 1028.0,
+      "premium_total": 27756.0,
       "status": "ok"
     },
     "510500": {
-      "spot": 6.445,
-      "change_pct": -0.029221268263292632,
+      "spot": 6.595,
+      "change_pct": 0.02982510930668325,
       "primary": "probit_510500",
       "primary_label": "Probit(0.3, 5, 0.85)",
       "performance": {
@@ -78,27 +80,27 @@
         "max_drawdown": -0.314415,
         "calmar_ratio": 0.1908
       },
-      "equity": 1276636.83,
-      "floor_ratio": 0.0655,
+      "equity": 1000000.0,
+      "floor_ratio": 0.0556,
       "atm": {
         "ts_code": "10012149.SH",
         "name": "500ETF沽12月6500",
         "strike": 6.5,
         "maturity": "20261223",
-        "current_price": 0.2479,
-        "pre_settle": 0.135
+        "current_price": 0.187,
+        "pre_settle": 0.33
       },
-      "collateral_per_contract": 9512.16,
-      "floor_count": 8,
-      "cap_count": 107,
-      "recommended_min_count": 8,
-      "premium_per_contract": 2479.0,
-      "premium_total": 19832.0,
+      "collateral_per_contract": 13181.76,
+      "floor_count": 4,
+      "cap_count": 60,
+      "recommended_min_count": 4,
+      "premium_per_contract": 1870.0,
+      "premium_total": 7480.0,
       "status": "ok"
     },
     "159915": {
-      "spot": 2.37,
-      "change_pct": -0.04396934247680517,
+      "spot": 2.557,
+      "change_pct": 0.034803723188992164,
       "primary": "gompertz_159915",
       "primary_label": "Gompertz(0.55, 2.25, 3, 1)",
       "performance": {
@@ -106,27 +108,27 @@
         "max_drawdown": -0.367202,
         "calmar_ratio": 0.1476
       },
-      "equity": 1247678.0,
-      "floor_ratio": 0.0596,
+      "equity": 1000000.0,
+      "floor_ratio": 0.033,
       "atm": {
-        "ts_code": "90008348.SZ",
-        "name": "创业板ETF沽12月2350",
-        "strike": 2.35,
+        "ts_code": "90008284.SZ",
+        "name": "创业板ETF沽12月2550",
+        "strike": 2.55,
         "maturity": "20261223",
-        "current_price": 0.0898,
-        "pre_settle": 0.042
+        "current_price": 0.1208,
+        "pre_settle": 0.1792
       },
-      "collateral_per_contract": 2525.76,
-      "floor_count": 29,
-      "cap_count": 395,
-      "recommended_min_count": 29,
-      "premium_per_contract": 898.0,
-      "premium_total": 26042.0,
+      "collateral_per_contract": 5708.64,
+      "floor_count": 5,
+      "cap_count": 140,
+      "recommended_min_count": 5,
+      "premium_per_contract": 1208.0,
+      "premium_total": 6040.0,
       "status": "ok"
     },
     "588000": {
-      "spot": 1.442,
-      "change_pct": -0.011651816312542973,
+      "spot": 1.499,
+      "change_pct": 0.03593642017968213,
       "primary": "logistic_588000",
       "primary_label": "Logistic(0.15, 8, 0.9)",
       "performance": {
@@ -134,22 +136,22 @@
         "max_drawdown": -0.292511,
         "calmar_ratio": 0.1174
       },
-      "equity": 1124749.0,
-      "floor_ratio": 0.0036,
+      "equity": 1000000.0,
+      "floor_ratio": 0.0023,
       "atm": {
-        "ts_code": "10011490.SH",
-        "name": "科创50沽12月1450",
-        "strike": 1.45,
+        "ts_code": "10011491.SH",
+        "name": "科创50沽12月1500",
+        "strike": 1.5,
         "maturity": "20261223",
-        "current_price": 0.0841,
-        "pre_settle": 0.0693
+        "current_price": 0.0947,
+        "pre_settle": 0.13
       },
-      "collateral_per_contract": 2824.56,
-      "floor_count": 1,
-      "cap_count": 318,
-      "recommended_min_count": 1,
-      "premium_per_contract": 841.0,
-      "premium_total": 841.0,
+      "collateral_per_contract": 3643.68,
+      "floor_count": 0,
+      "cap_count": 219,
+      "recommended_min_count": 0,
+      "premium_per_contract": 947.0,
+      "premium_total": 0.0,
       "status": "ok"
     }
   }

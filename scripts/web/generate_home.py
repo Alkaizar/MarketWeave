@@ -225,11 +225,10 @@ def build_html() -> str:
     snap_date = advice["meta"]["snapshot_date"] if advice else ""
     snap_display = (f"{snap_date[:4]}-{snap_date[4:6]}-{snap_date[6:8]}"
                     if len(snap_date) == 8 else snap_date)
-    # 回测权益基准区间：明确标注"权益来自固定回测"，避免误读为实时权益
-    eq_window = (advice or {}).get("meta", {}).get("equity_window") or {}
-    eq_start, eq_end = eq_window.get("start"), eq_window.get("end")
-    eq_display = (f"回测权益基准 {eq_start} 至 {eq_end}（非实时）"
-                  if eq_start and eq_end else "回测权益基准以 report_data 为准")
+    # 账户权益：统一按 100 万测算，明确标注为假设口径
+    acct_equity = (advice or {}).get("meta", {}).get("account_equity")
+    eq_display = (f"账户权益 ¥{acct_equity:,.0f}（统一测算假设）"
+                  if acct_equity else "账户权益以测算口径为准")
 
     # ===== 顶部三列：每标的行情 + 其自身决策指标 =====
     # ===== 下方三卡：方案区间明细（文字上移、区间表下移，保证对齐） =====
@@ -273,12 +272,12 @@ def build_html() -> str:
                 f"<div class='dec-quote'><span class='dec-spot'>{a['spot']:.3f}</span>"
                 f"<span class='dec-chg {chg_cls}'>{chg_txt}</span></div>"
                 f"</div>"
-                f"<div class='dec-main'>"
-                f"<div class='dec-count'><span>建议张数</span>"
+                f"<div class='dec-main'><div class='dec-metrics'>"
+                f"<div class='is-count'><span>建议张数</span>"
                 f"<b>{a['recommended_min_count']}</b><em>张</em></div>"
-                f"<div class='dec-metrics'>"
                 f"<div><span>仓位比例</span><b>{a['floor_ratio']:.0%}</b></div>"
                 f"<div><span>综合评分</span><b>{absolute_score(put_perfs[sym]):.4f}</b></div>"
+                f"<div><span>占用保证金</span><b>{a['recommended_min_count'] * a['collateral_per_contract'] / 10000:.1f}</b><em>万</em></div>"
                 f"</div></div></div>"
             )
 
@@ -425,15 +424,17 @@ h1 {{ font-family:Georgia,"Songti SC",serif; font-size:36px; line-height:1.2; ma
   font-variant-numeric:tabular-nums; }}
 .dec-chg.up {{ color:var(--accent); }} .dec-chg.down {{ color:#16705a; }}
 .dec-main {{ margin-top:10px; }}
-.dec-count {{ display:flex; align-items:baseline; gap:5px; padding-bottom:8px;
-  border-bottom:1px solid var(--rule); }}
-.dec-count span, .dec-metrics span {{ font-family:Arial,sans-serif;
+.dec-metrics span {{ font-family:Arial,sans-serif;
   font-size:9px; color:var(--muted); letter-spacing:.5px; }}
-.dec-count b {{ font-size:26px; line-height:1; color:var(--accent); font-weight:700; }}
-.dec-count em {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); font-style:normal; }}
-.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:8px 6px; margin-top:8px; }}
-.dec-metrics b {{ display:block; font-size:13px; font-weight:700; margin-top:1px;
+.dec-metrics em {{ font-family:Arial,sans-serif; font-size:11px;
+  color:var(--muted); font-style:normal; margin-left:2px; }}
+.dec-metrics {{ display:grid; grid-template-columns:1fr 1fr; gap:10px 6px;
+  margin-top:10px; }}
+.dec-metrics > div {{ display:flex; align-items:baseline; flex-wrap:wrap; gap:0 4px; }}
+.dec-metrics span {{ flex-basis:100%; }}
+.dec-metrics b {{ font-size:13px; font-weight:700;
   font-variant-numeric:tabular-nums; }}
+.dec-metrics .is-count b {{ font-size:20px; color:var(--accent); line-height:1; }}
 .dec-warn {{ font-family:Arial,sans-serif; font-size:11px; color:var(--muted); margin-top:12px; }}
 .dec-cell .dec-warn {{ margin-top:8px; }}
 @media (max-width:640px) {{ .decision-grid {{ grid-template-columns:1fr; }} }}

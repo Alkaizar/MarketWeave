@@ -41,6 +41,7 @@ from universe import advice_symbols  # noqa: E402
 
 SYMBOLS = advice_symbols()
 MAX_COLLATERAL_RATIO = 0.8  # 与 config/options/backtest.yaml 一致（张数硬顶）
+ACCOUNT_EQUITY = 1_000_000.0  # 新开仓建议的统一测算口径：固定 100 万（非回测权益）
 
 
 def latest_snapshot_dir() -> Path:
@@ -142,7 +143,10 @@ def main() -> None:
             "generated_at": generated_at,
             "snapshot_date": snap_dir.name,
             "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
-            "source": "方案与权益来自全样本回测；点位/合约/保证金要素来自公开源快照",
+            "source": "方案与业绩来自全样本回测；账户权益统一假设 100 万；"
+            "点位/合约/保证金要素来自公开源快照",
+            "account_equity": ACCOUNT_EQUITY,
+            "equity_basis": "统一按 100 万账户权益测算（非回测权益末值）",
             "equity_asof": backtest_window["end"],
             "equity_window": backtest_window,
             "caveat": "仅供研究，非投资建议。张数按策略规定的仓位规则测算。",
@@ -162,7 +166,7 @@ def main() -> None:
         spot = float(etf["close"].iloc[-1])
         spot_prev = float(etf["close"].iloc[-2]) if len(etf) >= 2 else spot
         change_pct = (spot / spot_prev - 1.0) if spot_prev > 0 else None
-        equity = float(s["equity"]["curves"][primary][-1])
+        equity = ACCOUNT_EQUITY  # 统一按 100 万账户权益测算新开仓建议
         floor_ratio = resolve_floor(spot, floor_cfg)
 
         atm = pick_atm_put(snap, contracts, spot, asof)
