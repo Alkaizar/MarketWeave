@@ -206,14 +206,12 @@ def check_date_alignment(target: str, opt: pd.DataFrame, sym: str) -> None:
 
 
 def check_close_time(opt: pd.DataFrame, sym: str) -> None:
-    """拒绝收盘前时间戳的快照，避免盘中行情被作为日线。"""
-    times = pd.to_datetime(opt["_quote_time"], errors="coerce")
-    invalid = times.isna() | (times.dt.hour * 60 + times.dt.minute < 15 * 60)
-    if invalid.any():
-        sample = opt.loc[invalid, "_quote_time"].drop_duplicates().head(5).tolist()
-        raise RuntimeError(
-            f"{sym}: {int(invalid.sum())} 个期权快照时间早于 15:00 或无效，示例: {sample}"
-        )
+    """至少一个合约在收盘后有时间戳；不活跃合约时间可以早于收盘。"""
+    times = pd.to_datetime(opt["_quote_time"], format="%Y-%m-%d %H:%M:%S", errors="coerce")
+    if times.isna().any():
+        raise RuntimeError(f"{sym}: 期权快照时间无效")
+    if not (times.dt.hour * 60 + times.dt.minute >= 15 * 60).any():
+        raise RuntimeError(f"{sym}: 期权快照均早于 15:00，无法确认收盘")
 
 
 def main() -> None:
@@ -221,7 +219,7 @@ def main() -> None:
     ap.add_argument("--date", help="目标交易日 YYYYMMDD；默认取 ETF 快照最新日")
     ap.add_argument("--kline-days", type=int, default=30)
     ap.add_argument("--verify-only", action="store_true", help="只验证不落盘")
-    ap.add_argument("--require-closed", action="store_true", help="要求期权快照时间不早于收盘")
+    ap.add_argument("--require-closed", action="store_true", help="验证期权快照已有收盘时间戳")
     args = ap.parse_args()
 
     reports: dict = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),

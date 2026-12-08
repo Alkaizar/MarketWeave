@@ -112,15 +112,15 @@ def test_multiple_quote_dates_rejected() -> None:
         fetch.check_date_alignment("20261204", opt, "510300")
 
 
-@pytest.mark.parametrize(("timestamp", "valid"), [
-    ("2026-12-07 15:00:00", True),
-    ("2026-12-07 14:59:59", False),
-    ("invalid", False),
+@pytest.mark.parametrize(("timestamps", "valid"), [
+    (["2026-12-07 14:30:00", "2026-12-07 15:00:00"], True),
+    (["2026-12-07 14:59:59"], False),
+    (["invalid", "2026-12-07 15:00:00"], False),
 ])
-def test_close_time(timestamp, valid) -> None:
-    opt = pd.DataFrame([{"_quote_time": timestamp}])
+def test_close_time(timestamps, valid) -> None:
+    opt = pd.DataFrame({"_quote_time": timestamps})
     if valid:
         fetch.check_close_time(opt, "510300")
     else:
-        with pytest.raises(RuntimeError, match="15:00"):
+        with pytest.raises(RuntimeError, match="期权快照"):
             fetch.check_close_time(opt, "510300")
