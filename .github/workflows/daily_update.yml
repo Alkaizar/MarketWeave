@@ -1,10 +1,6 @@
 name: Daily Portfolio Advice
 
-# 每天更新独立行情数据源与「当前持仓建议」：
-#   公开源快照 → 增量入库 data/github_feed/ → advice.json → 提交
-#   （成功完成后由 pages.yml 重建发布）
-# 周末接口返回最后交易日数据，merge 幂等 + advice generated_at 幂等，
-# 不会产生空提交；但缺口自检照常运行，可补漏跑的交易日。
+# 历史补数独立提交；北京时间 15:00 后且 ETF 日线有当日数据时更新快照与建议。
 # 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:
@@ -33,24 +29,52 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --all-extras --dev
 
+      - name: Backfill historical data
+        id: backfill
+        continue-on-error: true
+        run: uv run python scripts/options/backfill_public_history.py
+
+      - name: Commit historical data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/github_feed
+          if git diff --cached --quiet; then
+            echo "历史数据无变化，跳过提交"
+          else
+            git commit -m "chore: 补齐公开源历史行情"
+            git push
+          fi
+
+      - name: Select snapshot branch
+        id: select
+        run: uv run python scripts/options/select_daily_snapshot.py
+
       - name: Fetch public snapshot
+        if: steps.select.outputs.date != ''
         # 拉当日 ETF 日K + 期权链快照；接口偶发抖动由脚本内重试处理
-        run: uv run python scripts/options/fetch_public_daily.py
+        env:
+          SNAPSHOT_DATE: ${{ steps.select.outputs.date }}
+        run: uv run python scripts/options/fetch_public_daily.py --date "$SNAPSHOT_DATE"
 
       - name: Merge incremental data into repo feed
+        if: steps.select.outputs.date != ''
         # 当日增量追加到独立数据源（幂等），T+1 回填前一日 settle
         run: uv run python scripts/options/merge_public_daily.py
 
       - name: Sync new option contracts from SSE
+        if: steps.select.outputs.date != ''
         # 从上交所官方挂牌信息补齐新合约元数据（不依赖 Tushare）；
         # 查不到的合约显式告警，不静默跳过，避免 advice 内连接漏算
         run: uv run python scripts/options/sync_option_contracts.py
 
       - name: Generate portfolio advice
+        if: steps.select.outputs.date != ''
         # 从已定稿方案参数 + 最新快照测算新开仓建议张数
         run: uv run python scripts/options/generate_advice.py
 
       - name: Validate advice
+        if: steps.select.outputs.date != ''
         # 闸门：无任何标的成功估值则中止，不提交半成品
         run: |
           uv run python - <<'PY'
@@ -64,6 +88,7 @@ jobs:
           PY
 
       - name: Commit feed and advice
+        if: steps.select.outputs.date != ''
         # 提交当日增量数据（约23KB）与 advice.json（几KB）；原始快照不入库
         run: |
           git config user.name "github-actions[bot]"
@@ -75,3 +100,9 @@ jobs:
             git commit -m "chore: 更新当前持仓建议 ($(date +%Y-%m-%d))"
             git push
           fi
+
+      - name: Report historical backfill failure
+        if: always() && steps.backfill.outcome == 'failure'
+        run: |
+          echo "::error::历史补数失败，请检查 Backfill historical data 日志"
+          exit 1

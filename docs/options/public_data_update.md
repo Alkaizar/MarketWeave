@@ -36,9 +36,14 @@
 
 配置：`.github/workflows/daily_update.yml`
 
-**运行时间**：UTC 18:18 每天（北京时间次日 02:18），并支持手动触发。周末接口返回最后交易日数据，merge 与 advice 的时间戳均幂等，不产生空提交；缺口自检照常运行，可补漏跑的交易日。
+**运行时间**：UTC 18:18 每天（北京时间次日 02:18），并支持手动触发。历史补数独立于快照，
+仅补当天之前的交易日，先提交结果。北京时间 15:00 前只补历史；15:00 后仅在 ETF 日线
+含当天时尝试当日快照。ETF 没有当天数据时可能是非交易日或接口延迟，会告警并跳过建议更新。
+快照仍须通过 ETF 与期权日期、合约完整性校验，不能将盘中或不同日期的行情混用。
 
 ```
+backfill_public_history.py → 补历史缺口并独立提交，失败时仍尝试后续快照
+select_daily_snapshot.py → 判断时间和 ETF 最新日期，决定是否更新快照
 fetch_public_daily.py   →  抓当日快照到临时目录 data/_public_snapshot/（不入库）
 merge_public_daily.py   →  当日增量入库 data/github_feed/（幂等，约 23KB/日）
 sync_option_contracts.py → 同步快照中新增的合约元数据
@@ -50,10 +55,8 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 **手动验证**：2026-11-29 首次 `workflow_dispatch` 运行，9 步全部 success，
 并成功提交 `chore: 更新当前持仓建议`。
 
-**自动调度记录**：新建 workflow 的 schedule 有注册延迟——2026-12-01 首次自动触发（run #3，
-08:33 UTC，晚于 cron 设定 18:18 UTC，属 GitHub 调度延迟），12 步全部 success。数据无变化时
-提交步骤走「建议无变化，跳过提交」分支，不产生新 commit——预期行为。若数据与仓库已有内容
-一致，不产生新 commit 是正常的；等下一交易日有新行情才会更新 advice 并触发 Pages 重建。
+数据无变化时跳过提交；GitHub 定时调度可能延迟，因此按实际运行时间判断分支。
+任务若按时在 02:18 运行，只补历史，不更新当日快照和建议。
 
 ## 存储位置与内容
 
@@ -71,13 +74,14 @@ commit + push           →  无变化跳过；有变化则触发 pages.yml 重�
 - **初始基线**：近 90 天数据（一次性从本地 Tushare 导入，已随首次 commit 入库）。
 - **只存增量**：按 `ts_code + trade_date` 去重，重复运行不产生重复行；一年约 5.7MB。
 - **合约静态信息**：初始基线由 Tushare 导入；新月份合约上市由每日 `sync_option_contracts.py` 自动补齐（交易所挂牌接口 + 新浪快照元数据），无需手动更新。`init_from_bootstrap` 仅用于本地重建兜底。
-- **漏跑缺口自检**：ETF 从快照近 30 根 K 线补齐。期权独立检查：对每个历史交易日，取前后最近有记录的交易日均出现的合约，检测其中缺失的行，再从东方财富补齐；仅追加缺失行，不覆盖已有行情。整日缺失、缺失行未补齐时告警。该推断不能发现只在缺口期间挂牌、到期或摘牌的合约，且无行情不一定等于漏抓，必须人工核对；快照 30 根 K 线范围外的缺口无法自动发现。东财回填的成交额由元转换为千元，`pre_settle`、`pre_close` 和 `oi` 不可恢复。
+- **漏跑缺口自检**：ETF 从近 30 根 K 线补齐；期权部分缺失按缺口前后均出现的合约推断，整日缺失按主表中当日有效的近两月合约补齐，再从东方财富获取历史行情。仅追加缺失行，不覆盖已有行情。主表可能缺少合约或挂牌日期，整日缺口、未知有效期及未补齐的行会告警，必须人工核对；30 根 K 线范围外的缺口无法自动发现。东财回填的成交额由元转换为千元，`pre_settle`、`pre_close` 和 `oi` 不可恢复。
 - **换行符**：`data/github_feed/**/*.csv` 在 `.gitattributes` 强制 `eol=lf`，
   避免 Windows 本地 CRLF 与 Actions LF 冲突导致全文件 diff。
 
 ## 本地运行
 
 ```bash
+python scripts/options/backfill_public_history.py          # 独立补历史行情
 python scripts/options/fetch_public_daily.py              # 抓最新交易日快照
 python scripts/options/fetch_public_daily.py --date 20261127   # 抓指定日
 python scripts/options/fetch_public_daily.py --verify-only     # 只验证不落盘
