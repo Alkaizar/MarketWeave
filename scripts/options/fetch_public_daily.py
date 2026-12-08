@@ -210,7 +210,10 @@ def check_close_time(opt: pd.DataFrame, sym: str) -> None:
     times = pd.to_datetime(opt["_quote_time"], errors="coerce")
     invalid = times.isna() | (times.dt.hour * 60 + times.dt.minute < 15 * 60)
     if invalid.any():
-        raise RuntimeError(f"{sym}: {int(invalid.sum())} 个期权快照时间早于 15:00 或无效")
+        sample = opt.loc[invalid, "_quote_time"].drop_duplicates().head(5).tolist()
+        raise RuntimeError(
+            f"{sym}: {int(invalid.sum())} 个期权快照时间早于 15:00 或无效，示例: {sample}"
+        )
 
 
 def main() -> None:
