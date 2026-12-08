@@ -155,49 +155,14 @@ def _patch_paths(monkeypatch, tmp_path, sym, feed) -> None:
     monkeypatch.setattr(sys, "argv", ["merge_public_daily.py", "--date", "20261203"])
 
 
-def test_main_backfills_both_from_sources(tmp_path, monkeypatch, capsys) -> None:
-    """集成：漏跑一天，ETF 从快照补齐，期权从东财 K 线补齐。"""
+def test_main_backfills_etf_and_warns_about_option_gap(tmp_path, monkeypatch, capsys) -> None:
     sym, _snap, feed = _setup_gap_fixture(tmp_path)
-    # 合约主表（东财补齐时读代码列表）
-    pd.DataFrame([{"ts_code": "10012845.SH", "symbol": "510300C2612M03600"}]).to_csv(
-        feed / sym / "option_contracts.csv", index=False
-    )
-    # mock 东财返回 12-02 的历史行
-    hist = pd.DataFrame([{
-        "ts_code": "10012845.SH", "trade_date": 20261202, "exchange": "SSE",
-        "pre_settle": None, "pre_close": None, "open": 0.5, "high": 0.6,
-        "low": 0.4, "close": 0.45, "settle": 0.46, "vol": 100.0,
-        "amount": 1000.0, "oi": None,
-    }])
-    import fetch_em_option_history as em
-    monkeypatch.setattr(em, "fetch_symbol_history", lambda *a, **k: hist)
     _patch_paths(monkeypatch, tmp_path, sym, feed)
-
     merge.main()
-
-    got_etf = pd.read_csv(feed / sym / "etf_daily.csv")
-    assert 20261202 in set(got_etf["trade_date"].astype(int))
-    got_opt = pd.read_csv(feed / sym / "option_daily.csv")
-    assert 20261202 in set(got_opt["trade_date"].astype(int))
-    assert "东财补齐" in capsys.readouterr().out
-
-
-def test_main_warns_when_em_fails(tmp_path, monkeypatch, capsys) -> None:
-    """集成：东财补齐失败（返回空）→ 告警，不静默跳过。"""
-    sym, _snap, feed = _setup_gap_fixture(tmp_path)
-    pd.DataFrame([{"ts_code": "10012845.SH"}]).to_csv(
-        feed / sym / "option_contracts.csv", index=False
-    )
-    import fetch_em_option_history as em
-    monkeypatch.setattr(
-        em, "fetch_symbol_history", lambda *a, **k: pd.DataFrame(columns=merge.COLS)
-    )
-    _patch_paths(monkeypatch, tmp_path, sym, feed)
-
-    merge.main()
-
+    assert 20261202 in set(pd.read_csv(feed / sym / "etf_daily.csv")["trade_date"])
+    assert 20261202 not in set(pd.read_csv(feed / sym / "option_daily.csv")["trade_date"])
     err = capsys.readouterr().err
-    assert "东财无法补齐" in err and "20261202" in err
+    assert "期权整日缺口" in err and "20261202" in err
 
 
 def test_missing_option_rows_uses_contract_identity_not_counts() -> None:
@@ -236,40 +201,12 @@ def test_main_backfills_partial_options_when_etf_complete(tmp_path, monkeypatch,
     pd.DataFrame([dict(a, trade_date=20261203), dict(b, trade_date=20261203)]).to_csv(
         snap / f"{sym}_option_daily.csv", index=False
     )
-    returned = pd.DataFrame([
-        dict(a, trade_date=20261202, close=1.0, pre_settle=None),
-        dict(b, trade_date=20261202, close=2.0, pre_settle=None),
-    ])
-    import fetch_em_option_history as em
-
-    calls = []
-    monkeypatch.setattr(em, "fetch_symbol_history", lambda *args: calls.append(args) or returned)
     _patch_paths(monkeypatch, tmp_path, sym, feed)
     merge.main()
 
-    assert calls == [(sym, ["10012846"], "20261202", "20261202")]
     result = pd.read_csv(feed / sym / "option_daily.csv")
     day = result[result["trade_date"] == 20261202].set_index("ts_code")
     assert day.loc["10012845.SH", "close"] == 9.0
     assert day.loc["10012845.SH", "pre_settle"] == 8.0
-    assert day.loc["10012846.SH", "close"] == 2.0
-    assert "东财补齐" in capsys.readouterr().out
-
-
-def test_main_warns_and_retries_missing_option_with_etf_complete(tmp_path, monkeypatch, capsys):
-    sym, snap, feed = _setup_gap_fixture(tmp_path)
-    pd.read_csv(snap / f"{sym}_etf_daily.csv").iloc[:2].to_csv(
-        feed / sym / "etf_daily.csv", index=False
-    )
-    import fetch_em_option_history as em
-
-    calls = []
-    monkeypatch.setattr(
-        em, "fetch_symbol_history",
-        lambda *args: calls.append(args) or pd.DataFrame(columns=merge.COLS),
-    )
-    _patch_paths(monkeypatch, tmp_path, sym, feed)
-    merge.main()
-    merge.main()
-    assert len(calls) == 2
-    assert "东财无法补齐" in capsys.readouterr().err
+    assert "10012846.SH" not in day.index
+    assert "期权可能缺失" in capsys.readouterr().err

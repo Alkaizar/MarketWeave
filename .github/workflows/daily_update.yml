@@ -1,6 +1,6 @@
 name: Daily Portfolio Advice
 
-# 历史补数独立提交；北京时间 15:00 后且 ETF 日线有当日数据时更新快照与建议。
+# ETF 历史补数独立提交；盘前或收盘后校验快照并更新建议。
 # 不接触 Tushare 令牌；数据源与本地 Tushare 完全隔离，无需本地推送。
 
 on:
@@ -55,7 +55,7 @@ jobs:
         # 拉当日 ETF 日K + 期权链快照；接口偶发抖动由脚本内重试处理
         env:
           SNAPSHOT_DATE: ${{ steps.select.outputs.date }}
-        run: uv run python scripts/options/fetch_public_daily.py --date "$SNAPSHOT_DATE"
+        run: uv run python scripts/options/fetch_public_daily.py --date "$SNAPSHOT_DATE" --require-closed
 
       - name: Merge incremental data into repo feed
         if: steps.select.outputs.date != ''

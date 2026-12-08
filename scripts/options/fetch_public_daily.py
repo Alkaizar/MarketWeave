@@ -205,11 +205,20 @@ def check_date_alignment(target: str, opt: pd.DataFrame, sym: str) -> None:
         )
 
 
+def check_close_time(opt: pd.DataFrame, sym: str) -> None:
+    """拒绝收盘前时间戳的快照，避免盘中行情被作为日线。"""
+    times = pd.to_datetime(opt["_quote_time"], errors="coerce")
+    invalid = times.isna() | (times.dt.hour * 60 + times.dt.minute < 15 * 60)
+    if invalid.any():
+        raise RuntimeError(f"{sym}: {int(invalid.sum())} 个期权快照时间早于 15:00 或无效")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="目标交易日 YYYYMMDD；默认取 ETF 快照最新日")
     ap.add_argument("--kline-days", type=int, default=30)
     ap.add_argument("--verify-only", action="store_true", help="只验证不落盘")
+    ap.add_argument("--require-closed", action="store_true", help="要求期权快照时间不早于收盘")
     args = ap.parse_args()
 
     reports: dict = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -260,6 +269,8 @@ def main() -> None:
             codes += fetch_option_list(sym, ym)
         opt = fetch_option_quotes(list(dict.fromkeys(codes)))
         check_date_alignment(target, opt, sym)  # 拒绝历史日期与实时快照混用
+        if args.require_closed:
+            check_close_time(opt, sym)
         quoted = set(opt["ts_code"].str.extract(r"^(\d+)")[0].dropna())
         missing_codes = sorted(set(codes) - quoted)
         if missing_codes:

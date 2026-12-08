@@ -198,28 +198,15 @@ def main() -> None:
             )
             if uncertain_days:
                 print(
-                    f"警告 [{sym}] 期权整日缺口 {uncertain_days}，相邻交易日交集只能部分恢复；"
-                    "请人工核对完整性",
+                    f"::warning::{sym}: 期权整日缺口 {uncertain_days}，请人工核对完整性",
                     file=sys.stderr,
                 )
             if missing_rows:
-                from fetch_em_option_history import fetch_symbol_history
-
-                dates = sorted({day for _, day in missing_rows})
-                codes = sorted({code.split(".")[0] for code, _ in missing_rows})
-                hist = fetch_symbol_history(sym, codes, str(dates[0]), str(dates[-1]))
-                keys = list(zip(hist["ts_code"], hist["trade_date"], strict=True))
-                hist = hist.loc[pd.Series([key in missing_rows for key in keys], index=hist.index)]
-                recovered = set(zip(hist["ts_code"], hist["trade_date"], strict=True))
-                if not hist.empty:
-                    inc_opt = pd.concat([inc_opt, hist], ignore_index=True)
-                    print(f"{sym}: 东财补齐 {len(recovered)} 行期权历史行情（{dates}）")
-                still = sorted(missing_rows - recovered)
-                if still:
-                    print(
-                        f"警告 [{sym}] 东财无法补齐 {len(still)} 行期权数据: {still[:10]}",
-                        file=sys.stderr,
-                    )
+                print(
+                    f"::warning::{sym}: 期权可能缺失 {len(missing_rows)} 行，"
+                    f"未自动补齐: {sorted(missing_rows)[:10]}",
+                    file=sys.stderr,
+                )
 
         if not quote_only:
             # settle 回填：快照的 pre_settle = 前一交易日 settle
