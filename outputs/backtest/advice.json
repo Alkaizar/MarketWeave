@@ -1,7 +1,7 @@
 {
   "meta": {
-    "generated_at": "2026-12-24T22:58:41+00:00",
-    "snapshot_date": "20261224",
+    "generated_at": "2026-12-25T22:59:06+00:00",
+    "snapshot_date": "20261225",
     "basis": "按当前点位与策略参数测算的新开仓建议张数（非回测真实持仓）",
     "source": "方案与业绩来自全样本回测；账户权益统一假设 100 万；点位/合约/保证金要素来自公开源快照",
     "account_equity": 1000000.0,
@@ -15,8 +15,8 @@
   },
   "symbols": {
     "510050": {
-      "spot": 2.83,
-      "change_pct": -0.0028188865398167673,
+      "spot": 2.826,
+      "change_pct": -0.001413427561837488,
       "primary": "gompertz_510050",
       "primary_label": "Gompertz(0.3, 0.5, 0.5, 0.9)",
       "performance": {
@@ -25,26 +25,26 @@
         "calmar_ratio": 0.5182
       },
       "equity": 1000000.0,
-      "floor_ratio": 0.1754,
+      "floor_ratio": 0.1755,
       "atm": {
         "ts_code": "10012872.SH",
         "name": "50ETF沽1月2850",
         "strike": 2.85,
         "maturity": "20270127",
-        "current_price": 0.0265,
-        "pre_settle": 0.0257
+        "current_price": 0.0259,
+        "pre_settle": 0.0258
       },
-      "collateral_per_contract": 4395.12,
-      "floor_count": 39,
+      "collateral_per_contract": 4384.8,
+      "floor_count": 40,
       "cap_count": 182,
-      "recommended_min_count": 39,
-      "premium_per_contract": 265.0,
-      "premium_total": 10335.0,
+      "recommended_min_count": 40,
+      "premium_per_contract": 259.0,
+      "premium_total": 10360.0,
       "status": "ok"
     },
     "510300": {
-      "spot": 4.006,
-      "change_pct": 0.0007494379215589042,
+      "spot": 3.978,
+      "change_pct": -0.006989515726410378,
       "primary": "logistic_510300",
       "primary_label": "Logistic(0.45, 4.5, 1)",
       "performance": {
@@ -53,26 +53,26 @@
         "calmar_ratio": 0.4779
       },
       "equity": 1000000.0,
-      "floor_ratio": 0.2247,
+      "floor_ratio": 0.2283,
       "atm": {
         "ts_code": "10012890.SH",
         "name": "300ETF沽1月4000",
         "strike": 4.0,
         "maturity": "20270127",
-        "current_price": 0.0786,
-        "pre_settle": 0.0802
+        "current_price": 0.0874,
+        "pre_settle": 0.0786
       },
-      "collateral_per_contract": 6690.72,
-      "floor_count": 33,
-      "cap_count": 119,
-      "recommended_min_count": 33,
-      "premium_per_contract": 786.0,
-      "premium_total": 25938.0,
+      "collateral_per_contract": 6639.84,
+      "floor_count": 34,
+      "cap_count": 120,
+      "recommended_min_count": 34,
+      "premium_per_contract": 874.0,
+      "premium_total": 29716.0,
       "status": "ok"
     },
     "510500": {
-      "spot": 6.447,
-      "change_pct": 0.005458515283842891,
+      "spot": 6.365,
+      "change_pct": -0.012719094152318866,
       "primary": "probit_510500",
       "primary_label": "Probit(0.3, 5, 0.85)",
       "performance": {
@@ -81,26 +81,26 @@
         "calmar_ratio": 0.1908
       },
       "equity": 1000000.0,
-      "floor_ratio": 0.0653,
+      "floor_ratio": 0.0711,
       "atm": {
-        "ts_code": "10012910.SH",
-        "name": "500ETF沽1月6500",
-        "strike": 6.5,
+        "ts_code": "10012909.SH",
+        "name": "500ETF沽1月6250",
+        "strike": 6.25,
         "maturity": "20270127",
-        "current_price": 0.2602,
-        "pre_settle": 0.292
+        "current_price": 0.1673,
+        "pre_settle": 0.1437
       },
-      "collateral_per_contract": 12737.28,
-      "floor_count": 5,
-      "cap_count": 62,
-      "recommended_min_count": 5,
-      "premium_per_contract": 2602.0,
-      "premium_total": 13010.0,
+      "collateral_per_contract": 8644.08,
+      "floor_count": 8,
+      "cap_count": 92,
+      "recommended_min_count": 8,
+      "premium_per_contract": 1673.0,
+      "premium_total": 13384.0,
       "status": "ok"
     },
     "159915": {
-      "spot": 2.255,
-      "change_pct": 0.005349977708426268,
+      "spot": 2.206,
+      "change_pct": -0.021729490022172948,
       "primary": "gompertz_159915",
       "primary_label": "Gompertz(0.55, 2.25, 3, 1)",
       "performance": {
@@ -109,26 +109,26 @@
         "calmar_ratio": 0.1476
       },
       "equity": 1000000.0,
-      "floor_ratio": 0.0805,
+      "floor_ratio": 0.0903,
       "atm": {
-        "ts_code": "90008603.SZ",
-        "name": "创业板ETF沽1月2250",
-        "strike": 2.25,
+        "ts_code": "90008602.SZ",
+        "name": "创业板ETF沽1月2200",
+        "strike": 2.2,
         "maturity": "20270127",
-        "current_price": 0.093,
-        "pre_settle": 0.1053
+        "current_price": 0.0905,
+        "pre_settle": 0.0702
       },
-      "collateral_per_contract": 4493.52,
-      "floor_count": 17,
-      "cap_count": 178,
-      "recommended_min_count": 17,
-      "premium_per_contract": 930.0,
-      "premium_total": 15810.0,
+      "collateral_per_contract": 3429.6,
+      "floor_count": 26,
+      "cap_count": 233,
+      "recommended_min_count": 26,
+      "premium_per_contract": 905.0,
+      "premium_total": 23530.0,
       "status": "ok"
     },
     "588000": {
-      "spot": 1.336,
-      "change_pct": 0.014426727410782103,
+      "spot": 1.309,
+      "change_pct": -0.02020958083832347,
       "primary": "logistic_588000",
       "primary_label": "Logistic(0.15, 8, 0.9)",
       "performance": {
@@ -137,21 +137,21 @@
         "calmar_ratio": 0.1174
       },
       "equity": 1000000.0,
-      "floor_ratio": 0.0077,
+      "floor_ratio": 0.0094,
       "atm": {
-        "ts_code": "10012928.SH",
-        "name": "科创50沽1月1350",
-        "strike": 1.35,
+        "ts_code": "10012927.SH",
+        "name": "科创50沽1月1300",
+        "strike": 1.3,
         "maturity": "20270127",
-        "current_price": 0.0776,
-        "pre_settle": 0.0929
+        "current_price": 0.0646,
+        "pre_settle": 0.0524
       },
-      "collateral_per_contract": 3011.28,
-      "floor_count": 2,
-      "cap_count": 265,
-      "recommended_min_count": 2,
-      "premium_per_contract": 776.0,
-      "premium_total": 1552.0,
+      "collateral_per_contract": 2120.64,
+      "floor_count": 4,
+      "cap_count": 377,
+      "recommended_min_count": 4,
+      "premium_per_contract": 646.0,
+      "premium_total": 2584.0,
       "status": "ok"
     }
   }
